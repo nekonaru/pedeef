@@ -1,0 +1,39 @@
+package com.nekonaru.pedeef.data
+
+import android.content.Context
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.File
+
+/** Simple string tags attached to file paths, stored locally as JSON. */
+object FileTags {
+  private val json = Json { ignoreUnknownKeys = true }
+  private fun fileOf(context: Context) = File(context.filesDir, "file-tags.json")
+
+  fun load(context: Context): Map<String, List<String>> = runCatching {
+    json.decodeFromString<Map<String, List<String>>>(fileOf(context).readText())
+  }.getOrDefault(emptyMap())
+
+  private fun save(context: Context, map: Map<String, List<String>>) {
+    runCatching { fileOf(context).writeText(json.encodeToString(map)) }
+  }
+
+  fun tagsFor(context: Context, path: String): List<String> = load(context)[path].orEmpty()
+
+  fun toggle(context: Context, path: String, tag: String): List<String> {
+    val map = load(context).toMutableMap()
+    val next = map[path].orEmpty().toMutableList()
+    if (tag in next) next.remove(tag) else next.add(tag)
+    map[path] = next.take(8)
+    save(context, map)
+    return map[path]!!
+  }
+
+  fun allTags(context: Context): List<String> =
+    load(context).values.flatten().distinct().sorted()
+
+  fun prune(context: Context, existing: Set<String>) {
+    save(context, load(context).filterKeys { it in existing })
+  }
+}
