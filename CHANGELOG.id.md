@@ -2,6 +2,31 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v4.0.0
+
+Rilis mayor: 30 alat PDF tambahan, kunci PIN, workspace bertag, dan lebih banyak kontrol native, semuanya di perangkat.
+
+### Fitur baru
+
+- **30 alat baru.** Redaksi frasa dan pola, ganti teks, laporan tautan dan lampiran, ekstrak email dan nomor, waktu baca, lembar kontak, ZIP ke PDF, filter halaman, dan cek lapisan teks. Katalog kini 129 alat.
+- **Kunci PIN.** PIN lokal opsional dengan PBKDF2 bergaram, kunci otomatis yang bisa diatur, dan layar kunci.
+- **Tag dan pencarian tersimpan.** Beri tag file, simpan pencarian beserta filternya, dan filter berdasarkan tag.
+- **Rincian penyimpanan dan atasi duplikat.** Lihat pemakaian ruang per jenis file dan atasi duplikat hash dari dialog.
+- **Aksen kustom dan mode baca.** Terapkan warna aksen heksadesimal dan pilih baca berkesinambungan atau satu halaman.
+
+### Peningkatan
+
+- **String:** katalog kini berbasis peta, sehingga penambahan string tidak lagi menabrak batas argumen metode JVM.
+- **Log aktivitas:** aksi file terakhir tercatat lokal dan bisa dihapus.
+- **Pembersihan otomatis:** file cache yang lebih tua dari batas hari dihapus saat startup.
+
+### Perbaikan bug
+
+- **Garis bawah dan coretan:** menggambar dengan nilai RGB float, bukan warna packed.
+- **ZIP ke PDF:** pencocokan ekstensi gambar kini bekerja pada nama entri.
+- **Redaksi:** kotak pola dibatasi pada glif yang cocok, dan pembersihan anotasi menjaga tautan serta widget form.
+- **PIN:** PBKDF2 menggantikan hash biasa, dan kunci tidak bisa dilewati setelah proses mati.
+
 ## v3.0.0
 
 Rilis mayor: 24 alat PDF tambahan, workflow tersimpan, workspace lebih cerdas, dan kontrol pembaca ekstra. Semua tetap berjalan di perangkat.
