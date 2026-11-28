@@ -19,6 +19,12 @@ data class SettingsState(
   val autoCleanupDays: Int = 30,
   val gestures: Boolean = true,
   val customAccent: String = "", // optional hex color, empty means use the selected scheme
+  val appLockEnabled: Boolean = false,
+  val appLockTimeoutMin: Int = 5,
+  val hidePreview: Boolean = false,
+  val nightStart: Int = 19,
+  val nightEnd: Int = 6,
+  val readingMode: String = "continuous", // continuous | single
 )
 
 object Settings {

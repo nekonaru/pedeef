@@ -1,0 +1,345 @@
+package com.nekonaru.pedeef.engine
+
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.RectF
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+import com.tom_roush.pdfbox.text.PDFTextStripper
+import com.tom_roush.pdfbox.text.TextPosition
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.ZipInputStream
+
+private class RegexCollector(val regex: Regex) : PDFTextStripper() {
+  val boxes = ArrayList<RectF>()
+  init { sortByPosition = true }
+
+  override fun writeString(text: String?, positions: MutableList<TextPosition>?) {
+    if (text == null || positions.isNullOrEmpty() || !regex.containsMatchIn(text)) return
+    val matches = positions.filter { regex.containsMatchIn(it.unicode.toString()) }
+    if (matches.isEmpty()) return
+    val x1 = matches.minOf { it.xDirAdj }
+    val x2 = matches.maxOf { it.xDirAdj + it.widthDirAdj }
+    val y1 = matches.minOf { it.yDirAdj }
+    val y2 = matches.maxOf { it.yDirAdj + it.heightDir }
+    if (x2 > x1 && y2 > y1) boxes.add(RectF(x1, y1, x2, y2))
+  }
+}
+
+private fun normalized(text: String) = text.lowercase().replace(Regex("\\s+"), "")
+
+/** Converts fractional boxes from SearchResult into the Box shape used by redactPdf. */
+private fun rectsToBoxes(rects: List<RectF>): List<Box> = rects.map {
+  listOf(it.left, it.top, it.right - it.left, it.bottom - it.top)
+}
+
+fun redactPhrase(bytes: ByteArray, phrase: String, cacheDir: File): ByteArray {
+  if (phrase.isBlank()) fail("Enter a phrase first.")
+  val found = searchPdf(bytes, phrase, cacheDir)
+  if (found.pages.isEmpty()) fail("That phrase was not found.")
+  val boxes = found.boxes.mapKeys { (k, _) -> k.toString() }.mapValues { (_, rects) -> rectsToBoxes(rects) }
+  return redactPdf(bytes, boxes, cacheDir)
+}
+
+fun redactRegex(bytes: ByteArray, pattern: String, cacheDir: File): ByteArray {
+  val regex = runCatching { Regex(pattern, RegexOption.IGNORE_CASE) }.getOrNull() ?: fail("That pattern is not valid.")
+  var total = 0
+  val boxes = withTempPdf(bytes, cacheDir, "rxredact") { tmp ->
+    PDDocument.load(tmp).use { doc ->
+      val result = HashMap<String, List<Box>>()
+      for (i in 0 until doc.numberOfPages) {
+        val collector = RegexCollector(regex).apply { startPage = i + 1; endPage = i + 1 }
+        runCatching { collector.getText(doc) }
+        if (collector.boxes.isEmpty()) continue
+        val box = doc.getPage(i).cropBox
+        result["$i"] = collector.boxes.map {
+          listOf(it.left / box.width, it.top / box.height, (it.right - it.left) / box.width, (it.bottom - it.top) / box.height)
+        }
+        total += collector.boxes.size
+      }
+      result
+    }
+  }
+  if (total == 0) fail("That pattern was not found.")
+  return redactPdf(bytes, boxes, cacheDir)
+}
+
+fun replaceTextFlat(name: String, bytes: ByteArray, from: String, to: String): ByteArray {
+  if (from.isBlank()) fail("Enter text to replace.")
+  val text = extractText(bytes)
+  if (!normalized(text).contains(normalized(from))) fail("That text was not found.")
+  val replaced = text.replace(from, to, ignoreCase = true)
+  if (replaced == text) fail("That text could not be replaced.")
+  return textToPdf(replaced, "A4", 11)
+}
+
+fun highlightRegex(bytes: ByteArray, pattern: String): ByteArray {
+  val regex = runCatching { Regex(pattern, RegexOption.IGNORE_CASE) }.getOrNull() ?: fail("That pattern is not valid.")
+  val match = regex.find(extractText(bytes)) ?: fail("That pattern was not found.")
+  return highlightPhrase(bytes, match.value)
+}
+
+private fun drawPhraseLines(bytes: ByteArray, phrase: String, cacheDir: File, strike: Boolean): ByteArray {
+  if (phrase.isBlank()) fail("Enter a phrase first.")
+  val found = searchPdf(bytes, phrase, cacheDir)
+  if (found.pages.isEmpty()) fail("That phrase was not found.")
+  return withTempPdf(bytes, cacheDir, "lines") { tmp ->
+    PDDocument.load(tmp).use { doc ->
+      for ((page, rects) in found.boxes) {
+        if (page !in 0 until doc.numberOfPages || rects.isEmpty()) continue
+        val p = doc.getPage(page)
+        val h = p.cropBox.height
+        val stream = PDPageContentStream(doc, p, PDPageContentStream.AppendMode.APPEND, true)
+        if (strike) stream.setStrokingColor(1f, 0f, 0f) else stream.setStrokingColor(0f, 0f, 1f)
+        stream.setLineWidth(1.2f)
+        for (r in rects) {
+          val y = if (strike) p.cropBox.lowerLeftY + h * (1f - (r.top + r.bottom) / 2f) else p.cropBox.lowerLeftY + h * (1f - r.bottom)
+          stream.moveTo(p.cropBox.lowerLeftX + r.left * p.cropBox.width, y)
+          stream.lineTo(p.cropBox.lowerLeftX + r.right * p.cropBox.width, y)
+        }
+        stream.stroke()
+        stream.close()
+      }
+      doc.bytes()
+    }
+  }
+}
+
+fun underlinePhrase(bytes: ByteArray, phrase: String, cacheDir: File): ByteArray = drawPhraseLines(bytes, phrase, cacheDir, false)
+fun strikePhrase(bytes: ByteArray, phrase: String, cacheDir: File): ByteArray = drawPhraseLines(bytes, phrase, cacheDir, true)
+
+fun attachmentReport(name: String, bytes: ByteArray): ByteArray {
+  val files = extractAttachments(bytes)
+  if (files.isEmpty()) fail("This PDF has no attachments.")
+  val rows = files.map { "${it.name}.${it.ext}  -  ${fmtSizeForReport(it.bytes.size)}" }
+  return textToPdf("$name\n\n" + rows.joinToString("\n"), "A4", 11)
+}
+
+private fun fmtSizeForReport(size: Int): String = when {
+  size < 1024 -> "$size B"
+  size < 1024 * 1024 -> "${size / 1024} KB"
+  else -> "%.1f MB".format(size / (1024f * 1024f))
+}
+
+fun extractHyperlinks(bytes: ByteArray): ByteArray {
+  val links = loadPdf(bytes).use { doc ->
+    val out = ArrayList<String>()
+    for (i in 0 until doc.numberOfPages) {
+      val annotations = doc.getPage(i).annotations?.toList().orEmpty()
+      annotations.forEach { a ->
+        val action = runCatching { (a as? com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink)?.action }.getOrNull()
+        val uri = runCatching { (action as? com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI)?.uri }.getOrNull()
+        if (!uri.isNullOrBlank()) out.add("${i + 1}: $uri")
+      }
+    }
+    out
+  }
+  if (links.isEmpty()) fail("This PDF has no web links.")
+  return textToPdf(links.joinToString("\n"), "A4", 11)
+}
+
+fun removeHyperlinks(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
+  var removed = 0
+  for (i in 0 until doc.numberOfPages) {
+    val page = doc.getPage(i)
+    val annotations = page.annotations?.toList().orEmpty()
+    val kept = annotations.filterNot { it is com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink }
+    removed += annotations.size - kept.size
+    if (kept.size != annotations.size) page.setAnnotations(kept)
+  }
+  if (removed == 0) fail("This PDF has no web links.")
+  doc.bytes()
+}
+
+fun wordCountReport(name: String, bytes: ByteArray): ByteArray {
+  val text = extractText(bytes)
+  val words = text.split(Regex("\\s+")).count { it.isNotBlank() }
+  return textToPdf("Document: $name\nWords: $words\nCharacters: ${text.length}\nPages: ${loadPdf(bytes).use { it.numberOfPages }}", "A4", 12)
+}
+
+fun readingTimeReport(bytes: ByteArray): ByteArray {
+  val words = extractText(bytes).split(Regex("\\s+")).count { it.isNotBlank() }
+  val minutes = maxOf(1, (words + 199) / 200)
+  return textToPdf("Estimated reading time: $minutes minute(s)", "A4", 14)
+}
+
+private fun regexReport(bytes: ByteArray, regex: Regex, title: String): ByteArray {
+  val found = regex.findAll(extractText(bytes)).map { it.value }.distinct().toList()
+  if (found.isEmpty()) fail("No $title were found.")
+  return textToPdf(found.joinToString("\n"), "A4", 11)
+}
+
+fun extractEmails(bytes: ByteArray): ByteArray = regexReport(bytes, Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"), "email addresses")
+fun extractPhones(bytes: ByteArray): ByteArray = regexReport(bytes, Regex("\\+?[0-9][0-9\\s().-]{7,}[0-9]"), "phone numbers")
+fun redactEmails(bytes: ByteArray, cacheDir: File): ByteArray = redactRegex(bytes, "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", cacheDir)
+fun redactPhones(bytes: ByteArray, cacheDir: File): ByteArray = redactRegex(bytes, "\\+?[0-9][0-9\\s().-]{7,}[0-9]", cacheDir)
+
+fun compareTextPdfs(a: ByteArray, b: ByteArray): ByteArray {
+  val left = extractText(a).lines().toSet()
+  val right = extractText(b).lines().toSet()
+  val rows = listOf("Only in first:") + (left - right).take(80) + listOf("", "Only in second:") + (right - left).take(80)
+  return textToPdf(rows.joinToString("\n"), "A4", 10)
+}
+
+fun splitByTextRegex(name: String, bytes: ByteArray, pattern: String): List<Output> {
+  val regex = runCatching { Regex(pattern, RegexOption.MULTILINE) }.getOrNull() ?: fail("That pattern is not valid.")
+  val text = extractText(bytes)
+  val parts = regex.split(text).filter { it.isNotBlank() }
+  if (parts.size < 2) fail("That pattern did not split the document.")
+  return parts.mapIndexed { i, part -> Output("$name-part-${i + 1}", textToPdf(part.take(8000), "A4", 11)) }
+}
+
+fun removePagesByPhrase(bytes: ByteArray, phrase: String, cacheDir: File): ByteArray {
+  if (phrase.isBlank()) fail("Enter a phrase first.")
+  val found = searchPdf(bytes, phrase, cacheDir)
+  if (found.pages.isEmpty()) fail("That phrase was not found.")
+  val keep = (0 until loadPdf(bytes).use { it.numberOfPages }).filterNot { it in found.pages }
+  if (keep.isEmpty()) fail("Every page matched that phrase.")
+  return organize(bytes, keep.map { PageOrder(it) })
+}
+
+fun keepPagesByPhrase(bytes: ByteArray, phrase: String, cacheDir: File): ByteArray {
+  val found = searchPdf(bytes, phrase, cacheDir)
+  if (found.pages.isEmpty()) fail("That phrase was not found.")
+  return organize(bytes, found.pages.map { PageOrder(it) })
+}
+
+fun removeEmptyAnnotations(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
+  var removed = 0
+  for (i in 0 until doc.numberOfPages) {
+    val page = doc.getPage(i)
+    val annotations = page.annotations?.toList().orEmpty()
+    val kept = annotations.filter { a ->
+      val subtype = a.subtype ?: ""
+      val isNote = listOf("Text", "FreeText", "Highlight", "Underline", "StrikeOut").any { subtype.contains(it, ignoreCase = true) }
+      val keep = !isNote || (a.contents ?: "").isNotBlank()
+      if (!keep) removed++
+      keep
+    }
+    if (kept.size != annotations.size) page.setAnnotations(kept)
+  }
+  if (removed == 0) fail("No empty annotations were found.")
+  doc.bytes()
+}
+
+fun zipToPdf(zipBytes: ByteArray): ByteArray {
+  val images = ArrayList<Pair<String, android.graphics.Bitmap>>()
+  ZipInputStream(ByteArrayInputStream(zipBytes)).use { zip ->
+    var entry = zip.nextEntry
+    while (entry != null) {
+      if (!entry.isDirectory && Regex("\\.(jpg|jpeg|png)$", RegexOption.IGNORE_CASE).matches(entry.name)) {
+        val bytes = zip.readBytes()
+        runCatching { decodeScaled(bytes) }.getOrNull()?.let { images.add(entry.name to it) }
+      }
+      entry = zip.nextEntry
+    }
+  }
+  if (images.isEmpty()) fail("No images were found in that ZIP.")
+  return imagesToPdf(images)
+}
+
+fun exportAttachmentsZip(name: String, bytes: ByteArray): ByteArray {
+  val files = extractAttachments(bytes)
+  if (files.isEmpty()) fail("This PDF has no attachments.")
+  return zipFiles(files.map { Named("$name-${it.name}.${it.ext}", it.bytes) })
+}
+
+fun pageLabelReport(name: String, bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
+  val rows = (0 until doc.numberOfPages).map { i -> "${i + 1}\t${doc.getPage(i).cropBox.width.toInt()}x${doc.getPage(i).cropBox.height.toInt()}" }
+  textToPdf("Page labels for $name\n\n" + rows.joinToString("\n"), "A4", 10)
+}
+
+fun textLayerCheck(name: String, bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
+  val stripper = PDFTextStripper()
+  val missing = ArrayList<Int>()
+  for (i in 1..doc.numberOfPages) {
+    stripper.startPage = i
+    stripper.endPage = i
+    val len = runCatching { stripper.getText(doc).trim().length }.getOrDefault(0)
+    if (len < 3) missing.add(i)
+  }
+  val text = if (missing.isEmpty()) "Every page has a readable text layer." else "Pages without readable text: ${missing.joinToString(", ")}"
+  textToPdf("$name\n$text", "A4", 12)
+}
+
+fun addLinksFromCsv(bytes: ByteArray, csv: String, cacheDir: File): ByteArray {
+  var result = bytes
+  var added = 0
+  csv.lines().forEach { line ->
+    val parts = line.split(',').map { it.trim() }
+    if (parts.size == 2) {
+      val page = parts[0].toIntOrNull() ?: return@forEach
+      runCatching {
+        result = addLink(result, page, parts[1])
+        added++
+      }
+    }
+  }
+  if (added == 0) fail("Use lines like: 1, https://example.com")
+  @Suppress("UNUSED_PARAMETER") val ignored = cacheDir
+  return result
+}
+
+fun blankFromPageSizes(bytes: ByteArray, size: String): ByteArray = loadPdf(bytes).use { doc ->
+  val count = doc.numberOfPages
+  if (count < 1) fail("This document has no pages.")
+  blankPdf(count, size)
+}
+
+fun pageSizesCsv(name: String, bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
+  val rows = (0 until doc.numberOfPages).map { i ->
+    val b = doc.getPage(i).cropBox
+    "${i + 1},${b.width.toInt()},${b.height.toInt()}"
+  }
+  ("page,width,height\n" + rows.joinToString("\n")).toByteArray(Charsets.UTF_8)
+}
+
+fun textUpperCase(name: String, bytes: ByteArray): ByteArray =
+  textToPdf(extractText(bytes).uppercase(), "A4", 11).also { @Suppress("UNUSED_PARAMETER") val ignored = name }
+
+fun textLowerCase(name: String, bytes: ByteArray): ByteArray =
+  textToPdf(extractText(bytes).lowercase(), "A4", 11).also { @Suppress("UNUSED_PARAMETER") val ignored = name }
+
+fun pageContactSheet(bytes: ByteArray, cacheDir: File, columns: Int = 4): ByteArray {
+  val pages = withTempPdf(bytes, cacheDir, "sheet") { tmp ->
+    val fd = ParcelFileDescriptor.open(tmp, ParcelFileDescriptor.MODE_READ_ONLY)
+    fd.use {
+      PdfRenderer(it).use { r ->
+        (0 until minOf(r.pageCount, 60)).map { i ->
+          r.openPage(i).use { p ->
+            val w = 220
+            val h = maxOf(1, (w * p.height.toFloat() / p.width).toInt())
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+            bmp.eraseColor(Color.WHITE)
+            p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            bmp
+          }
+        }
+      }
+    }
+  }
+  try {
+    val cellW = 230
+    val cellH = 300
+    val rows = (pages.size + columns - 1) / columns
+    val sheet = Bitmap.createBitmap(cellW * columns, cellH * rows, Bitmap.Config.RGB_565)
+    sheet.eraseColor(Color.WHITE)
+    val canvas = android.graphics.Canvas(sheet)
+    pages.forEachIndexed { i, bmp ->
+      val x = (i % columns) * cellW + 5
+      val y = (i / columns) * cellH + 5
+      canvas.drawBitmap(bmp, x.toFloat(), y.toFloat(), null)
+    }
+    val out = ByteArrayOutputStream()
+    sheet.compress(Bitmap.CompressFormat.JPEG, 85, out)
+    return out.toByteArray()
+  } finally {
+    pages.forEach { it.recycle() }
+  }
+}

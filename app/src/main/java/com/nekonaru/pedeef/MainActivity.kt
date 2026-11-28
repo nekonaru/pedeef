@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.cancel
 import com.nekonaru.pedeef.data.FilesStore
 import com.nekonaru.pedeef.data.Pins
+import com.nekonaru.pedeef.data.Settings
 import com.nekonaru.pedeef.tools.ToolContext
 import com.nekonaru.pedeef.ui.App
 import com.nekonaru.pedeef.ui.ViewerPayload
@@ -29,8 +30,10 @@ class MainActivity : ComponentActivity() {
     PDFBoxResourceLoader.init(applicationContext)
     ToolContext.cacheDir = cacheDir
     ToolContext.filesDir = filesDir
-    // Clear temp files left by a kill: they hold plaintext document content. Off the main thread.
+    // Clear temp files left by a kill and files older than the auto cleanup window.
     scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+      val cutoff = System.currentTimeMillis() - Settings.load(applicationContext).autoCleanupDays * 86_400_000L
+      cacheDir.listFiles()?.filter { it.isFile && it.lastModified() < cutoff }?.forEach { runCatching { it.delete() } }
       cacheDir.listFiles()?.forEach { f ->
         // Every render session temp file ends in .pdf. Clean all of them so a new tag cannot
         // leave a plaintext copy behind after a kill.

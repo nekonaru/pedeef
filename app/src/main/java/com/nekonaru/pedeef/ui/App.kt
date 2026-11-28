@@ -115,10 +115,24 @@ fun App() {
     settings = transform(settings)
     Settings.save(context, settings)
   }
+  var unlocked by remember { mutableStateOf(!settings.appLockEnabled) }
+  var lastStop by remember { mutableStateOf(0L) }
+  androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+    if (settings.appLockEnabled) lastStop = System.currentTimeMillis()
+  }
+  androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
+    if (settings.appLockEnabled && lastStop > 0 && System.currentTimeMillis() - lastStop >= settings.appLockTimeoutMin * 60_000L) {
+      unlocked = false
+    }
+    lastStop = 0L
+  }
   PedeefTheme(settings) {
     androidx.compose.runtime.CompositionLocalProvider(LocalPedeefStrings provides strings) {
-      val nav = rememberNavController()
-      AppShell(nav, strings, settings, ::update)
+      if (!unlocked) LockScreen(onUnlocked = { unlocked = true })
+      else {
+        val nav = rememberNavController()
+        AppShell(nav, strings, settings, ::update)
+      }
     }
   }
 }
@@ -219,7 +233,7 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
               onBatch = { nav.navigate("batch") },
                 onOpenViewer = { bytes, name -> openViewer(bytes, name) },
               )
-              Tab.Files -> FilesScreen(onOpenViewer = { bytes, name -> openViewer(bytes, name) })
+              Tab.Files -> FilesScreen(onOpenViewer = { bytes, name -> openViewer(bytes, name) }, hidePreview = settings.hidePreview)
               Tab.Settings -> SettingsScreen(settings = settings, update = update)
             }
           }
@@ -240,6 +254,7 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
             nightMode = settings.nightMode,
             onToggleNightMode = { update { s -> s.copy(nightMode = !s.nightMode) } },
             gesturesEnabled = settings.gestures,
+            readingMode = settings.readingMode,
           )
         }
       }

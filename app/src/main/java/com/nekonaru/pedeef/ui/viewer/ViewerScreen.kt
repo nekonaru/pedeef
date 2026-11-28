@@ -135,7 +135,7 @@ private sealed interface PageSizes {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMode: () -> Unit = {}, gesturesEnabled: Boolean = true) {
+fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMode: () -> Unit = {}, gesturesEnabled: Boolean = true, readingMode: String = "continuous") {
   val s = LocalPedeefStrings.current
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
@@ -184,7 +184,9 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     scope.launch { listState.animateScrollToItem(if (spread) page / 2 else page) }
   }
 
+  var pagesSeen by remember { mutableStateOf(setOf<Int>()) }
   val firstVisible by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex } }
+  LaunchedEffect(firstVisible) { pagesSeen = pagesSeen + (firstVisible + 1) }
 
   val bytes = payload
   if (bytes == null) {
@@ -415,7 +417,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
                 DropdownMenuItem(text = { Text(s.pageThumbs) }, onClick = { menuExpanded = false; showThumbs = true; gridThumbs = false; poke() })
                 DropdownMenuItem(text = { Text(s.thumbnails) }, onClick = { menuExpanded = false; showThumbs = true; gridThumbs = true; poke() })
                 DropdownMenuItem(text = { Text(s.hideThumbs) }, enabled = showThumbs, onClick = { menuExpanded = false; showThumbs = false; poke() })
-                DropdownMenuItem(text = { Text(s.spread) }, onClick = { menuExpanded = false; spread = !spread; poke() })
+                DropdownMenuItem(text = { Text(s.spread) }, enabled = readingMode != "single", onClick = { menuExpanded = false; spread = !spread; poke() })
                 DropdownMenuItem(
                   text = { Text(s.keepControls) },
                   trailingIcon = { Checkbox(checked = keepControls, onCheckedChange = { keepControls = it; poke() }) },
@@ -433,6 +435,14 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
                 )
                 DropdownMenuItem(text = { Text(s.readerBookmarks) }, onClick = { menuExpanded = false; showReaderBookmarks = true; poke() })
                 DropdownMenuItem(text = { Text(s.textReflow) }, onClick = { menuExpanded = false; showText = true; poke() })
+                listOf(100 to 0, 125 to 1, 150 to 2).forEach { (label, level) ->
+                  DropdownMenuItem(text = { Text("$label%  -  ${s.zoomPreset}") }, onClick = { menuExpanded = false; zoomLevel = level; poke() })
+                }
+                DropdownMenuItem(text = { Text(s.readingStats) }, enabled = n > 0, onClick = {
+                  menuExpanded = false
+                  showMessage("${s.pageName} $currentPage / $n  -  ${s.readingStats}: ${pagesSeen.size}")
+                  poke()
+                })
                 DropdownMenuItem(text = { Text(s.print) }, onClick = { menuExpanded = false; printPdf() })
                 DropdownMenuItem(text = { Text(s.copyPageText) }, enabled = n > 0, onClick = {
                   menuExpanded = false; copyToken++; pageTextIndex = (currentPage - 1).coerceAtLeast(0)

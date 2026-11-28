@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -31,6 +32,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Edit
@@ -56,6 +59,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,7 +103,7 @@ private fun iconFor(entry: FileEntry) = when {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
+fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean = false) {
   val s = LocalPedeefStrings.current
   // (language is handled by the localizer; no other per-locale branches here)
   val context = LocalContext.current
@@ -128,6 +132,18 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
   var showBin by remember { mutableStateOf(false) }
   var showRename by remember { mutableStateOf(false) }
   var renamePattern by remember { mutableStateOf("document-{n}") }
+  var showTags by remember { mutableStateOf(false) }
+  var tagInput by remember { mutableStateOf("") }
+  var showSaveSearch by remember { mutableStateOf(false) }
+  var searchName by remember { mutableStateOf("") }
+  var showStorage by remember { mutableStateOf(false) }
+  var showDuplicates by remember { mutableStateOf(false) }
+  var tagFilter by remember { mutableStateOf("") }
+  var savedSearches by remember { mutableStateOf(com.nekonaru.pedeef.data.SavedSearches.load(context)) }
+  var duplicateGroups by remember { mutableStateOf<List<List<FileEntry>>>(emptyList()) }
+  val tagMap by androidx.compose.runtime.produceState<Map<String, List<String>>>(emptyMap()) {
+    value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.FileTags.load(context) }
+  }
   var selectionMode by remember { mutableStateOf(false) }
   var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
   var starred by remember { mutableStateOf(com.nekonaru.pedeef.data.Starred.load(context).toSet()) }
@@ -149,6 +165,16 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
         "extension" -> raw.sortedWith(compareByDescending<FileEntry> { it.isDir }.thenBy { it.name.lowercase(java.util.Locale.getDefault()).substringAfterLast('.', "") }.thenBy { it.name.lowercase(java.util.Locale.getDefault()) })
         else -> raw.sortedWith(compareByDescending<FileEntry> { it.isDir }.thenBy { it.name.lowercase(java.util.Locale.getDefault()) })
       }
+    }
+  }
+
+  LaunchedEffect(showDuplicates, items) {
+    if (!showDuplicates) return@LaunchedEffect
+    val list = items ?: emptyList()
+    duplicateGroups = withContext(Dispatchers.IO) {
+      list.filter { !it.isDir }.take(200)
+        .groupBy { runCatching { com.nekonaru.pedeef.engine.sha256Hex(it.file.readBytes()) }.getOrDefault(it.file.absolutePath) }
+        .values.filter { it.size > 1 }
     }
   }
 
@@ -294,7 +320,12 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
               }) { Icon(Icons.Default.SaveAlt, contentDescription = s.exportZip) }
               IconButton(onClick = { showRename = true }) { Icon(Icons.Default.Edit, contentDescription = s.batchRename) }
             }
-            if (!selectionMode) IconButton(onClick = { showBin = true }) { Icon(Icons.Default.Delete, contentDescription = s.recycleBin) }
+            IconButton(onClick = { showTags = true }) { Icon(Icons.Default.Label, contentDescription = s.tags) }
+            if (!selectionMode) {
+              IconButton(onClick = { showStorage = true }) { Icon(Icons.Default.Info, contentDescription = s.storageBreakdown) }
+              IconButton(onClick = { showDuplicates = true }) { Icon(Icons.Default.ContentCopy, contentDescription = s.duplicateResolver) }
+              IconButton(onClick = { showBin = true }) { Icon(Icons.Default.Delete, contentDescription = s.recycleBin) }
+            }
             IconButton(onClick = { showNewFolder = true }) { Icon(Icons.Default.CreateNewFolder, contentDescription = s.newFolder) }
           },
         )
@@ -306,6 +337,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
           singleLine = true,
           modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         )
+        TextButton(onClick = { showSaveSearch = true }, modifier = Modifier.padding(horizontal = 12.dp)) { Text(s.saveSearch) }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           listOf(
             "all" to s.filesTitle,
@@ -316,6 +348,13 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
             "images" to s.smartImages,
           ).forEach { (key, label) ->
             FilterChip(selected = smart == key, onClick = { smart = key }, label = { Text(label) })
+          }
+        }
+        if (savedSearches.isNotEmpty()) {
+          Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            savedSearches.forEach { saved ->
+              FilterChip(selected = query == saved.query && smart == saved.filter, onClick = { query = saved.query; smart = saved.filter }, label = { Text(saved.name) })
+            }
           }
         }
       }
@@ -335,11 +374,12 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
         "recent" -> list?.sortedByDescending { it.modified }?.take(30)
         else -> list
       }
-      if (shown == null) {
+      val tagged = if (tagFilter.isBlank()) shown else shown?.filter { tagFilter in tagMap[it.file.absolutePath].orEmpty() }
+      if (tagged == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return@Box
       }
-      if (shown.isEmpty()) {
+      if (tagged.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
           Box(Modifier.size(88.dp).background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
             Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(44.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -349,7 +389,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
         return@Box
       }
       LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        items(shown, key = { entry -> entry.file.absolutePath }) { entry ->
+        items(tagged, key = { entry -> entry.file.absolutePath }) { entry ->
           Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
@@ -361,11 +401,13 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
               }
             }.padding(horizontal = 10.dp, vertical = 10.dp),
           ) {
-            Box(
-              Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, androidx.compose.foundation.shape.CircleShape),
-              contentAlignment = Alignment.Center,
-            ) {
-              Icon(iconFor(entry), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+            if (!hidePreview) {
+              Box(
+                Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center,
+              ) {
+                Icon(iconFor(entry), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+              }
             }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
               Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
@@ -416,6 +458,95 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
         }) { Text(s.ok) }
       },
       dismissButton = { TextButton(onClick = { showNewFolder = false }) { Text(s.cancel) } },
+    )
+  }
+
+  // Tags
+  if (showTags) {
+    AlertDialog(
+      onDismissRequest = { showTags = false; tagInput = "" },
+      title = { Text(s.tags) },
+      text = {
+        Column {
+          OutlinedTextField(value = tagInput, onValueChange = { tagInput = it.take(24) }, singleLine = true, label = { Text(s.addTag) })
+          com.nekonaru.pedeef.data.FileTags.allTags(context).forEach { tag ->
+            TextButton(onClick = { tagFilter = tag; showTags = false }) { Text(tag) }
+          }
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = {
+          selected.forEach { path -> com.nekonaru.pedeef.data.FileTags.toggle(context, path, tagInput) }
+          showTags = false
+          tagInput = ""
+          showMessage(s.done)
+        }) { Text(s.addTag) }
+      },
+      dismissButton = { TextButton(onClick = { showTags = false }) { Text(s.cancel) } },
+    )
+  }
+
+  // Save search
+  if (showSaveSearch) {
+    AlertDialog(
+      onDismissRequest = { showSaveSearch = false },
+      title = { Text(s.saveSearch) },
+      text = { OutlinedTextField(value = searchName, onValueChange = { searchName = it }, singleLine = true, label = { Text(s.searchName) }) },
+      confirmButton = {
+        TextButton(onClick = {
+          if (searchName.isNotBlank()) {
+            savedSearches = com.nekonaru.pedeef.data.SavedSearches.add(
+              context,
+              com.nekonaru.pedeef.data.SavedSearch("q-${System.currentTimeMillis()}", searchName.trim(), query, smart),
+            )
+          }
+          searchName = ""
+          showSaveSearch = false
+        }) { Text(s.ok) }
+      },
+      dismissButton = { TextButton(onClick = { showSaveSearch = false }) { Text(s.cancel) } },
+    )
+  }
+
+  // Storage breakdown
+  if (showStorage) {
+    AlertDialog(
+      onDismissRequest = { showStorage = false },
+      title = { Text(s.storageBreakdown) },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          val groups = (items ?: emptyList()).filter { !it.isDir }.groupBy { it.name.substringAfterLast('.', "other").lowercase() }
+          groups.forEach { (ext, files) ->
+            Text("$ext: ${files.size}  -  ${com.nekonaru.pedeef.ui.kit.fmtSize(files.sumOf { it.size })}")
+          }
+        }
+      },
+      confirmButton = { TextButton(onClick = { showStorage = false }) { Text(s.ok) } },
+    )
+  }
+
+  // Duplicate resolver
+  if (showDuplicates) {
+    AlertDialog(
+      onDismissRequest = { showDuplicates = false },
+      title = { Text(s.duplicateResolver) },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          if (duplicateGroups.isEmpty()) Text(s.noDuplicates)
+          duplicateGroups.forEach { group ->
+            Text(group.first().name, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            group.drop(1).forEach { dup ->
+              TextButton(onClick = {
+                scope.launch(Dispatchers.IO) {
+                  com.nekonaru.pedeef.data.RecycleBin.trash(context, root, dup.file)
+                  withContext(Dispatchers.Main) { refreshTick++ }
+                }
+              }) { Text("${dup.name}  -  ${s.delete}") }
+            }
+          }
+        }
+      },
+      confirmButton = { TextButton(onClick = { showDuplicates = false }) { Text(s.ok) } },
     )
   }
 
@@ -495,7 +626,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
       },
       confirmButton = {
         TextButton(onClick = {
-          val err = runCatching { FilesStore.rename(root, entry, renameText) }.exceptionOrNull()
+          val err = runCatching { FilesStore.rename(root, entry, renameText) }.exceptionOrNull(); if (err == null) com.nekonaru.pedeef.data.ActivityLog.add(context, "rename", renameText)
           if (err != null) renameError = s.genericError else { renameTarget = null; renameError = null; refreshTick++ }
         }) { Text(s.ok) }
       },
@@ -518,7 +649,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
           } else {
             setOf(entry.file.absolutePath)
           }
-          runCatching { com.nekonaru.pedeef.data.RecycleBin.trash(context, root, entry.file) }
+          runCatching { com.nekonaru.pedeef.data.RecycleBin.trash(context, root, entry.file) }; com.nekonaru.pedeef.data.ActivityLog.add(context, "trash", entry.name)
           val next = com.nekonaru.pedeef.data.Starred.remove(context, removed)
           withContext(Dispatchers.Main) { starred = next.toSet(); deleteTarget = null; refreshTick++ }
         }

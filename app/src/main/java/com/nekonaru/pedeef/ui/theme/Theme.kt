@@ -241,10 +241,22 @@ fun PedeefTheme(settings: SettingsState, content: @Composable () -> Unit) {
     else -> isSystemInDarkTheme()
   }
   val dynamic = settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-  val colors = when {
+  val baseColors = when {
     dynamic -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     else -> schemeFor(settings.scheme, dark)
   }
+  val hex = settings.customAccent.trim().removePrefix("#")
+  val accent = runCatching {
+    if (hex.matches(Regex("[0-9a-fA-F]{6}"))) androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor("#$hex")) else null
+  }.getOrNull()
+  val colors = if (accent != null) {
+    baseColors.copy(
+      primary = accent,
+      onPrimary = androidx.compose.ui.graphics.Color.White,
+      primaryContainer = accent.copy(alpha = 0.15f),
+      onPrimaryContainer = accent,
+    )
+  } else baseColors
   val animationScale = runCatching {
     android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
   }.getOrDefault(1f)
