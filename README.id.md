@@ -170,6 +170,9 @@ Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, 
 | **Workflow & Riwayat** | Simpan rangkaian alat, ulangi proses terakhir, dan atur default per alat. |
 | **Workspace Cerdas** | Filter cerdas, tempat sampah, ganti nama massal, dan ekspor ZIP. |
 | **Ekstra Pembaca** | Bookmark baca, tampilan teks, dan posisi baca tersimpan. |
+| **Alat v4** | 30 alat tambahan untuk redaksi, laporan, tautan, lampiran, dan lembar kontak. |
+| **Kunci PIN** | PIN lokal opsional dengan PBKDF2 dan kunci otomatis. |
+| **Workspace Bertag** | Tag, pencarian tersimpan, rincian penyimpanan, dan atasi duplikat. |
 
 ---
 
@@ -204,7 +207,7 @@ Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, 
 ### Opsi A: Unduh APK (paling mudah)
 
 1. Buka [rilis terbaru](https://github.com/nekonaru/pedeef/releases/latest).
-2. Unduh `pedeef-3.0.0.apk` (ditandatangani dengan key debug bawaan aplikasi).
+2. Unduh `pedeef-4.0.0.apk` (ditandatangani dengan key debug bawaan aplikasi).
 3. Ketuk file untuk memasang. Jika Android memperingatkan sumber tidak dikenal, izinkan pemasangan dari browser atau file manager.
 4. Buka Pedeef. Pada pemakaian pertama tab Files, izinkan akses file yang diminta supaya file-mu masuk ke Download/Pedeef.
 
@@ -294,7 +297,7 @@ pedeef/
     src/main/java/com/nekonaru/pedeef/
       MainActivity.kt       titik masuk
       engine/               mesin PDF (PdfBox), operasi murni + operasi android
-      tools/                katalog alat (99 alat, EN + ID)
+      tools/                katalog alat (129 alat, EN + ID)
       ui/                   layar: home, tool, files, viewer, settings, scan
       ui/theme/             tema (Ember, Cherry, Arctic) + tipografi
       i18n/                 string English dan Bahasa Indonesia
@@ -343,7 +346,7 @@ pedeef/
 | Pengecekan | Persyaratan |
 |------------|-------------|
 | Kompilasi Kotlin | Nol error |
-| Unit test | Semua lulus (63 test) |
+| Unit test | Semua lulus (66 test) |
 | APK debug | Berhasil dibangun |
 | Lint | Nol error |
 | Pemindaian rahasia | gitleaks melaporkan nol temuan |

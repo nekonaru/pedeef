@@ -2,6 +2,31 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v4.0.0
+
+Major release: 30 more PDF tools, a PIN lock, tagged workspace and more native controls, all on the device.
+
+### New features
+
+- **30 new tools.** Phrase and regex redaction, text replacement, link and attachment reports, email and phone extraction, reading time, contact sheet, ZIP to PDF, page filters and text layer checks. The catalog now has 129 tools.
+- **PIN lock.** Optional local PIN with PBKDF2 salt, configurable auto lock and a lock screen.
+- **Tags and saved searches.** Tag files, save a search with its filter, and filter by tag.
+- **Storage breakdown and duplicate resolver.** See space by file type and resolve hash duplicates from a dialog.
+- **Custom accent and reading mode.** Apply a custom hex accent color and choose continuous or one page reading.
+
+### Improvements
+
+- **Strings:** the catalog is now map backed, so growing the number of strings no longer hits the JVM method argument limit.
+- **Activity log:** recent file actions are recorded locally and can be cleared.
+- **Auto cleanup:** cache files older than the configured number of days are removed at startup.
+
+### Bug fixes
+
+- **Underline and strike:** draw with float RGB values instead of packed colors.
+- **ZIP to PDF:** image extension matching now works on entry names.
+- **Redaction:** regex boxes are limited to matching glyphs, and annotation cleanup keeps links and form widgets.
+- **PIN:** PBKDF2 replaces a plain hash, and the lock cannot be bypassed after process death.
+
 ## v3.0.0
 
 Major release: 24 more PDF tools, saved workflows, a smarter workspace and extra reader controls. All new work stays on the device.

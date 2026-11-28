@@ -34,6 +34,13 @@ private class RegexCollector(val regex: Regex) : PDFTextStripper() {
 
 private fun normalized(text: String) = text.lowercase().replace(Regex("\\s+"), "")
 
+private fun compilePattern(pattern: String, vararg options: RegexOption): Regex {
+  if (pattern.length > 120 || Regex("(\\([^)]*[+*][^)]*\\))[+*{]").containsMatchIn(pattern)) {
+    fail("That pattern is too complex or too long.")
+  }
+  return Regex(pattern, options.toSet())
+}
+
 /** Converts fractional boxes from SearchResult into the Box shape used by redactPdf. */
 private fun rectsToBoxes(rects: List<RectF>): List<Box> = rects.map {
   listOf(it.left, it.top, it.right - it.left, it.bottom - it.top)
@@ -48,7 +55,7 @@ fun redactPhrase(bytes: ByteArray, phrase: String, cacheDir: File): ByteArray {
 }
 
 fun redactRegex(bytes: ByteArray, pattern: String, cacheDir: File): ByteArray {
-  val regex = runCatching { Regex(pattern, RegexOption.IGNORE_CASE) }.getOrNull() ?: fail("That pattern is not valid.")
+  val regex = runCatching { compilePattern(pattern, RegexOption.IGNORE_CASE) }.getOrNull() ?: fail("That pattern is not valid.")
   var total = 0
   val boxes = withTempPdf(bytes, cacheDir, "rxredact") { tmp ->
     PDDocument.load(tmp).use { doc ->
@@ -80,7 +87,7 @@ fun replaceTextFlat(name: String, bytes: ByteArray, from: String, to: String): B
 }
 
 fun highlightRegex(bytes: ByteArray, pattern: String): ByteArray {
-  val regex = runCatching { Regex(pattern, RegexOption.IGNORE_CASE) }.getOrNull() ?: fail("That pattern is not valid.")
+  val regex = runCatching { compilePattern(pattern, RegexOption.IGNORE_CASE) }.getOrNull() ?: fail("That pattern is not valid.")
   val match = regex.find(extractText(bytes)) ?: fail("That pattern was not found.")
   return highlightPhrase(bytes, match.value)
 }
@@ -188,7 +195,7 @@ fun compareTextPdfs(a: ByteArray, b: ByteArray): ByteArray {
 }
 
 fun splitByTextRegex(name: String, bytes: ByteArray, pattern: String): List<Output> {
-  val regex = runCatching { Regex(pattern, RegexOption.MULTILINE) }.getOrNull() ?: fail("That pattern is not valid.")
+  val regex = runCatching { compilePattern(pattern, RegexOption.MULTILINE) }.getOrNull() ?: fail("That pattern is not valid.")
   val text = extractText(bytes)
   val parts = regex.split(text).filter { it.isNotBlank() }
   if (parts.size < 2) fail("That pattern did not split the document.")
@@ -233,7 +240,7 @@ fun zipToPdf(zipBytes: ByteArray): ByteArray {
   ZipInputStream(ByteArrayInputStream(zipBytes)).use { zip ->
     var entry = zip.nextEntry
     while (entry != null) {
-      if (!entry.isDirectory && Regex("\\.(jpg|jpeg|png)$", RegexOption.IGNORE_CASE).matches(entry.name)) {
+      if (!entry.isDirectory && entry.size <= 20L * 1024 * 1024 && Regex("\\.(jpg|jpeg|png)$", RegexOption.IGNORE_CASE).containsMatchIn(entry.name)) {
         val bytes = zip.readBytes()
         runCatching { decodeScaled(bytes) }.getOrNull()?.let { images.add(entry.name to it) }
       }
