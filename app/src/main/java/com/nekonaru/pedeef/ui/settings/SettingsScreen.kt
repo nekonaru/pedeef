@@ -35,6 +35,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -57,6 +58,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nekonaru.pedeef.data.AppLock
 import com.nekonaru.pedeef.data.FilesStore
 import com.nekonaru.pedeef.data.PublicFiles
 import com.nekonaru.pedeef.data.SettingsState
@@ -152,6 +154,9 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
   var updateStatus by remember { mutableStateOf<UpdateResult?>(null) }
   var checking by remember { mutableStateOf(false) }
   var backupJson by remember { mutableStateOf("") }
+  var showPin by remember { mutableStateOf(false) }
+  var pinInput by remember { mutableStateOf("") }
+  var pinError by remember { mutableStateOf("") }
   val showMessage = LocalSnackbar.current ?: { _: String -> Unit }
   val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
     if (uri != null) scope.launch(Dispatchers.IO) {
@@ -417,6 +422,56 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
         )
       }
 
+      GroupLabel(s.appLock)
+      Group {
+        Column(Modifier.padding(Dimens.Lg)) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+              Text(s.appLock, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+              Text(s.autoLock, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = settings.appLockEnabled, onCheckedChange = { enabled ->
+              if (enabled) showPin = true
+              else { AppLock.clear(context); update { it.copy(appLockEnabled = false) } }
+            })
+          }
+          Text(s.customAccentText, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = Dimens.Md))
+          OutlinedTextField(
+            value = settings.customAccent,
+            onValueChange = { raw -> update { it.copy(customAccent = raw.filter { c -> c.isDigit() || c.lowercaseChar() in 'a'..'f' }.take(6)) } },
+            singleLine = true,
+            placeholder = { Text("B8471F") },
+            modifier = Modifier.fillMaxWidth().padding(top = Dimens.Xs),
+          )
+          Text(s.readingMode, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = Dimens.Md))
+          SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = Dimens.Sm)) {
+            listOf("continuous" to s.continuousPages, "single" to s.singlePage).forEachIndexed { i, (key, label) ->
+              SegmentedButton(
+                selected = settings.readingMode == key,
+                onClick = { update { it.copy(readingMode = key) } },
+                shape = SegmentedButtonDefaults.itemShape(i, 2),
+                modifier = Modifier.weight(1f),
+              ) { Text(label) }
+            }
+          }
+          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Dimens.Md)) {
+            Column(Modifier.weight(1f)) {
+              Text(s.hidePreviews, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+              Text(s.nightSchedule, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = settings.hidePreview, onCheckedChange = { v -> update { it.copy(hidePreview = v) } })
+          }
+        }
+      }
+
+      GroupLabel(s.activityLog)
+      Group {
+        ListRow(Icons.Default.Delete, s.clearActivity, null, onClick = {
+          com.nekonaru.pedeef.data.ActivityLog.clear(context)
+          showMessage(s.done)
+        })
+      }
+
       GroupLabel(if (indonesian) "Lainnya" else "More")
       Group {
         ListRow(Icons.Default.PrivacyTip, s.privacyPolicy, null, onClick = { showPrivacy = true })
@@ -424,6 +479,37 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
       }
       Box(Modifier.padding(bottom = Dimens.Xl))
     }
+  }
+
+  if (showPin) {
+    AlertDialog(
+      onDismissRequest = { showPin = false; pinInput = ""; pinError = "" },
+      title = { Text(s.setPin) },
+      text = {
+        Column {
+          OutlinedTextField(
+            value = pinInput,
+            onValueChange = { raw -> pinInput = raw.filter { it.isDigit() }.take(8); pinError = "" },
+            singleLine = true,
+            placeholder = { Text(s.pinDigits) },
+            isError = pinError.isNotEmpty(),
+          )
+          if (pinError.isNotEmpty()) Text(pinError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = {
+          if (!AppLock.configure(context, pinInput)) pinError = s.pinDigits
+          else {
+            update { it.copy(appLockEnabled = true) }
+            showPin = false
+            pinInput = ""
+            showMessage(s.done)
+          }
+        }) { Text(s.ok) }
+      },
+      dismissButton = { TextButton(onClick = { showPin = false; pinInput = "" }) { Text(s.cancel) } },
+    )
   }
 
   if (showClear) {

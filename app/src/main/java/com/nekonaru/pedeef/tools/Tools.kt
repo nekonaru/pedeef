@@ -1249,7 +1249,7 @@ val TOOLS: List<Tool> = listOf(
     "Page Sizes CSV", "Ukuran Halaman CSV",
     "Export page dimensions as CSV.", "Ekspor ukuran halaman sebagai CSV.",
     "Export", "Ekspor", "Exporting", "Mengekspor", Input.Pdf, noPreview = true,
-    run = { files, _ -> listOf(Output("pages", pageSizesCsv(files[0].baseName, files[0].bytes), ext = "txt")) },
+    run = { files, _ -> listOf(Output("pages", pageSizesCsv(files[0].baseName, files[0].bytes), ext = "csv")) },
   ),
   Tool(
     "textUpperCase", SECTION_NEW,

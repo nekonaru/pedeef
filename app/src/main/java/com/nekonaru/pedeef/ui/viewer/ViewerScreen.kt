@@ -135,7 +135,7 @@ private sealed interface PageSizes {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMode: () -> Unit = {}, gesturesEnabled: Boolean = true) {
+fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMode: () -> Unit = {}, gesturesEnabled: Boolean = true, readingMode: String = "continuous") {
   val s = LocalPedeefStrings.current
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
@@ -433,6 +433,14 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
                 )
                 DropdownMenuItem(text = { Text(s.readerBookmarks) }, onClick = { menuExpanded = false; showReaderBookmarks = true; poke() })
                 DropdownMenuItem(text = { Text(s.textReflow) }, onClick = { menuExpanded = false; showText = true; poke() })
+                listOf(100 to 0, 125 to 1, 150 to 2).forEach { (label, level) ->
+                  DropdownMenuItem(text = { Text("$label%  -  ${s.zoomPreset}") }, onClick = { menuExpanded = false; zoomLevel = level; poke() })
+                }
+                DropdownMenuItem(text = { Text(s.readingStats) }, enabled = n > 0, onClick = {
+                  menuExpanded = false
+                  showMessage("${s.pageName} $currentPage / $n")
+                  poke()
+                })
                 DropdownMenuItem(text = { Text(s.print) }, onClick = { menuExpanded = false; printPdf() })
                 DropdownMenuItem(text = { Text(s.copyPageText) }, enabled = n > 0, onClick = {
                   menuExpanded = false; copyToken++; pageTextIndex = (currentPage - 1).coerceAtLeast(0)

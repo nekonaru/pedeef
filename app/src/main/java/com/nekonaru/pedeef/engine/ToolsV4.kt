@@ -22,10 +22,12 @@ private class RegexCollector(val regex: Regex) : PDFTextStripper() {
 
   override fun writeString(text: String?, positions: MutableList<TextPosition>?) {
     if (text == null || positions.isNullOrEmpty() || !regex.containsMatchIn(text)) return
-    val x1 = positions.minOf { it.xDirAdj }
-    val x2 = positions.maxOf { it.xDirAdj + it.widthDirAdj }
-    val y1 = positions.minOf { it.yDirAdj }
-    val y2 = positions.maxOf { it.yDirAdj + it.heightDir }
+    val matches = positions.filter { regex.containsMatchIn(it.unicode.toString()) }
+    if (matches.isEmpty()) return
+    val x1 = matches.minOf { it.xDirAdj }
+    val x2 = matches.maxOf { it.xDirAdj + it.widthDirAdj }
+    val y1 = matches.minOf { it.yDirAdj }
+    val y2 = matches.maxOf { it.yDirAdj + it.heightDir }
     if (x2 > x1 && y2 > y1) boxes.add(RectF(x1, y1, x2, y2))
   }
 }
@@ -72,7 +74,9 @@ fun replaceTextFlat(name: String, bytes: ByteArray, from: String, to: String): B
   if (from.isBlank()) fail("Enter text to replace.")
   val text = extractText(bytes)
   if (!normalized(text).contains(normalized(from))) fail("That text was not found.")
-  return textToPdf(text.replace(from, to, ignoreCase = true), "A4", 11)
+  val replaced = text.replace(from, to, ignoreCase = true)
+  if (replaced == text) fail("That text could not be replaced.")
+  return textToPdf(replaced, "A4", 11)
 }
 
 fun highlightRegex(bytes: ByteArray, pattern: String): ByteArray {
@@ -92,10 +96,10 @@ private fun drawPhraseLines(bytes: ByteArray, phrase: String, cacheDir: File, st
         val p = doc.getPage(page)
         val h = p.cropBox.height
         val stream = PDPageContentStream(doc, p, PDPageContentStream.AppendMode.APPEND, true)
-        stream.setStrokingColor(if (strike) Color.RED else Color.BLUE)
+        if (strike) stream.setStrokingColor(1f, 0f, 0f) else stream.setStrokingColor(0f, 0f, 1f)
         stream.setLineWidth(1.2f)
         for (r in rects) {
-          val y = if (strike) h * (1f - (r.top + r.bottom) / 2f) else h * (1f - r.bottom)
+          val y = if (strike) p.cropBox.lowerLeftY + h * (1f - (r.top + r.bottom) / 2f) else p.cropBox.lowerLeftY + h * (1f - r.bottom)
           stream.moveTo(p.cropBox.lowerLeftX + r.left * p.cropBox.width, y)
           stream.lineTo(p.cropBox.lowerLeftX + r.right * p.cropBox.width, y)
         }
@@ -194,7 +198,7 @@ fun splitByTextRegex(name: String, bytes: ByteArray, pattern: String): List<Outp
 fun removePagesByPhrase(bytes: ByteArray, phrase: String, cacheDir: File): ByteArray {
   if (phrase.isBlank()) fail("Enter a phrase first.")
   val found = searchPdf(bytes, phrase, cacheDir)
-  if (found.pages.isEmpty()) return bytes
+  if (found.pages.isEmpty()) fail("That phrase was not found.")
   val keep = (0 until loadPdf(bytes).use { it.numberOfPages }).filterNot { it in found.pages }
   if (keep.isEmpty()) fail("Every page matched that phrase.")
   return organize(bytes, keep.map { PageOrder(it) })
@@ -212,7 +216,9 @@ fun removeEmptyAnnotations(bytes: ByteArray): ByteArray = loadPdf(bytes).use { d
     val page = doc.getPage(i)
     val annotations = page.annotations?.toList().orEmpty()
     val kept = annotations.filter { a ->
-      val keep = (a.contents ?: "").isNotBlank()
+      val subtype = a.subtype ?: ""
+      val isNote = listOf("Text", "FreeText", "Highlight", "Underline", "StrikeOut").any { subtype.contains(it, ignoreCase = true) }
+      val keep = !isNote || (a.contents ?: "").isNotBlank()
       if (!keep) removed++
       keep
     }
