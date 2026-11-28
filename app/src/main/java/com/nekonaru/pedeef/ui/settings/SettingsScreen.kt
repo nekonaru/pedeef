@@ -331,7 +331,6 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
           Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
               Text(s.gesturesSetting, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-              Text(s.autoCleanup, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(checked = settings.gestures, onCheckedChange = { v -> update { it.copy(gestures = v) } })
           }
@@ -457,7 +456,6 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
           Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Dimens.Md)) {
             Column(Modifier.weight(1f)) {
               Text(s.hidePreviews, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-              Text(s.nightSchedule, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(checked = settings.hidePreview, onCheckedChange = { v -> update { it.copy(hidePreview = v) } })
           }
@@ -499,12 +497,17 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
       },
       confirmButton = {
         TextButton(onClick = {
-          if (!AppLock.configure(context, pinInput)) pinError = s.pinDigits
-          else {
-            update { it.copy(appLockEnabled = true) }
-            showPin = false
-            pinInput = ""
-            showMessage(s.done)
+          scope.launch {
+            val ok = withContext(Dispatchers.Default) { AppLock.configure(context, pinInput) }
+            withContext(Dispatchers.Main) {
+              if (!ok) pinError = s.pinDigits
+              else {
+                update { it.copy(appLockEnabled = true) }
+                showPin = false
+                pinInput = ""
+                showMessage(s.done)
+              }
+            }
           }
         }) { Text(s.ok) }
       },

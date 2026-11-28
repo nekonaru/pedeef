@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.nekonaru.pedeef.data.AppLock
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.ui.theme.CaveatBrand
@@ -34,6 +35,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
   val context = androidx.compose.ui.platform.LocalContext.current
   var pin by remember { mutableStateOf("") }
   var error by remember { mutableStateOf("") }
+  val scope = androidx.compose.runtime.rememberCoroutineScope()
 
   Column(
     Modifier.fillMaxSize().padding(32.dp),
@@ -56,7 +58,10 @@ fun LockScreen(onUnlocked: () -> Unit) {
     )
     Button(
       onClick = {
-        if (AppLock.verify(context, pin)) onUnlocked() else error = s.pinWrong
+        scope.launch {
+          val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { AppLock.verify(context, pin) }
+          if (ok) onUnlocked() else error = s.pinWrong
+        }
       },
       modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
       enabled = pin.length in 4..8,

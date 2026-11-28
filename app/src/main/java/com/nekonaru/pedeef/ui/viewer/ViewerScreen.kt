@@ -184,7 +184,9 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     scope.launch { listState.animateScrollToItem(if (spread) page / 2 else page) }
   }
 
+  var pagesSeen by remember { mutableStateOf(setOf<Int>()) }
   val firstVisible by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex } }
+  LaunchedEffect(firstVisible) { pagesSeen = pagesSeen + (firstVisible + 1) }
 
   val bytes = payload
   if (bytes == null) {
@@ -415,7 +417,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
                 DropdownMenuItem(text = { Text(s.pageThumbs) }, onClick = { menuExpanded = false; showThumbs = true; gridThumbs = false; poke() })
                 DropdownMenuItem(text = { Text(s.thumbnails) }, onClick = { menuExpanded = false; showThumbs = true; gridThumbs = true; poke() })
                 DropdownMenuItem(text = { Text(s.hideThumbs) }, enabled = showThumbs, onClick = { menuExpanded = false; showThumbs = false; poke() })
-                DropdownMenuItem(text = { Text(s.spread) }, onClick = { menuExpanded = false; spread = !spread; poke() })
+                DropdownMenuItem(text = { Text(s.spread) }, enabled = readingMode != "single", onClick = { menuExpanded = false; spread = !spread; poke() })
                 DropdownMenuItem(
                   text = { Text(s.keepControls) },
                   trailingIcon = { Checkbox(checked = keepControls, onCheckedChange = { keepControls = it; poke() }) },
@@ -438,7 +440,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
                 }
                 DropdownMenuItem(text = { Text(s.readingStats) }, enabled = n > 0, onClick = {
                   menuExpanded = false
-                  showMessage("${s.pageName} $currentPage / $n")
+                  showMessage("${s.pageName} $currentPage / $n  -  ${s.readingStats}: ${pagesSeen.size}")
                   poke()
                 })
                 DropdownMenuItem(text = { Text(s.print) }, onClick = { menuExpanded = false; printPdf() })

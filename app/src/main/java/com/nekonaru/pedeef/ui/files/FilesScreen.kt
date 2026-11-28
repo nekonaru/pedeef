@@ -59,6 +59,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -102,7 +103,7 @@ private fun iconFor(entry: FileEntry) = when {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
+fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean = false) {
   val s = LocalPedeefStrings.current
   // (language is handled by the localizer; no other per-locale branches here)
   val context = LocalContext.current
@@ -139,6 +140,10 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
   var showDuplicates by remember { mutableStateOf(false) }
   var tagFilter by remember { mutableStateOf("") }
   var savedSearches by remember { mutableStateOf(com.nekonaru.pedeef.data.SavedSearches.load(context)) }
+  var duplicateGroups by remember { mutableStateOf<List<List<FileEntry>>>(emptyList()) }
+  val tagMap by androidx.compose.runtime.produceState<Map<String, List<String>>>(emptyMap()) {
+    value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.FileTags.load(context) }
+  }
   var selectionMode by remember { mutableStateOf(false) }
   var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
   var starred by remember { mutableStateOf(com.nekonaru.pedeef.data.Starred.load(context).toSet()) }
@@ -160,6 +165,16 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
         "extension" -> raw.sortedWith(compareByDescending<FileEntry> { it.isDir }.thenBy { it.name.lowercase(java.util.Locale.getDefault()).substringAfterLast('.', "") }.thenBy { it.name.lowercase(java.util.Locale.getDefault()) })
         else -> raw.sortedWith(compareByDescending<FileEntry> { it.isDir }.thenBy { it.name.lowercase(java.util.Locale.getDefault()) })
       }
+    }
+  }
+
+  LaunchedEffect(showDuplicates, items) {
+    if (!showDuplicates) return@LaunchedEffect
+    val list = items ?: emptyList()
+    duplicateGroups = withContext(Dispatchers.IO) {
+      list.filter { !it.isDir }.take(200)
+        .groupBy { runCatching { com.nekonaru.pedeef.engine.sha256Hex(it.file.readBytes()) }.getOrDefault(it.file.absolutePath) }
+        .values.filter { it.size > 1 }
     }
   }
 
@@ -305,8 +320,8 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
               }) { Icon(Icons.Default.SaveAlt, contentDescription = s.exportZip) }
               IconButton(onClick = { showRename = true }) { Icon(Icons.Default.Edit, contentDescription = s.batchRename) }
             }
+            IconButton(onClick = { showTags = true }) { Icon(Icons.Default.Label, contentDescription = s.tags) }
             if (!selectionMode) {
-              IconButton(onClick = { showTags = true }) { Icon(Icons.Default.Label, contentDescription = s.tags) }
               IconButton(onClick = { showStorage = true }) { Icon(Icons.Default.Info, contentDescription = s.storageBreakdown) }
               IconButton(onClick = { showDuplicates = true }) { Icon(Icons.Default.ContentCopy, contentDescription = s.duplicateResolver) }
               IconButton(onClick = { showBin = true }) { Icon(Icons.Default.Delete, contentDescription = s.recycleBin) }
@@ -359,7 +374,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
         "recent" -> list?.sortedByDescending { it.modified }?.take(30)
         else -> list
       }
-      val tagged = if (tagFilter.isBlank()) shown else shown?.filter { tagFilter in com.nekonaru.pedeef.data.FileTags.tagsFor(context, it.file.absolutePath) }
+      val tagged = if (tagFilter.isBlank()) shown else shown?.filter { tagFilter in tagMap[it.file.absolutePath].orEmpty() }
       if (tagged == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return@Box
@@ -386,11 +401,13 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
               }
             }.padding(horizontal = 10.dp, vertical = 10.dp),
           ) {
-            Box(
-              Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, androidx.compose.foundation.shape.CircleShape),
-              contentAlignment = Alignment.Center,
-            ) {
-              Icon(iconFor(entry), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+            if (!hidePreview) {
+              Box(
+                Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center,
+              ) {
+                Icon(iconFor(entry), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+              }
             }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
               Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
@@ -452,7 +469,6 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
       text = {
         Column {
           OutlinedTextField(value = tagInput, onValueChange = { tagInput = it.take(24) }, singleLine = true, label = { Text(s.addTag) })
-          TextButton(onClick = { tagFilter = "" }) { Text(s.allTools) }
           com.nekonaru.pedeef.data.FileTags.allTags(context).forEach { tag ->
             TextButton(onClick = { tagFilter = tag; showTags = false }) { Text(tag) }
           }
@@ -516,12 +532,10 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit) {
       title = { Text(s.duplicateResolver) },
       text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-          val files = (items ?: emptyList()).filter { !it.isDir }.take(200)
-          val groups = files.groupBy { com.nekonaru.pedeef.engine.sha256Hex(it.file.readBytes()) }.filter { it.value.size > 1 }
-          if (groups.isEmpty()) Text(s.noDuplicates)
-          groups.forEach { group ->
-            Text(group.value.first().name, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            group.value.drop(1).forEach { dup ->
+          if (duplicateGroups.isEmpty()) Text(s.noDuplicates)
+          duplicateGroups.forEach { group ->
+            Text(group.first().name, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            group.drop(1).forEach { dup ->
               TextButton(onClick = {
                 scope.launch(Dispatchers.IO) {
                   com.nekonaru.pedeef.data.RecycleBin.trash(context, root, dup.file)

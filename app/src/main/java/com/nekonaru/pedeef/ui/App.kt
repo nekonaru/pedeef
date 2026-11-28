@@ -115,7 +115,7 @@ fun App() {
     settings = transform(settings)
     Settings.save(context, settings)
   }
-  var unlocked by rememberSaveable { mutableStateOf(!settings.appLockEnabled) }
+  var unlocked by remember { mutableStateOf(!settings.appLockEnabled) }
   var lastStop by remember { mutableStateOf(0L) }
   androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
     if (settings.appLockEnabled) lastStop = System.currentTimeMillis()
@@ -233,7 +233,7 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
               onBatch = { nav.navigate("batch") },
                 onOpenViewer = { bytes, name -> openViewer(bytes, name) },
               )
-              Tab.Files -> FilesScreen(onOpenViewer = { bytes, name -> openViewer(bytes, name) })
+              Tab.Files -> FilesScreen(onOpenViewer = { bytes, name -> openViewer(bytes, name) }, hidePreview = settings.hidePreview)
               Tab.Settings -> SettingsScreen(settings = settings, update = update)
             }
           }
