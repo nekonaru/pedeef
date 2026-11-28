@@ -26,10 +26,24 @@ object AppLock {
     }.getOrDefault(false)
   }
 
+  private fun attemptsFile(context: Context) = File(context.filesDir, "app-lock-attempts.txt")
+
+  /** Returns false during a temporary lockout after repeated failures. */
   fun verify(context: Context, pin: String): Boolean {
+    val state = runCatching { attemptsFile(context).readText().trim().split(':') }.getOrDefault(listOf("0", "0"))
+    val until = state.getOrNull(1)?.toLongOrNull() ?: 0L
+    if (System.currentTimeMillis() < until) return false
     val parts = runCatching { fileOf(context).readText().trim().lines() }.getOrDefault(emptyList())
     if (parts.size != 2) return false
-    return runCatching { parts[1] == hash(pin, parts[0]) }.getOrDefault(false)
+    val ok = runCatching { parts[1] == hash(pin, parts[0]) }.getOrDefault(false)
+    if (ok) {
+      runCatching { attemptsFile(context).writeText("0:0") }
+    } else {
+      val failed = (state.getOrNull(0)?.toIntOrNull() ?: 0) + 1
+      val delay = if (failed >= 5) 30_000L else 0L
+      runCatching { attemptsFile(context).writeText("$failed:${System.currentTimeMillis() + delay}") }
+    }
+    return ok
   }
 
   fun isConfigured(context: Context): Boolean = runCatching {
