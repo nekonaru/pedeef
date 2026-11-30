@@ -2,6 +2,31 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v5.0.0
+
+Major release: 27 more PDF tools, saved batch recipes, a night schedule for the viewer and more native file controls.
+
+### New features
+
+- **27 new tools.** Page label sequences, version and rotation reports, annotation and link tools, XML, JSON and CSV exports, reading plans, text stats, image reports, contact sheet PDF, speech script and CSV driven merge tools. The catalog now has 156 tools.
+- **Recipes and Batch v2.** Save a batch recipe with variable output names, stop a running batch, resume from the last folder and get per-file CSV rows.
+- **Night schedule.** The viewer switches to inverted page colors during a chosen time range, with a manual override.
+- **Tool screen.** Live preview of the first output, a tool info dialog and reset to defaults.
+- **Files.** Copy to folder, print selected files, sort profiles and a local activity sheet.
+
+### Improvements
+
+- **Settings.** Auto lock timeout and night schedule controls.
+- **Session stats.** The viewer tracks unique pages seen in the current session.
+- **Strings.** The map-backed catalog gains 23 more EN/ID pairs.
+
+### Bug fixes
+
+- **String corruption:** twelve ellipsis characters were restored after mojibake.
+- **CSV reports:** batch results are now written into `report.csv` instead of an empty header.
+- **Night schedule:** the clock ticks while the viewer is open and the manual toggle overrides the schedule.
+- **Tool outputs:** XML, JSON and CSV exports use their real extensions; reading plans and link tools handle edge cases.
+
 ## v4.0.0
 
 Major release: 30 more PDF tools, a PIN lock, tagged workspace and more native controls, all on the device.
