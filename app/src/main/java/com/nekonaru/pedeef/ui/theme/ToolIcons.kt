@@ -6,6 +6,11 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.FormatAlignLeft
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Attachment
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Bookmark
@@ -190,6 +195,33 @@ val TOOL_ICONS: Map<String, ImageVector> = mapOf(
   "pageSizesCsv" to Icons.Default.Straighten,
   "textUpperCase" to Icons.Default.TextFields,
   "textLowerCase" to Icons.Default.TextFields,
+  "pageLabelSequence" to Icons.Default.FormatListNumbered,
+  "pdfVersionReport" to Icons.Default.Info,
+  "pageRotationReport" to Icons.Default.Rotate90DegreesCw,
+  "attachmentSizeReport" to Icons.Default.Attachment,
+  "removeAnnotationsByAuthor" to Icons.Default.CleaningServices,
+  "changeAnnotationColor" to Icons.Default.FormatColorFill,
+  "removeLinksByDomain" to Icons.Default.Code,
+  "sanitizeLinks" to Icons.Default.Verified,
+  "addLinkPrefix" to Icons.Default.Code,
+  "pdfToXml" to Icons.Default.Code,
+  "pdfToJson" to Icons.Default.Code,
+  "pdfToCsvLines" to Icons.Default.Storage,
+  "exportBookmarksCsv" to Icons.Default.Bookmarks,
+  "exportReadingPlan" to Icons.Default.CalendarMonth,
+  "textStatsByPage" to Icons.Default.Assessment,
+  "trimWhitespaceText" to Icons.Default.FormatAlignLeft,
+  "replaceTextRegex" to Icons.Default.TextFields,
+  "imageDpiReport" to Icons.Default.Image,
+  "imageSizeReport" to Icons.Default.PhotoLibrary,
+  "pdfSizeReport" to Icons.Default.Storage,
+  "contactSheetAsPdf" to Icons.Default.GridView,
+  "pdfToSpeechText" to Icons.Default.VolumeUp,
+  "splitByFileNamePattern" to Icons.Default.FilterAlt,
+  "mergeFromCsvOrder" to Icons.Default.Reorder,
+  "addBookmarksFromCsv" to Icons.Default.Bookmark,
+  "fontReport" to Icons.Default.TextFields,
+  "addFooterDate" to Icons.Default.DateRange,
 )
 
 fun toolIcon(id: String): ImageVector = TOOL_ICONS[id] ?: Icons.Default.Description

@@ -270,9 +270,56 @@ class Strings(private val map: Map<String, String>) {
   val rotatePage: String get() = map["rotatePage"]!!
   val nightPerDoc: String get() = map["nightPerDoc"]!!
   val textLayerMissing: String get() = map["textLayerMissing"]!!
+
+  val sortProfiles: String get() = map["sortProfiles"]!!
+  val saveProfile: String get() = map["saveProfile"]!!
+  val profileName: String get() = map["profileName"]!!
+  val tagColors: String get() = map["tagColors"]!!
+  val fileActivity: String get() = map["fileActivity"]!!
+  val restoreAll: String get() = map["restoreAll"]!!
+  val recipe: String get() = map["recipe"]!!
+  val saveRecipe: String get() = map["saveRecipe"]!!
+  val outputPattern: String get() = map["outputPattern"]!!
+  val sourceFolder: String get() = map["sourceFolder"]!!
+  val maxFiles: String get() = map["maxFiles"]!!
+  val variables: String get() = map["variables"]!!
+  val repeatStep: String get() = map["repeatStep"]!!
+  val skipEmpty: String get() = map["skipEmpty"]!!
+  val resumeBatch: String get() = map["resumeBatch"]!!
+  val stopBatch: String get() = map["stopBatch"]!!
+  val appendScan: String get() = map["appendScan"]!!
+  val pinnedOrder: String get() = map["pinnedOrder"]!!
+  val copyOptions: String get() = map["copyOptions"]!!
+  val selectText: String get() = map["selectText"]!!
+  val openLinks: String get() = map["openLinks"]!!
+  val sessionStats: String get() = map["sessionStats"]!!
+  val autoLockMinutes: String get() = map["autoLockMinutes"]!!
 }
 
 val En = Strings(mapOf(
+  "sortProfiles" to "Sort profiles",
+  "saveProfile" to "Save profile",
+  "profileName" to "Profile name",
+  "tagColors" to "Tag colors",
+  "fileActivity" to "File activity",
+  "restoreAll" to "Restore all",
+  "recipe" to "Recipe",
+  "saveRecipe" to "Save recipe",
+  "outputPattern" to "Output pattern",
+  "sourceFolder" to "Source folder",
+  "maxFiles" to "Maximum files",
+  "variables" to "Variables",
+  "repeatStep" to "Repeat step",
+  "skipEmpty" to "Skip when empty",
+  "resumeBatch" to "Resume batch",
+  "stopBatch" to "Stop batch",
+  "appendScan" to "Append to PDF",
+  "pinnedOrder" to "Reorder pinned",
+  "copyOptions" to "Copy options",
+  "selectText" to "Select text",
+  "openLinks" to "Open links",
+  "sessionStats" to "Session stats",
+  "autoLockMinutes" to "Auto lock minutes",
   "back" to "Back",
   "save" to "Save",
   "share" to "Share",
@@ -540,6 +587,29 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "sortProfiles" to "Profil pengurutan",
+  "saveProfile" to "Simpan profil",
+  "profileName" to "Nama profil",
+  "tagColors" to "Warna tag",
+  "fileActivity" to "Aktivitas file",
+  "restoreAll" to "Pulihkan semua",
+  "recipe" to "Resep",
+  "saveRecipe" to "Simpan resep",
+  "outputPattern" to "Pola output",
+  "sourceFolder" to "Folder sumber",
+  "maxFiles" to "Jumlah file maksimal",
+  "variables" to "Variabel",
+  "repeatStep" to "Ulangi langkah",
+  "skipEmpty" to "Lewati jika kosong",
+  "resumeBatch" to "Lanjutkan batch",
+  "stopBatch" to "Hentikan batch",
+  "appendScan" to "Tambah ke PDF",
+  "pinnedOrder" to "Susun sematan",
+  "copyOptions" to "Salin opsi",
+  "selectText" to "Pilih teks",
+  "openLinks" to "Buka tautan",
+  "sessionStats" to "Statistik sesi",
+  "autoLockMinutes" to "Menit kunci otomatis",
   "back" to "Kembali",
   "save" to "Simpan",
   "share" to "Bagikan",

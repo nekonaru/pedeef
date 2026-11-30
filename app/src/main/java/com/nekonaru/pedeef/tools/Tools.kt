@@ -127,7 +127,7 @@ private fun one(suffix: String, fn: (ByteArray, Opts) -> ByteArray) = { files: L
 private fun many(fn: (ByteArray, Opts) -> List<Named>) = { files: List<Named>, o: Opts -> fn(files[0].bytes, o).map { Output(it.name, it.bytes) } }
 
 /** Workflow steps are the tools themselves. Excluded: scanner, custom editors, non-PDF output, and password tools. */
-private val NOT_STEPS = setOf("scan", "workflow", "organize", "redact", "fillSign", "zip", "password", "unlock", "metadata", "pdfToImages", "extractText", "extractImages", "comparePdf", "reportPdf", "blankPdf", "lintPdf", "cariDuplikat", "hapusKosong", "bookmarks", "textToPdf", "grayscalePdf", "invertPdf", "extractAttachments", "multiSearch", "pageSizeReport", "blankPageReport", "extractComments", "checksumManifest", "integrityCheck", "extractTextPages", "protectDetailed", "unlockPassword", "pdfToTextZip", "pdfToTextFile", "pdfToHtml", "pdfToMarkdown", "appendImages", "imagesToPdfFit", "mergePageRanges", "splitByOrientation", "pagesToZip", "tableOfContents", "exportOutline", "verifySignature", "verifyChecksum", "duplicateFilesReport", "permissionPreset", "redactPhrase", "redactRegex", "replaceTextFlat", "highlightRegex", "underlinePhrase", "strikePhrase", "attachmentReport", "extractHyperlinks", "removeHyperlinks", "wordCountReport", "readingTimeReport", "extractEmails", "extractPhones", "redactEmails", "redactPhones", "compareTextPdfs", "splitByTextRegex", "removePagesByPhrase", "keepPagesByPhrase", "removeEmptyAnnotations", "zipToPdf", "exportAttachmentsZip", "pageLabelReport", "textLayerCheck", "addLinksFromCsv", "blankFromPageSizes", "pageContactSheet", "pageSizesCsv", "textUpperCase", "textLowerCase")
+private val NOT_STEPS = setOf("scan", "workflow", "organize", "redact", "fillSign", "zip", "password", "unlock", "metadata", "pdfToImages", "extractText", "extractImages", "comparePdf", "reportPdf", "blankPdf", "lintPdf", "cariDuplikat", "hapusKosong", "bookmarks", "textToPdf", "grayscalePdf", "invertPdf", "extractAttachments", "multiSearch", "pageSizeReport", "blankPageReport", "extractComments", "checksumManifest", "integrityCheck", "extractTextPages", "protectDetailed", "unlockPassword", "pdfToTextZip", "pdfToTextFile", "pdfToHtml", "pdfToMarkdown", "appendImages", "imagesToPdfFit", "mergePageRanges", "splitByOrientation", "pagesToZip", "tableOfContents", "exportOutline", "verifySignature", "verifyChecksum", "duplicateFilesReport", "permissionPreset", "redactPhrase", "redactRegex", "replaceTextFlat", "highlightRegex", "underlinePhrase", "strikePhrase", "attachmentReport", "extractHyperlinks", "removeHyperlinks", "wordCountReport", "readingTimeReport", "extractEmails", "extractPhones", "redactEmails", "redactPhones", "compareTextPdfs", "splitByTextRegex", "removePagesByPhrase", "keepPagesByPhrase", "removeEmptyAnnotations", "zipToPdf", "exportAttachmentsZip", "pageLabelReport", "textLayerCheck", "addLinksFromCsv", "blankFromPageSizes", "pageContactSheet", "pageSizesCsv", "textUpperCase", "textLowerCase", "pageLabelSequence", "pdfVersionReport", "pageRotationReport", "attachmentSizeReport", "removeAnnotationsByAuthor", "changeAnnotationColor", "removeLinksByDomain", "sanitizeLinks", "addLinkPrefix", "pdfToXml", "pdfToJson", "pdfToCsvLines", "exportBookmarksCsv", "exportReadingPlan", "textStatsByPage", "trimWhitespaceText", "replaceTextRegex", "imageDpiReport", "imageSizeReport", "pdfSizeReport", "contactSheetAsPdf", "pdfToSpeechText", "splitByFileNamePattern", "mergeFromCsvOrder", "addBookmarksFromCsv", "fontReport", "addFooterDate")
 fun stepTools() = TOOLS.filter { it.id !in NOT_STEPS }
 
 private fun runWorkflow(files: List<Named>, steps: List<WorkflowStep>): List<Output> {
@@ -1264,6 +1264,210 @@ val TOOLS: List<Tool> = listOf(
     "Export the text layer entirely in lowercase.", "Ekspor lapisan teks seluruhnya huruf kecil.",
     "Convert", "Konversi", "Converting", "Mengonversi", Input.Pdf, noPreview = true,
     run = { files, _ -> listOf(Output("lower", textLowerCase(files[0].baseName, files[0].bytes))) },
+  ),
+
+  // v5.0.0 expansion. All tools below are on-device and reuse the shared engine.
+  Tool(
+    "pageLabelSequence", SECTION_NEW,
+    "Page Label Sequence", "Urutan Label Halaman",
+    "List the page labels for a numbering style.", "Cantumkan urutan label halaman untuk suatu gaya penomoran.",
+    "Build", "Buat", "Building", "Membuat", Input.Pdf, noPreview = true,
+    opts = listOf(seg("style", "Style", "Gaya", listOf(Triple("decimal", "1, 2, 3", "1, 2, 3"), Triple("roman", "i, ii, iii", "i, ii, iii"), Triple("letters", "a, b, c", "a, b, c")), "decimal")),
+    run = { files, o -> listOf(Output("labels", pageLabelSequence(files[0].bytes, o.str("style")))) },
+  ),
+  Tool(
+    "pdfVersionReport", SECTION_NEW,
+    "PDF Version Report", "Laporan Versi PDF",
+    "Report PDF version, encryption and file size.", "Laporkan versi PDF, enkripsi, dan ukuran file.",
+    "Report", "Laporan", "Reading", "Membaca", Input.Pdf, noPreview = true,
+    run = { files, _ -> listOf(Output("version", pdfVersionReport(files[0].bytes))) },
+  ),
+  Tool(
+    "pageRotationReport", SECTION_NEW,
+    "Page Rotation Report", "Laporan Rotasi Halaman",
+    "List pages whose rotation is not zero.", "Cantumkan halaman dengan rotasi bukan nol.",
+    "Report", "Laporan", "Reading", "Membaca", Input.Pdf, noPreview = true,
+    run = { files, _ -> listOf(Output("rotation", pageRotationReport(files[0].bytes))) },
+  ),
+  Tool(
+    "attachmentSizeReport", SECTION_NEW,
+    "Attachment Sizes", "Ukuran Lampiran",
+    "List embedded attachments with exact byte counts.", "Cantumkan lampiran beserta jumlah byte pastinya.",
+    "Report", "Laporan", "Reading", "Membaca", Input.Pdf, noPreview = true,
+    run = { files, _ -> listOf(Output("attachment-sizes", attachmentSizeReport(files[0].bytes))) },
+  ),
+  Tool(
+    "removeAnnotationsByAuthor", SECTION_NEW,
+    "Remove Notes by Author", "Hapus Catatan per Penulis",
+    "Remove annotations written by a chosen author.", "Hapus anotasi dari penulis tertentu.",
+    "Remove", "Hapus", "Removing", "Menghapus", Input.Pdf,
+    opts = listOf(text("author", "Author", "Penulis", "", "Author name")),
+    run = { files, o -> listOf(Output("cleaned", removeAnnotationsByAuthor(files[0].bytes, o.str("author")))) },
+  ),
+  Tool(
+    "changeAnnotationColor", SECTION_NEW,
+    "Change Note Color", "Ubah Warna Catatan",
+    "Recolor all annotations with a hex color.", "Ubah warna semua anotasi dengan warna heksadesimal.",
+    "Apply", "Terapkan", "Applying", "Menerapkan", Input.Pdf,
+    opts = listOf(text("color", "Hex color", "Warna heksa", "FF0000", "RRGGBB")),
+    run = { files, o -> listOf(Output("recolored", changeAnnotationColor(files[0].bytes, o.str("color")))) },
+  ),
+  Tool(
+    "removeLinksByDomain", SECTION_NEW,
+    "Remove Links by Domain", "Hapus Tautan per Domain",
+    "Remove links pointing at a chosen domain.", "Hapus tautan yang mengarah ke domain tertentu.",
+    "Remove", "Hapus", "Removing", "Menghapus", Input.Pdf,
+    opts = listOf(text("domain", "Domain", "Domain", "", "example.com")),
+    run = { files, o -> listOf(Output("unlinked", removeLinksByDomain(files[0].bytes, o.str("domain")))) },
+  ),
+  Tool(
+    "sanitizeLinks", SECTION_NEW,
+    "Upgrade Links to HTTPS", "Tautan ke HTTPS",
+    "Change insecure http links to https.", "Ubah tautan http yang tidak aman menjadi https.",
+    "Upgrade", "Perbarui", "Upgrading", "Memperbarui", Input.Pdf,
+    run = { files, _ -> listOf(Output("secure", sanitizeLinks(files[0].bytes))) },
+  ),
+  Tool(
+    "addLinkPrefix", SECTION_NEW,
+    "Add Link Prefix", "Tambah Awalan Tautan",
+    "Prepend a prefix to every web link.", "Tambahkan awalan ke setiap tautan web.",
+    "Apply", "Terapkan", "Applying", "Menerapkan", Input.Pdf,
+    opts = listOf(text("prefix", "Prefix", "Awalan", "", "https://redirect?to=")),
+    run = { files, o -> listOf(Output("prefixed", addLinkPrefix(files[0].bytes, o.str("prefix")))) },
+  ),
+  Tool(
+    "pdfToXml", SECTION_NEW,
+    "PDF to XML", "PDF ke XML",
+    "Export text as a simple XML document.", "Ekspor teks sebagai dokumen XML sederhana.",
+    "Export", "Ekspor", "Exporting", "Mengekspor", Input.Pdf, noPreview = true,
+    run = { files, _ -> listOf(Output("document", pdfToXml(files[0].baseName, files[0].bytes), ext = "xml")) },
+  ),
+  Tool(
+    "pdfToJson", SECTION_NEW,
+    "PDF to JSON", "PDF ke JSON",
+    "Export text lines and title as JSON.", "Ekspor baris teks dan judul sebagai JSON.",
+    "Export", "Ekspor", "Exporting", "Mengekspor", Input.Pdf, noPreview = true,
+    run = { files, _ -> listOf(Output("document", pdfToJson(files[0].baseName, files[0].bytes), ext = "json")) },
+  ),
+  Tool(
+    "pdfToCsvLines", SECTION_NEW,
+    "PDF to CSV Lines", "PDF ke Baris CSV",
+    "Put every non-empty text line in a CSV row.", "Masukkan setiap baris teks ke satu baris CSV.",
+    "Export", "Ekspor", "Exporting", "Mengekspor", Input.Pdf, noPreview = true,
+    run = { files, _ -> listOf(Output("lines", pdfToCsvLines(files[0].baseName, files[0].bytes), ext = "csv")) },
+  ),
+  Tool(
+    "exportBookmarksCsv", SECTION_NEW,
+    "Bookmarks to CSV", "Bookmark ke CSV",
+    "Export the outline as a CSV file.", "Ekspor daftar bookmark sebagai CSV.",
+    "Export", "Ekspor", "Exporting", "Mengekspor", Input.Pdf, noPreview = true,
+    run = { files, _ -> listOf(Output("bookmarks", exportBookmarksCsv(files[0].bytes), ext = "csv")) },
+  ),
+  Tool(
+    "exportReadingPlan", SECTION_NEW,
+    "Reading Plan", "Rencana Baca",
+    "Split pages into a daily reading plan.", "Bagi halaman menjadi rencana baca harian.",
+    "Build", "Buat", "Building", "Membuat", Input.Pdf, noPreview = true,
+    opts = listOf(num("days", "Days", "Hari", "7", "7")),
+    run = { files, o -> listOf(Output("reading-plan", exportReadingPlan(files[0].bytes, o.str("days").toIntOrNull() ?: 7))) },
+  ),
+  Tool(
+    "textStatsByPage", SECTION_NEW,
+    "Text Stats Per Page", "Statistik Teks per Halaman",
+    "Report word and character counts for each page.", "Laporkan jumlah kata dan karakter tiap halaman.",
+    "Report", "Laporan", "Reading", "Membaca", Input.Pdf, noPreview = true,
+    run = { files, _ -> listOf(Output("text-stats", textStatsByPage(files[0].bytes))) },
+  ),
+  Tool(
+    "trimWhitespaceText", SECTION_NEW,
+    "Trim Text", "Rapikan Teks",
+    "Remove leading spaces and blank lines.", "Hapus spasi awal dan baris kosong.",
+    "Trim", "Rapikan", "Trimming", "Merapikan", Input.Pdf, noPreview = true,
+    run = { files, _ -> listOf(Output("trimmed", trimWhitespaceText(files[0].baseName, files[0].bytes))) },
+  ),
+  Tool(
+    "replaceTextRegex", SECTION_NEW,
+    "Replace Pattern", "Ganti Pola",
+    "Replace text using a regular expression.", "Ganti teks memakai ekspresi reguler.",
+    "Replace", "Ganti", "Replacing", "Mengganti", Input.Pdf, noPreview = true,
+    opts = listOf(text("pattern", "Pattern", "Pola", "", "INV-[0-9]+"), text("replacement", "Replacement", "Pengganti", "", "INV-XXX")),
+    run = { files, o -> listOf(Output("replaced", replaceTextRegex(files[0].bytes, o.str("pattern"), o.str("replacement")))) },
+  ),
+  Tool(
+    "imageDpiReport", SECTION_NEW,
+    "Image DPI Report", "Laporan DPI Gambar",
+    "Report image resources and page dimensions.", "Laporkan sumber gambar dan ukuran halaman.",
+    "Report", "Laporan", "Reading", "Membaca", Input.Pdf, noPreview = true,
+    run = { files, _ -> listOf(Output("dpi", imageReport(files[0].bytes, ToolContext.cacheDir, "dpi"))) },
+  ),
+  Tool(
+    "imageSizeReport", SECTION_NEW,
+    "Image Count Report", "Laporan Jumlah Gambar",
+    "Count image resources on every page.", "Hitung sumber gambar di setiap halaman.",
+    "Report", "Laporan", "Reading", "Membaca", Input.Pdf, noPreview = true,
+    run = { files, _ -> listOf(Output("images", imageReport(files[0].bytes, ToolContext.cacheDir, "count"))) },
+  ),
+  Tool(
+    "pdfSizeReport", SECTION_NEW,
+    "File Size Report", "Laporan Ukuran File",
+    "Report file size, text size and page count.", "Laporkan ukuran file, ukuran teks, dan jumlah halaman.",
+    "Report", "Laporan", "Reading", "Membaca", Input.Pdf, noPreview = true,
+    run = { files, _ -> listOf(Output("size", pdfSizeReport(files[0].baseName, files[0].bytes))) },
+  ),
+  Tool(
+    "contactSheetAsPdf", SECTION_NEW,
+    "Contact Sheet PDF", "PDF Lembar Kontak",
+    "Build a thumbnail contact sheet as a PDF page.", "Buat lembar kontak thumbnail sebagai halaman PDF.",
+    "Build", "Buat", "Building", "Membuat", Input.Pdf, noPreview = true,
+    run = { files, _ -> listOf(Output("contact-sheet", contactSheetAsPdf(files[0].bytes, ToolContext.cacheDir))) },
+  ),
+  Tool(
+    "pdfToSpeechText", SECTION_NEW,
+    "Speech Script", "Naskah Bacaan",
+    "Prepare the text layer as a read aloud script.", "Siapkan lapisan teks sebagai naskah bacaan.",
+    "Build", "Buat", "Building", "Membuat", Input.Pdf, noPreview = true,
+    run = { files, _ -> listOf(Output("speech", pdfToSpeechText(files[0].baseName, files[0].bytes))) },
+  ),
+  Tool(
+    "splitByFileNamePattern", SECTION_NEW,
+    "Filter Files by Name", "Filter File berdasarkan Nama",
+    "Keep files whose names match a pattern.", "Simpan file yang namanya cocok dengan pola.",
+    "Filter", "Filter", "Filtering", "Memfilter", Input.Any, min = 2, noPreview = true,
+    opts = listOf(text("pattern", "Pattern", "Pola", "^scan", "^scan")),
+    run = { files, o -> splitByFileNamePattern(files, o.str("pattern")) },
+  ),
+  Tool(
+    "mergeFromCsvOrder", SECTION_NEW,
+    "Merge in CSV Order", "Gabung sesuai CSV",
+    "Merge picked PDFs in the order listed in a CSV.", "Gabung PDF sesuai urutan dalam CSV.",
+    "Merge", "Gabung", "Merging", "Menggabungkan", Input.Pdfs, min = 2,
+    opts = listOf(text("order", "File names", "Nama file", "a.pdf\nb.pdf", "One name per line")),
+    run = { files, o -> listOf(Output("ordered", mergeFromCsvOrder(files, o.str("order")))) },
+  ),
+  Tool(
+    "addBookmarksFromCsv", SECTION_NEW,
+    "Bookmarks from CSV", "Bookmark dari CSV",
+    "Add bookmarks from page and title lines.", "Tambah bookmark dari baris halaman dan judul.",
+    "Add", "Tambah", "Adding", "Menambah", Input.Pdf,
+    opts = listOf(text("list", "Bookmarks", "Bookmark", "1, Introduction", "1, Introduction")),
+    run = { files, o -> listOf(Output("bookmarked", addBookmarksFromCsv(files[0].bytes, o.str("list")))) },
+  ),
+  Tool(
+    "fontReport", SECTION_NEW,
+    "Font Report", "Laporan Font",
+    "List font resources used in the document.", "Cantumkan sumber font yang dipakai dokumen.",
+    "Report", "Laporan", "Reading", "Membaca", Input.Pdf, noPreview = true,
+    run = { files, _ -> listOf(Output("fonts", fontReport(files[0].bytes))) },
+  ),
+  Tool(
+    "addFooterDate", SECTION_NEW,
+    "Date Footer", "Footer Tanggal",
+    "Add today's date to the footer of every page.", "Tambahkan tanggal hari ini di footer setiap halaman.",
+    "Apply", "Terapkan", "Applying", "Menerapkan", Input.Pdf,
+    run = { files, _ ->
+      val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+      listOf(Output("dated", com.nekonaru.pedeef.engine.addHeaderFooter(files[0].bytes, "", date)))
+    },
   ),
 )
 

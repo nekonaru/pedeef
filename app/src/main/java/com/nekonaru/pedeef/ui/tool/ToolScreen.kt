@@ -124,6 +124,8 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
   var unlockError by remember { mutableStateOf<String?>(null) }
   var history by remember { mutableStateOf(OperationHistory.load(context)) }
   var showHistory by remember { mutableStateOf(false) }
+  var showInfo by remember { mutableStateOf(false) }
+  var previewText by remember { mutableStateOf("") }
 
   LaunchedEffect(picked) {
     if (tool.id == "metadata") {
@@ -407,6 +409,29 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
         OutlinedButton(onClick = { showHistory = true }, modifier = Modifier.weight(1f)) { Text(s.history, maxLines = 1, overflow = TextOverflow.Ellipsis) }
       }
 
+      Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Sm)) {
+        OutlinedButton(onClick = { showInfo = true }, modifier = Modifier.weight(1f)) { Text(s.toolInfo, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        OutlinedButton(onClick = {
+          opts = defaults(tool.opts)
+          showMessage(s.done)
+        }, modifier = Modifier.weight(1f)) { Text(s.resetDefaults, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+      }
+      if (picked.isNotEmpty()) {
+        OutlinedButton(onClick = {
+          scope.launch {
+            val first = picked.first()
+            val out = withContext(Dispatchers.Default) {
+              runCatching { tool.run(listOf(com.nekonaru.pedeef.engine.Named(first.name, first.bytes)), opts).firstOrNull() }.getOrNull()
+            }
+            previewText = if (out == null) s.genericError else {
+              val text = String(out.bytes.copyOfRange(0, minOf(out.bytes.size, 400)), Charsets.UTF_8)
+              if (text.contains("\u0000") || out.ext == "pdf") "${out.name}.${out.ext}  -  ${out.bytes.size} bytes" else text
+            }
+          }
+        }, modifier = Modifier.fillMaxWidth()) { Text(s.livePreview) }
+        if (previewText.isNotEmpty()) Text(previewText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+
       // CTA
       Btn(
         text = tool.cta(indonesian),
@@ -442,6 +467,15 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
       }
 
       Box(Modifier.padding(bottom = 32.dp))
+    }
+
+    if (showInfo) {
+      androidx.compose.material3.AlertDialog(
+        onDismissRequest = { showInfo = false },
+        title = { Text(tool.title(indonesian)) },
+        text = { Text(tool.desc(indonesian)) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { showInfo = false }) { Text(s.ok) } },
+      )
     }
 
     if (showHistory) {

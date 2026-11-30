@@ -135,7 +135,7 @@ private sealed interface PageSizes {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMode: () -> Unit = {}, gesturesEnabled: Boolean = true, readingMode: String = "continuous") {
+fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMode: () -> Unit = {}, gesturesEnabled: Boolean = true, readingMode: String = "continuous", nightScheduleEnabled: Boolean = false, nightStart: Int = 19, nightEnd: Int = 6) {
   val s = LocalPedeefStrings.current
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
@@ -234,6 +234,16 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     is AutoDecrypt.Ok -> a.bytes
     else -> bytes
   }
+  var hour by remember { mutableStateOf(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) }
+  LaunchedEffect(Unit) {
+    while (true) {
+      kotlinx.coroutines.delay(60_000L)
+      hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    }
+  }
+  val scheduledNight = nightScheduleEnabled && (if (nightStart <= nightEnd) hour in nightStart until nightEnd else hour >= nightStart || hour < nightEnd)
+  var nightOverride by remember { mutableStateOf<Boolean?>(null) }
+  val effectiveNight = nightOverride ?: (nightMode || scheduledNight)
 
   val session = rememberPdfSession(working, ToolContext.cacheDir, "viewer")
   val density = LocalDensity.current.density
@@ -397,9 +407,9 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
             TextButton(onClick = { poke(); zoomLevel = (zoomLevel + 1) % 3 }) {
               Text("${(zoomFactor * 100).toInt()}%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
-            IconButton(onClick = { poke(); onToggleNightMode() }) {
+            IconButton(onClick = { poke(); nightOverride = !effectiveNight; onToggleNightMode() }) {
               Icon(
-                if (nightMode) Icons.Default.LightMode else Icons.Default.DarkMode,
+                if (effectiveNight) Icons.Default.LightMode else Icons.Default.DarkMode,
                 contentDescription = s.nightMode,
               )
             }
@@ -524,12 +534,12 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
           if (spread) {
             items((sizes.size + 1) / 2) { pair ->
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PageItem(session, pair * 2, sizes[pair * 2], viewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2) == true, highlights?.get(pair * 2) ?: emptyList(), nightMode)
-                if (pair * 2 + 1 < sizes.size) PageItem(session, pair * 2 + 1, sizes[pair * 2 + 1], viewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2 + 1) == true, highlights?.get(pair * 2 + 1) ?: emptyList(), nightMode)
+                PageItem(session, pair * 2, sizes[pair * 2], viewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2) == true, highlights?.get(pair * 2) ?: emptyList(), effectiveNight)
+                if (pair * 2 + 1 < sizes.size) PageItem(session, pair * 2 + 1, sizes[pair * 2 + 1], viewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2 + 1) == true, highlights?.get(pair * 2 + 1) ?: emptyList(), effectiveNight)
               }
             }
           } else {
-            items(sizes.size) { i -> PageItem(session, i, sizes[i], viewport, zoomFactor, pageWidthPx, matches?.contains(i) == true, highlights?.get(i) ?: emptyList(), nightMode) }
+            items(sizes.size) { i -> PageItem(session, i, sizes[i], viewport, zoomFactor, pageWidthPx, matches?.contains(i) == true, highlights?.get(i) ?: emptyList(), effectiveNight) }
           }
         }
       }
@@ -598,14 +608,14 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
                   columns = GridCells.Adaptive(64.dp),
                   contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
                 ) {
-                  items(sizes.size) { i -> ThumbItem(session, i, i == currentPage - 1, nightMode) { scrollToPage(i) } }
+                  items(sizes.size) { i -> ThumbItem(session, i, i == currentPage - 1, effectiveNight) { scrollToPage(i) } }
                 }
               } else {
                 LazyRow(
                   horizontalArrangement = Arrangement.spacedBy(10.dp),
                   contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                 ) {
-                  items(sizes.size) { i -> ThumbItem(session, i, i == currentPage - 1, nightMode) { scrollToPage(i) } }
+                  items(sizes.size) { i -> ThumbItem(session, i, i == currentPage - 1, effectiveNight) { scrollToPage(i) } }
                 }
               }
             }
