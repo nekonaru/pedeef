@@ -255,6 +255,9 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
             onToggleNightMode = { update { s -> s.copy(nightMode = !s.nightMode) } },
             gesturesEnabled = settings.gestures,
             readingMode = settings.readingMode,
+            nightScheduleEnabled = settings.nightScheduleEnabled,
+            nightStart = settings.nightStart,
+            nightEnd = settings.nightEnd,
           )
         }
       }

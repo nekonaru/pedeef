@@ -31,6 +31,8 @@ import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Label
@@ -140,6 +142,11 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   var showDuplicates by remember { mutableStateOf(false) }
   var tagFilter by remember { mutableStateOf("") }
   var savedSearches by remember { mutableStateOf(com.nekonaru.pedeef.data.SavedSearches.load(context)) }
+  var sortProfiles by remember { mutableStateOf(com.nekonaru.pedeef.data.SortProfiles.load(context)) }
+  var showSortProfile by remember { mutableStateOf(false) }
+  var profileName by remember { mutableStateOf("") }
+  var showActivity by remember { mutableStateOf(false) }
+  var copyTarget by remember { mutableStateOf<java.io.File?>(null) }
   var duplicateGroups by remember { mutableStateOf<List<List<FileEntry>>>(emptyList()) }
   val tagMap by androidx.compose.runtime.produceState<Map<String, List<String>>>(emptyMap()) {
     value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.FileTags.load(context) }
@@ -319,9 +326,25 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
                 }
               }) { Icon(Icons.Default.SaveAlt, contentDescription = s.exportZip) }
               IconButton(onClick = { showRename = true }) { Icon(Icons.Default.Edit, contentDescription = s.batchRename) }
+              IconButton(onClick = { copyTarget = root }) { Icon(Icons.Default.ContentCopy, contentDescription = s.copyToFolder) }
+              IconButton(onClick = {
+                scope.launch(Dispatchers.IO) {
+                  selected.forEach { path ->
+                    runCatching {
+                      val file = java.io.File(path)
+                      if (file.name.endsWith(".pdf", true)) {
+                        com.nekonaru.pedeef.engine.printPdf(context, file.readBytes(), file.name)
+                      }
+                    }
+                  }
+                  withContext(Dispatchers.Main) { showMessage(s.done) }
+                }
+              }) { Icon(Icons.Default.Print, contentDescription = s.printSelected) }
             }
             IconButton(onClick = { showTags = true }) { Icon(Icons.Default.Label, contentDescription = s.tags) }
             if (!selectionMode) {
+              IconButton(onClick = { showActivity = true }) { Icon(Icons.Default.History, contentDescription = s.fileActivity) }
+              IconButton(onClick = { showSortProfile = true }) { Icon(Icons.Default.Star, contentDescription = s.saveProfile) }
               IconButton(onClick = { showStorage = true }) { Icon(Icons.Default.Info, contentDescription = s.storageBreakdown) }
               IconButton(onClick = { showDuplicates = true }) { Icon(Icons.Default.ContentCopy, contentDescription = s.duplicateResolver) }
               IconButton(onClick = { showBin = true }) { Icon(Icons.Default.Delete, contentDescription = s.recycleBin) }
@@ -354,6 +377,13 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
           Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             savedSearches.forEach { saved ->
               FilterChip(selected = query == saved.query && smart == saved.filter, onClick = { query = saved.query; smart = saved.filter }, label = { Text(saved.name) })
+            }
+          }
+        }
+        if (sortProfiles.isNotEmpty()) {
+          Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            sortProfiles.forEach { profile ->
+              FilterChip(selected = sort == profile.sort && smart == profile.filter, onClick = { sort = profile.sort; smart = profile.filter }, label = { Text(profile.name) })
             }
           }
         }
@@ -458,6 +488,78 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
         }) { Text(s.ok) }
       },
       dismissButton = { TextButton(onClick = { showNewFolder = false }) { Text(s.cancel) } },
+    )
+  }
+
+  // Copy to folder
+  copyTarget?.let { target ->
+    AlertDialog(
+      onDismissRequest = { copyTarget = null },
+      title = { Text(s.copyToFolder) },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          root.walkTopDown().filter { it.isDirectory }.take(100).forEach { dir ->
+            TextButton(onClick = { copyTarget = dir }) { Text(dir.absolutePath.removePrefix(root.absolutePath)) }
+          }
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = {
+          scope.launch(Dispatchers.IO) {
+            selected.forEach { path ->
+              runCatching {
+                val source = java.io.File(path)
+                if (source.isFile && !source.name.equals(source.name, ignoreCase = true)) Unit
+                val dest = java.io.File(copyTarget ?: root, source.name)
+                if (!dest.exists()) source.copyTo(dest)
+              }
+            }
+            com.nekonaru.pedeef.data.ActivityLog.add(context, "copy", target.name)
+            withContext(Dispatchers.Main) { copyTarget = null; selectionMode = false; selected = emptySet(); refreshTick++ }
+          }
+        }) { Text(s.copyToFolder) }
+      },
+      dismissButton = { TextButton(onClick = { copyTarget = null }) { Text(s.cancel) } },
+    )
+  }
+
+  // Activity
+  if (showActivity) {
+    AlertDialog(
+      onDismissRequest = { showActivity = false },
+      title = { Text(s.fileActivity) },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          val entries = com.nekonaru.pedeef.data.ActivityLog.load(context)
+          if (entries.isEmpty()) Text(s.filesEmpty)
+          entries.take(50).forEach { entry ->
+            Text("${entry.action}  -  ${entry.target}", style = MaterialTheme.typography.bodySmall)
+          }
+        }
+      },
+      confirmButton = { TextButton(onClick = { showActivity = false }) { Text(s.ok) } },
+    )
+  }
+
+  // Sort profile
+  if (showSortProfile) {
+    AlertDialog(
+      onDismissRequest = { showSortProfile = false },
+      title = { Text(s.saveProfile) },
+      text = { OutlinedTextField(value = profileName, onValueChange = { profileName = it }, singleLine = true, label = { Text(s.profileName) }) },
+      confirmButton = {
+        TextButton(onClick = {
+          if (profileName.isNotBlank()) {
+            sortProfiles = com.nekonaru.pedeef.data.SortProfiles.add(
+              context,
+              com.nekonaru.pedeef.data.SortProfile("p-${System.currentTimeMillis()}", profileName.trim(), sort, smart),
+            )
+          }
+          profileName = ""
+          showSortProfile = false
+        }) { Text(s.ok) }
+      },
+      dismissButton = { TextButton(onClick = { showSortProfile = false }) { Text(s.cancel) } },
     )
   }
 

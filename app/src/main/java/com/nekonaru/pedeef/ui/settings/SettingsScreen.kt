@@ -334,6 +334,13 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
             }
             Switch(checked = settings.gestures, onCheckedChange = { v -> update { it.copy(gestures = v) } })
           }
+          Column {
+            Text(s.nightSchedule, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Dimens.Sm)) {
+              Switch(checked = settings.nightScheduleEnabled, onCheckedChange = { v -> update { it.copy(nightScheduleEnabled = v) } })
+              Text("${settings.nightStart}:00 - ${settings.nightEnd}:00", modifier = Modifier.padding(start = Dimens.Md))
+            }
+          }
         }
       }
 
@@ -427,7 +434,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
           Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
               Text(s.appLock, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-              Text(s.autoLock, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              Text(s.autoLockMinutes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(checked = settings.appLockEnabled, onCheckedChange = { enabled ->
               if (enabled) showPin = true
@@ -442,6 +449,17 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
             placeholder = { Text("B8471F") },
             modifier = Modifier.fillMaxWidth().padding(top = Dimens.Xs),
           )
+          Text(s.autoLockMinutes, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = Dimens.Md))
+          SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = Dimens.Sm)) {
+            listOf(1, 5, 15).forEachIndexed { i, minutes ->
+              SegmentedButton(
+                selected = settings.appLockTimeoutMin == minutes,
+                onClick = { update { it.copy(appLockTimeoutMin = minutes) } },
+                shape = SegmentedButtonDefaults.itemShape(i, 3),
+                modifier = Modifier.weight(1f),
+              ) { Text("$minutes") }
+            }
+          }
           Text(s.readingMode, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = Dimens.Md))
           SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = Dimens.Sm)) {
             listOf("continuous" to s.continuousPages, "single" to s.singlePage).forEachIndexed { i, (key, label) ->
