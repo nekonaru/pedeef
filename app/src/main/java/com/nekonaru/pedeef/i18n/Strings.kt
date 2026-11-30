@@ -294,9 +294,38 @@ class Strings(private val map: Map<String, String>) {
   val openLinks: String get() = map["openLinks"]!!
   val sessionStats: String get() = map["sessionStats"]!!
   val autoLockMinutes: String get() = map["autoLockMinutes"]!!
+
+  val dryRun: String get() = map["dryRun"]!!
+  val workflowName: String get() = map["workflowName"]!!
+  val condition: String get() = map["condition"]!!
+  val always: String get() = map["always"]!!
+  val ifEmpty: String get() = map["ifEmpty"]!!
+  val ifSizeBelow: String get() = map["ifSizeBelow"]!!
+  val ifPageAbove: String get() = map["ifPageAbove"]!!
+  val repeatTimes: String get() = map["repeatTimes"]!!
+  val conditionValue: String get() = map["conditionValue"]!!
+  val workflowIssues: String get() = map["workflowIssues"]!!
+  val noWorkflows: String get() = map["noWorkflows"]!!
+  val workflowSaved: String get() = map["workflowSaved"]!!
+  val skipProcessed: String get() = map["skipProcessed"]!!
+  val undoBatch: String get() = map["undoBatch"]!!
 }
 
 val En = Strings(mapOf(
+  "dryRun" to "Dry run",
+  "workflowName" to "Workflow name",
+  "condition" to "Run this step when",
+  "always" to "Always",
+  "ifEmpty" to "Input is empty",
+  "ifSizeBelow" to "Size is below",
+  "ifPageAbove" to "Pages are above",
+  "repeatTimes" to "Repeat times",
+  "conditionValue" to "Threshold",
+  "workflowIssues" to "Workflow problems",
+  "noWorkflows" to "No saved workflows",
+  "workflowSaved" to "Workflow saved",
+  "skipProcessed" to "Skip processed",
+  "undoBatch" to "Undo last batch",
   "sortProfiles" to "Sort profiles",
   "saveProfile" to "Save profile",
   "profileName" to "Profile name",
@@ -587,6 +616,20 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "dryRun" to "Uji coba",
+  "workflowName" to "Nama workflow",
+  "condition" to "Jalankan langkah ini jika",
+  "always" to "Selalu",
+  "ifEmpty" to "Input kosong",
+  "ifSizeBelow" to "Ukuran di bawah",
+  "ifPageAbove" to "Halaman lebih dari",
+  "repeatTimes" to "Jumlah pengulangan",
+  "conditionValue" to "Ambang",
+  "workflowIssues" to "Masalah workflow",
+  "noWorkflows" to "Belum ada workflow tersimpan",
+  "workflowSaved" to "Workflow tersimpan",
+  "skipProcessed" to "Lewati yang sudah diproses",
+  "undoBatch" to "Batalkan batch terakhir",
   "sortProfiles" to "Profil pengurutan",
   "saveProfile" to "Simpan profil",
   "profileName" to "Nama profil",

@@ -44,4 +44,10 @@ data class SignItem(
 )
 
 @Serializable
-data class WorkflowStep(val id: String, val op: String, val opts: kotlinx.serialization.json.JsonObject)
+data class WorkflowStep(
+  val id: String,
+  val op: String,
+  val opts: kotlinx.serialization.json.JsonObject,
+  val condition: String = "always", // always | if-empty | if-size-below | if-page-count-above
+  val repeat: Int = 1, // 1..10
+)
