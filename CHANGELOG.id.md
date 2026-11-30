@@ -2,6 +2,31 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v5.0.0
+
+Rilis mayor: 27 alat PDF tambahan, resep batch tersimpan, jadwal malam viewer, dan lebih banyak kontrol file native.
+
+### Fitur baru
+
+- **27 alat baru.** Urutan label halaman, laporan versi dan rotasi, alat anotasi dan tautan, ekspor XML, JSON, dan CSV, rencana baca, statistik teks, laporan gambar, PDF lembar kontak, naskah bicara, dan alat gabung berbasis CSV. Katalog kini 156 alat.
+- **Resep dan Batch v2.** Simpan resep batch dengan pola nama variabel, hentikan proses, lanjutkan dari folder terakhir, dan dapatkan baris CSV per file.
+- **Jadwal malam.** Viewer otomatis membalik warna halaman pada rentang waktu tertentu, dengan timpa manual.
+- **Layar alat.** Pratinjau hasil pertama, dialog informasi alat, dan atur ulang ke default.
+- **Files.** Salin ke folder, cetak pilihan, profil pengurutan, dan lembar aktivitas lokal.
+
+### Peningkatan
+
+- **Pengaturan.** Kontrol waktu kunci otomatis dan jadwal malam.
+- **Statistik sesi.** Viewer menghitung halaman unik yang dibaca dalam sesi berjalan.
+- **String.** Katalog berbasis peta mendapat 23 pasangan EN/ID baru.
+
+### Perbaikan bug
+
+- **String rusak:** dua belas karakter elipsis dikembalikan setelah mojibake.
+- **Laporan CSV:** hasil batch kini ditulis ke `report.csv`, bukan hanya header kosong.
+- **Jadwal malam:** jam diperbarui saat viewer terbuka dan toggle manual mengalahkan jadwal.
+- **Output alat:** ekspor XML, JSON, dan CSV memakai ekstensi aslinya; rencana baca dan alat tautan menangani kasus tepi.
+
 ## v4.0.0
 
 Rilis mayor: 30 alat PDF tambahan, kunci PIN, workspace bertag, dan lebih banyak kontrol native, semuanya di perangkat.

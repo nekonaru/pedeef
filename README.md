@@ -173,6 +173,9 @@ It is an original reimplementation of the open-source PDF Tools app (MIT, (c) 20
 | **v4 Tool Set** | 30 more tools for redaction, reports, links, attachments and page contact sheets. |
 | **PIN Lock** | Optional local PIN with PBKDF2 and auto lock. |
 | **Tagged Workspace** | Tags, saved searches, storage breakdown and duplicate resolver. |
+| **v5 Tool Set** | 27 more tools for page labels, links, structured export and reports. |
+| **Recipes & Batch v2** | Saved batch recipes with variables, cancel and per-file CSV rows. |
+| **Night Schedule** | Automatic viewer night mode on a chosen time range. |
 
 ---
 
@@ -207,7 +210,7 @@ It is an original reimplementation of the open-source PDF Tools app (MIT, (c) 20
 ### Option A: Download the APK (easiest)
 
 1. Open the [latest release](https://github.com/nekonaru/pedeef/releases/latest).
-2. Download `pedeef-4.0.0.apk` (signed with the app's built-in debug key).
+2. Download `pedeef-5.0.0.apk` (signed with the app's built-in debug key).
 3. Tap the file to install. If Android warns about unknown sources, allow installing from your browser or file manager.
 4. Open Pedeef. On first use of the Files tab, allow the file access it asks for so your files land in Download/Pedeef.
 
@@ -297,7 +300,7 @@ pedeef/
     src/main/java/com/nekonaru/pedeef/
       MainActivity.kt       entry point
       engine/               PDF engine (PdfBox), pure ops + android ops
-      tools/                tool catalog (129 tools, EN + ID)
+      tools/                tool catalog (156 tools, EN + ID)
       ui/                   screens: home, tool, files, viewer, settings, scan
       ui/theme/             themes (Ember, Cherry, Arctic) + typography
       i18n/                 English and Bahasa Indonesia strings
@@ -346,7 +349,7 @@ pedeef/
 | Check | Requirement |
 |-------|-------------|
 | Kotlin compile | Zero errors |
-| Unit tests | All pass (66 tests) |
+| Unit tests | All pass (70 tests) |
 | Debug APK | Builds successfully |
 | Lint | Zero errors |
 | Secret scan | gitleaks reports zero findings |
