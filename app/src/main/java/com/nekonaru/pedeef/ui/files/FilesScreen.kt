@@ -139,6 +139,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   var showSaveSearch by remember { mutableStateOf(false) }
   var searchName by remember { mutableStateOf("") }
   var showStorage by remember { mutableStateOf(false) }
+  var storageGroups by remember { mutableStateOf<Map<String, List<java.io.File>>>(emptyMap()) }
   var showDuplicates by remember { mutableStateOf(false) }
   var tagFilter by remember { mutableStateOf("") }
   var savedSearches by remember { mutableStateOf(com.nekonaru.pedeef.data.SavedSearches.load(context)) }
@@ -175,6 +176,13 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
     }
   }
 
+  LaunchedEffect(showStorage) {
+    if (!showStorage) return@LaunchedEffect
+    storageGroups = withContext(Dispatchers.IO) {
+      root.walkTopDown().filter { it.isFile }.take(10_000).toList()
+        .groupBy { it.name.substringAfterLast('.', "other").lowercase() }
+    }
+  }
   LaunchedEffect(showDuplicates, items) {
     if (!showDuplicates) return@LaunchedEffect
     val list = items ?: emptyList()
@@ -618,9 +626,8 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       title = { Text(s.storageBreakdown) },
       text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-          val groups = (items ?: emptyList()).filter { !it.isDir }.groupBy { it.name.substringAfterLast('.', "other").lowercase() }
-          groups.forEach { (ext, files) ->
-            Text("$ext: ${files.size}  -  ${com.nekonaru.pedeef.ui.kit.fmtSize(files.sumOf { it.size })}")
+          storageGroups.forEach { (ext, files) ->
+            Text("$ext: ${files.size}  -  ${com.nekonaru.pedeef.ui.kit.fmtSize(files.sumOf { it.length() })}")
           }
         }
       },
@@ -677,12 +684,25 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       },
       confirmButton = {
         TextButton(onClick = {
+          scope.launch(Dispatchers.IO) {
+            val results = com.nekonaru.pedeef.data.RecycleBin.list(context).map { file ->
+              runCatching { com.nekonaru.pedeef.data.RecycleBin.restore(context, root, file) }.getOrDefault(false)
+            }
+            withContext(Dispatchers.Main) {
+              if (results.isNotEmpty() && results.all { it }) showMessage(s.done)
+              showBin = false
+              refreshTick++
+            }
+          }
+        }) { Text(s.restoreAll) }
+      },
+      dismissButton = {
+        TextButton(onClick = {
           com.nekonaru.pedeef.data.RecycleBin.empty(context)
           showBin = false
           refreshTick++
         }) { Text(s.emptyBin) }
       },
-      dismissButton = { TextButton(onClick = { showBin = false }) { Text(s.cancel) } },
     )
   }
 

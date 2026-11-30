@@ -89,10 +89,25 @@ class MainActivity : ComponentActivity() {
       Intent.ACTION_SEND -> @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
       else -> null
     } ?: return
+    if (uri.scheme != "content" && uri.scheme != "file") return
     // Open from memory without copying: the user decides whether to keep it via the viewer's Save button.
-    // Read the stream off the main thread so a large PDF never stalls the launcher activity.
+    // Read the stream off the main thread with a hard cap so a hostile app cannot force an OOM.
     scope.launch {
-      val bytes = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() ?: return@launch
+      val bytes = runCatching {
+        contentResolver.openInputStream(uri)?.use { input ->
+          val buffer = java.io.ByteArrayOutputStream()
+          val chunk = ByteArray(64 * 1024)
+          var total = 0
+          val cap = 200L * 1024 * 1024
+          while (total < cap) {
+            val read = input.read(chunk)
+            if (read < 0) break
+            buffer.write(chunk, 0, read)
+            total += read
+          }
+          if (total >= cap && input.read() != -1) null else buffer.toByteArray()
+        }
+      }.getOrNull() ?: return@launch
       val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "document.pdf"
       withContext(kotlinx.coroutines.Dispatchers.Main) {
         ViewerPayload.set(bytes, com.nekonaru.pedeef.data.FilesStore.sanitizeName(name.removeSuffix(".pdf")).let { if (it.isEmpty()) "document" else "$it.pdf" }, persisted = false)

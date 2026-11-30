@@ -46,7 +46,18 @@ object UpdateCheck {
       try {
         code = conn.responseCode
         if (code != 200) return@withContext UpdateResult.Failed("GitHub returned $code")
-        val body = conn.inputStream.use { it.readBytes() }.decodeToString()
+        val body = conn.inputStream.use { input ->
+          val buffer = java.io.ByteArrayOutputStream()
+          val chunk = ByteArray(4096)
+          var total = 0
+          while (total < 64 * 1024) {
+            val read = input.read(chunk)
+            if (read < 0) break
+            buffer.write(chunk, 0, read)
+            total += read
+          }
+          buffer.toByteArray()
+        }.decodeToString()
         val tag = json.parseToJsonElement(body).jsonObject["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@withContext UpdateResult.Failed("no tag")
         if (compareTag(tag, currentVersion) > 0) UpdateResult.UpdateAvailable(tag) else UpdateResult.UpToDate(tag)
       } finally {

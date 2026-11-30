@@ -135,15 +135,34 @@ private fun runWorkflow(files: List<Named>, steps: List<WorkflowStep>): List<Out
   var cur = files.map { Named(it.baseName, it.bytes) }
   for (step in steps) {
     val t = toolById(step.op) ?: fail("A step in this workflow is no longer available. Remove it and try again.")
-    val opts = JsonObject(step.opts)
-    if (t.input == Input.Pdfs) {
-      val base = cur[0].name
-      cur = t.run(cur, opts).map { Named("$base-${it.name}", it.bytes) }
-      continue
+    val base = cur.firstOrNull()?.baseName ?: files.firstOrNull()?.baseName ?: "document"
+    val opts = JsonObject(step.opts.mapValues { (_, value) ->
+      val text = (value as? JsonPrimitive)?.contentOrNull
+      if (text != null) JsonPrimitive(com.nekonaru.pedeef.data.Recipes.expand(text, base, 0)) else value
+    })
+    val limit = opts.str("conditionValue").toLongOrNull() ?: 0L
+    val skip = when (step.condition) {
+      "if-empty" -> cur.isEmpty()
+      "if-size-below" -> limit <= 0 || cur.any { it.bytes.size.toLong() >= limit * 1024 * 1024 }
+      "if-page-count-above" -> {
+        val pages = cur.sumOf { f -> runCatching { loadPdf(f.bytes).use { it.numberOfPages } }.getOrDefault(0) }
+        pages.toLong() <= limit
+      }
+      else -> false
     }
-    cur = cur.flatMap { f -> // one file at a time keeps memory flat
-      val outs = t.run(listOf(f), opts)
-      outs.map { Named(if (outs.size > 1) "${f.name}-${it.name}" else f.name, it.bytes) }
+    if (skip) continue
+    repeat(step.repeat.coerceIn(1, 10)) {
+      if (cur.isEmpty()) return@repeat
+      if (cur.sumOf { it.bytes.size.toLong() } > 512L * 1024 * 1024) fail("Workflow output grew beyond 512 MB.")
+      if (t.input == Input.Pdfs) {
+        val root = cur[0].name
+        cur = t.run(cur, opts).map { Named("$root-${it.name}", it.bytes) }
+      } else {
+        cur = cur.flatMap { f -> // one file at a time keeps memory flat
+          val outs = t.run(listOf(f), opts)
+          outs.map { Named(if (outs.size > 1) "${f.name}-${it.name}" else f.name, it.bytes) }
+        }
+      }
     }
   }
   return if (cur.size == 1) listOf(Output("processed", cur[0].bytes)) else cur.map { Output("${it.name}-processed", it.bytes, full = true) }

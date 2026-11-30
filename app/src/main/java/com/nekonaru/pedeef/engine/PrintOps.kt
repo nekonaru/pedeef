@@ -14,7 +14,7 @@ import java.io.FileOutputStream
 /** Sends a PDF to the system print service. The whole file is passed to the service untouched. Runs on a background thread. */
 suspend fun printPdf(context: Context, bytes: ByteArray, name: String) {
   val tmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-    File(context.cacheDir, "print-${System.currentTimeMillis()}.pdf").apply { writeBytes(bytes) }
+    File(context.cacheDir, "print-${java.util.UUID.randomUUID()}.pdf").apply { writeBytes(bytes) }
   }
   val adapter = PdfPrintAdapter(tmp, name.removeSuffix(".pdf") + ".pdf")
   val pm = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
