@@ -684,12 +684,16 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       },
       confirmButton = {
         TextButton(onClick = {
-          com.nekonaru.pedeef.data.RecycleBin.list(context).forEach { file ->
-            runCatching { com.nekonaru.pedeef.data.RecycleBin.restore(context, root, file) }
+          scope.launch(Dispatchers.IO) {
+            val results = com.nekonaru.pedeef.data.RecycleBin.list(context).map { file ->
+              runCatching { com.nekonaru.pedeef.data.RecycleBin.restore(context, root, file) }.getOrDefault(false)
+            }
+            withContext(Dispatchers.Main) {
+              if (results.isNotEmpty() && results.all { it }) showMessage(s.done)
+              showBin = false
+              refreshTick++
+            }
           }
-          showMessage(s.done)
-          showBin = false
-          refreshTick++
         }) { Text(s.restoreAll) }
       },
       dismissButton = {

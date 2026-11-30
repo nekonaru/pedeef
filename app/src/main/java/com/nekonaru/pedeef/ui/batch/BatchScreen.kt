@@ -74,6 +74,7 @@ fun BatchScreen(onBack: () -> Unit) {
   var batchState by remember { mutableStateOf(com.nekonaru.pedeef.data.BatchState.load(context)) }
   var skipProcessed by remember { mutableStateOf(true) }
   var showUndo by remember { mutableStateOf(false) }
+  var resumeRequested by remember { mutableStateOf(false) }
 
   LaunchedEffect(Unit) { presets = Presets.load(context) }
   val selected = presets.firstOrNull { it.id == selectedId }
@@ -103,6 +104,7 @@ fun BatchScreen(onBack: () -> Unit) {
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
         OutlinedButton(onClick = {
           batchState = com.nekonaru.pedeef.data.BatchState.load(context)
+          resumeRequested = true
         }, modifier = Modifier.weight(1f)) { Text(s.resumeBatch, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         OutlinedButton(onClick = {
           showUndo = undoLastBatch(context)
@@ -130,28 +132,35 @@ fun BatchScreen(onBack: () -> Unit) {
           if (running) return@Button
           cancelled = false
           csvRows = emptyList()
+          val start = if (resumeRequested && batchState.index > 1) batchState.index else 1
+          resumeRequested = false
           scope.launch {
             done = false
             running = true
             progress = s.batchProgress
             try {
-              val start = if (batchState.folder.isNotBlank() && batchState.index > 1) batchState.index else 1
               val result = withContext(Dispatchers.IO) {
                 runBatchV2(
                   context, preset.id, pattern, start, skipProcessed,
                   onFile = { name, status, index ->
-                    csvRows = csvRows + "$name,$status"
-                    progress = "$index  -  $name  -  $status"
+                    withContext(Dispatchers.Main) {
+                      csvRows = csvRows + "$name,$status"
+                      progress = "$index  -  $name  -  $status"
+                    }
                   },
                   onState = { folder, index ->
-                    batchState = com.nekonaru.pedeef.data.BatchStateData(folder, index)
-                    com.nekonaru.pedeef.data.BatchState.save(context, batchState)
+                    withContext(Dispatchers.Main) {
+                      batchState = com.nekonaru.pedeef.data.BatchStateData(folder, index)
+                      com.nekonaru.pedeef.data.BatchState.save(context, batchState)
+                    }
                   },
                   isCancelled = { cancelled },
                 )
               }
               progress = result
               done = true
+              com.nekonaru.pedeef.data.BatchState.clear(context)
+              batchState = com.nekonaru.pedeef.data.BatchStateData()
             } catch (_: Throwable) {
               progress = s.genericError
               done = false
@@ -212,6 +221,9 @@ fun BatchScreen(onBack: () -> Unit) {
   }
 }
 
+private fun escapeCsv(value: String): String =
+  "\"" + value.replace("\"", "\"\"").replace("\n", " ").replace("\r", " ") + "\""
+
 private fun undoLastBatch(context: android.content.Context): Boolean {
   val state = com.nekonaru.pedeef.data.BatchState.load(context)
   if (state.folder.isBlank()) return false
@@ -223,14 +235,14 @@ private fun undoLastBatch(context: android.content.Context): Boolean {
   return ok
 }
 
-private fun runBatchV2(
+private suspend fun runBatchV2(
   context: android.content.Context,
   presetId: String,
   pattern: String,
   startIndex: Int,
   skipProcessed: Boolean,
-  onFile: (String, String, Int) -> Unit,
-  onState: (String, Int) -> Unit,
+  onFile: suspend (String, String, Int) -> Unit,
+  onState: suspend (String, Int) -> Unit,
   isCancelled: () -> Boolean,
 ): String {
   val preset = Presets.load(context).firstOrNull { it.id == presetId } ?: return "Preset missing"
@@ -247,6 +259,8 @@ private fun runBatchV2(
   val stamp = if (startIndex > 1 && state.folder.isNotBlank()) state.folder
   else java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
   val outDir = File(root, "Batches/$stamp").apply { mkdirs() }
+  val processedFile = File(outDir, "processed.txt")
+  val processedNames = runCatching { processedFile.readLines().toSet() }.getOrDefault(emptySet()).toMutableSet()
   var saved = 0
   var failed = 0
   var skipped = 0
@@ -259,10 +273,9 @@ private fun runBatchV2(
     index++
     if (index < startIndex) continue
     processed++
-    val expected = com.nekonaru.pedeef.data.Recipes.expand(pattern, file.nameWithoutExtension, index) + ".${tool.id}"
-    if (skipProcessed && File(outDir, expected).exists()) {
+    if (skipProcessed && file.name in processedNames) {
       skipped++
-      reportRows.add("${file.name},SKIPPED,$expected,0,already exists")
+      reportRows.add("\"${escapeCsv(file.name)}\",SKIPPED,,0,already processed")
       onFile(file.name, "SKIPPED", index)
       onState(stamp, index + 1)
       continue
@@ -272,13 +285,13 @@ private fun runBatchV2(
       for (out in outs) {
         val base = com.nekonaru.pedeef.data.Recipes.expand(pattern, out.name.removeSuffix(".${out.ext}"), index)
         val written = FilesStore.saveBytes(root, outDir, base, out.ext, out.bytes)
-        reportRows.add("${file.name},OK,${written.name},${out.bytes.size},")
+        reportRows.add("${escapeCsv(file.name)},OK,${escapeCsv(written.name)},${out.bytes.size},")
         saved++
       }
       onFile(file.name, "OK", index)
     } catch (e: Throwable) {
       failed++
-      reportRows.add("${file.name},FAILED,0,0,${e.message ?: "error"}")
+      reportRows.add("${escapeCsv(file.name)},FAILED,,0,${escapeCsv(e.message ?: "error")}")
       onFile(file.name, "FAILED", index)
     }
     onState(stamp, index + 1)

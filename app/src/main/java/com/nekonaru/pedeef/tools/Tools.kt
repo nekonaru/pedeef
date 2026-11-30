@@ -143,7 +143,7 @@ private fun runWorkflow(files: List<Named>, steps: List<WorkflowStep>): List<Out
     val limit = opts.str("conditionValue").toLongOrNull() ?: 0L
     val skip = when (step.condition) {
       "if-empty" -> cur.isEmpty()
-      "if-size-below" -> cur.none { it.bytes.size.toLong() > limit }
+      "if-size-below" -> limit <= 0 || cur.any { it.bytes.size.toLong() >= limit * 1024 * 1024 }
       "if-page-count-above" -> {
         val pages = cur.sumOf { f -> runCatching { loadPdf(f.bytes).use { it.numberOfPages } }.getOrDefault(0) }
         pages.toLong() <= limit

@@ -1,5 +1,6 @@
 package com.nekonaru.pedeef.ui.tool
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,7 +91,7 @@ fun WorkflowEditor(opts: Opts, onChange: (Opts) -> Unit) {
           }
           Spacer8()
           Text(s.condition, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("always" to s.always, "if-empty" to s.ifEmpty, "if-size-below" to s.ifSizeBelow, "if-page-count-above" to s.ifPageAbove).forEach { (key, label) ->
               FilterChip(selected = step.condition == key, onClick = {
                 apply(steps.mapIndexed { j, st -> if (j == i) st.copy(condition = key) else st })
@@ -109,7 +111,7 @@ fun WorkflowEditor(opts: Opts, onChange: (Opts) -> Unit) {
             )
           }
           Text(s.repeatTimes, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (1..10).forEach { count ->
               FilterChip(selected = step.repeat == count, onClick = {
                 apply(steps.mapIndexed { j, st -> if (j == i) st.copy(repeat = count) else st })

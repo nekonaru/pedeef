@@ -98,13 +98,14 @@ class MainActivity : ComponentActivity() {
           val buffer = java.io.ByteArrayOutputStream()
           val chunk = ByteArray(64 * 1024)
           var total = 0
-          while (total < 200L * 1024 * 1024) {
+          val cap = 200L * 1024 * 1024
+          while (total < cap) {
             val read = input.read(chunk)
             if (read < 0) break
             buffer.write(chunk, 0, read)
             total += read
           }
-          buffer.toByteArray()
+          if (total >= cap && input.read() != -1) null else buffer.toByteArray()
         }
       }.getOrNull() ?: return@launch
       val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "document.pdf"
