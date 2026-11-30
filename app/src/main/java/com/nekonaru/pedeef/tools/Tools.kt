@@ -1340,14 +1340,14 @@ val TOOLS: List<Tool> = listOf(
     "PDF to XML", "PDF ke XML",
     "Export text as a simple XML document.", "Ekspor teks sebagai dokumen XML sederhana.",
     "Export", "Ekspor", "Exporting", "Mengekspor", Input.Pdf, noPreview = true,
-    run = { files, _ -> listOf(Output("document", pdfToXml(files[0].baseName, files[0].bytes), ext = "txt")) },
+    run = { files, _ -> listOf(Output("document", pdfToXml(files[0].baseName, files[0].bytes), ext = "xml")) },
   ),
   Tool(
     "pdfToJson", SECTION_NEW,
     "PDF to JSON", "PDF ke JSON",
     "Export text lines and title as JSON.", "Ekspor baris teks dan judul sebagai JSON.",
     "Export", "Ekspor", "Exporting", "Mengekspor", Input.Pdf, noPreview = true,
-    run = { files, _ -> listOf(Output("document", pdfToJson(files[0].baseName, files[0].bytes), ext = "txt")) },
+    run = { files, _ -> listOf(Output("document", pdfToJson(files[0].baseName, files[0].bytes), ext = "json")) },
   ),
   Tool(
     "pdfToCsvLines", SECTION_NEW,

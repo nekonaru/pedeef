@@ -434,7 +434,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
           Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
               Text(s.appLock, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-              Text(s.autoLockMinutes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              Text(s.autoLock, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(checked = settings.appLockEnabled, onCheckedChange = { enabled ->
               if (enabled) showPin = true

@@ -234,9 +234,16 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     is AutoDecrypt.Ok -> a.bytes
     else -> bytes
   }
-  val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+  var hour by remember { mutableStateOf(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) }
+  LaunchedEffect(Unit) {
+    while (true) {
+      kotlinx.coroutines.delay(60_000L)
+      hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    }
+  }
   val scheduledNight = nightScheduleEnabled && (if (nightStart <= nightEnd) hour in nightStart until nightEnd else hour >= nightStart || hour < nightEnd)
-  val effectiveNight = nightMode || scheduledNight
+  var nightOverride by remember { mutableStateOf<Boolean?>(null) }
+  val effectiveNight = nightOverride ?: (nightMode || scheduledNight)
 
   val session = rememberPdfSession(working, ToolContext.cacheDir, "viewer")
   val density = LocalDensity.current.density
@@ -400,7 +407,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
             TextButton(onClick = { poke(); zoomLevel = (zoomLevel + 1) % 3 }) {
               Text("${(zoomFactor * 100).toInt()}%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
-            IconButton(onClick = { poke(); onToggleNightMode() }) {
+            IconButton(onClick = { poke(); nightOverride = !effectiveNight; onToggleNightMode() }) {
               Icon(
                 if (effectiveNight) Icons.Default.LightMode else Icons.Default.DarkMode,
                 contentDescription = s.nightMode,

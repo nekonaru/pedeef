@@ -207,6 +207,8 @@ private fun runBatchV2(
   var saved = 0
   var failed = 0
   var index = 0
+  val reportRows = ArrayList<String>()
+  reportRows.add("file,status")
   for (file in files) {
     if (isCancelled()) break
     index++
@@ -217,14 +219,15 @@ private fun runBatchV2(
         FilesStore.saveBytes(root, outDir, base, out.ext, out.bytes)
         saved++
       }
+      reportRows.add("${file.name},OK")
       onFile(file.name, "OK")
     } catch (_: Throwable) {
       failed++
+      reportRows.add("${file.name},FAILED")
       onFile(file.name, "FAILED")
     }
   }
-  val report = "Batch: ${preset.name}\nFiles: ${files.size}\nSaved: $saved\nFailed: $failed\n"
-  File(outDir, "report.csv").writeText("file,status\n" + "")
+  File(outDir, "report.csv").writeText(reportRows.joinToString("\n"))
   com.nekonaru.pedeef.data.ActivityLog.add(context, "batch", outDir.name)
   return if (isCancelled()) "Stopped: $index of ${files.size}, saved: $saved" else "Files: ${files.size}, saved: $saved, failed: $failed"
 }

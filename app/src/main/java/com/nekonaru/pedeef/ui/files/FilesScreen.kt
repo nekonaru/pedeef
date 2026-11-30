@@ -509,8 +509,9 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
             selected.forEach { path ->
               runCatching {
                 val source = java.io.File(path)
-                if (source.isFile && !source.name.equals(source.name, ignoreCase = true)) Unit
-                val dest = java.io.File(copyTarget ?: root, source.name)
+                val chosen = copyTarget ?: return@forEach
+                if (chosen.absolutePath == root.absolutePath) return@forEach
+                val dest = java.io.File(chosen, source.name)
                 if (!dest.exists()) source.copyTo(dest)
               }
             }

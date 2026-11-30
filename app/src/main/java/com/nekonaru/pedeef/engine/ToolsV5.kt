@@ -107,7 +107,7 @@ fun sanitizeLinks(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
       if (action is PDActionURI) {
         val uri = action.uri.orEmpty()
         if (uri.startsWith("http://", ignoreCase = true)) {
-          runCatching { action.setURI("https://" + uri.removePrefix("http://")); changed++ }
+          runCatching { action.setURI("https://" + uri.substring(7)); changed++ }
         }
       }
     }
@@ -124,7 +124,8 @@ fun addLinkPrefix(bytes: ByteArray, prefix: String): ByteArray = loadPdf(bytes).
       val action = runCatching { (a as? com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink)?.action }.getOrNull()
       if (action is PDActionURI) {
         val uri = action.uri.orEmpty()
-        if (uri.isNotBlank()) runCatching { action.setURI(prefix + uri); changed++ }
+        val isWeb = uri.startsWith("http://", ignoreCase = true) || uri.startsWith("https://", ignoreCase = true)
+        if (isWeb) runCatching { action.setURI(prefix + uri); changed++ }
       }
     }
   }
@@ -138,13 +139,14 @@ fun pdfToXml(name: String, bytes: ByteArray): ByteArray {
   return ("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<document title=\"${escapeXml(name)}\">\n$body\n</document>").toByteArray(Charsets.UTF_8)
 }
 
-private fun escapeXml(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+private fun escapeXml(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
 fun pdfToJson(name: String, bytes: ByteArray): ByteArray {
   val text = extractText(bytes)
+  val cleanName = name.replace("\\", "\\\\").replace("\"", "\\\"")
   val lines = text.lines().map { it.replace("\\", "\\\\").replace("\"", "\\\"") }
   val json = lines.joinToString(",\n", prefix = "[\n", postfix = "\n]") { "\"$it\"" }
-  return ("{\"title\":\"$name\",\"lines\":$json}").toByteArray(Charsets.UTF_8)
+  return ("{\"title\":\"$cleanName\",\"lines\":$json}").toByteArray(Charsets.UTF_8)
 }
 
 fun pdfToCsvLines(name: String, bytes: ByteArray): ByteArray {
@@ -164,7 +166,8 @@ fun exportReadingPlan(bytes: ByteArray, days: Int): ByteArray {
   if (days < 1) fail("Choose at least one day.")
   val pages = loadPdf(bytes).use { doc -> doc.numberOfPages }
   val perDay = (pages + days - 1) / days
-  val rows = (1..days).map { day ->
+  val count = minOf(days, pages)
+  val rows = (1..count).map { day ->
     "Day $day: pages ${(day - 1) * perDay + 1} to ${minOf(day * perDay, pages)}"
   }
   return textToPdf(rows.joinToString("\n"), "A4", 12)
@@ -198,7 +201,10 @@ fun imageReport(bytes: ByteArray, cacheDir: File, mode: String): ByteArray = wit
   doc.use {
     val rows = (0 until doc.numberOfPages).map { i ->
       val page = doc.getPage(i)
-      val images = runCatching { page.resources?.xObjectNames?.mapNotNull { name -> page.resources?.getXObject(name) } ?: emptyList() }.getOrDefault(emptyList())
+      val images = runCatching {
+      page.resources?.xObjectNames?.mapNotNull { name -> page.resources?.getXObject(name) }
+        ?.filterIsInstance<com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject>() ?: emptyList()
+    }.getOrDefault(emptyList())
       val count = images.size
       val detail = if (mode == "dpi") {
         val box = page.cropBox
