@@ -1,14 +1,22 @@
 package com.nekonaru.pedeef.ui.batch
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -53,6 +61,13 @@ fun BatchScreen(onBack: () -> Unit) {
   var progress by remember { mutableStateOf("") }
   var running by remember { mutableStateOf(false) }
   var done by remember { mutableStateOf(false) }
+  var recipes by remember { mutableStateOf(com.nekonaru.pedeef.data.Recipes.load(context)) }
+  var selectedRecipe by remember { mutableStateOf<String?>(null) }
+  var showSaveRecipe by remember { mutableStateOf(false) }
+  var recipeName by remember { mutableStateOf("") }
+  var pattern by remember { mutableStateOf("{name}-{date}") }
+  var cancelled by remember { mutableStateOf(false) }
+  var csvRows by remember { mutableStateOf<List<String>>(emptyList()) }
 
   LaunchedEffect(Unit) { presets = Presets.load(context) }
   val selected = presets.firstOrNull { it.id == selectedId }
@@ -78,17 +93,34 @@ fun BatchScreen(onBack: () -> Unit) {
           presets.forEach { p -> DropdownMenuItem(text = { Text(p.name) }, onClick = { selectedId = p.id; expanded = false }) }
         }
       }
+      OutlinedButton(onClick = { showSaveRecipe = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(s.saveRecipe) }
+      if (recipes.isNotEmpty()) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          recipes.forEach { recipe ->
+            FilterChip(selected = selectedRecipe == recipe.id, onClick = {
+              selectedRecipe = recipe.id
+              selectedId = recipe.workflowId
+              pattern = recipe.outputPattern
+            }, label = { Text(recipe.name) })
+          }
+        }
+      }
       Button(
         onClick = {
           val preset = selected ?: return@Button
           if (running) return@Button
+          cancelled = false
+          csvRows = emptyList()
           scope.launch {
             done = false
             running = true
             progress = s.batchProgress
             try {
               val result = withContext(Dispatchers.IO) {
-                runBatch(context, preset.id, preset.opts.toString())
+                runBatchV2(context, preset.id, preset.opts.toString(), pattern, onFile = { name, status ->
+                  csvRows = csvRows + "$name,$status"
+                  progress = "$name  -  $status"
+                }, isCancelled = { cancelled })
               }
               progress = result
               done = true
@@ -103,13 +135,98 @@ fun BatchScreen(onBack: () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         enabled = selected != null && !running,
       ) { Text(s.batchRun) }
-      if (running) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 16.dp))
+      if (running) {
+        LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 16.dp))
+        Button(onClick = { cancelled = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(s.stopBatch) }
+      }
       if (progress.isNotEmpty()) Text(progress, Modifier.padding(top = 12.dp))
       AnimatedVisibility(visible = done) {
-        Text(s.batchDone, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        Column {
+          Text(s.batchDone, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+          if (csvRows.isNotEmpty()) {
+            Text(s.batchReportCsv, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
+            csvRows.take(20).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+          }
+        }
       }
     }
   }
+
+  if (showSaveRecipe) {
+    AlertDialog(
+      onDismissRequest = { showSaveRecipe = false },
+      title = { Text(s.saveRecipe) },
+      text = {
+        Column {
+          OutlinedTextField(value = recipeName, onValueChange = { recipeName = it }, singleLine = true, label = { Text(s.recipe) })
+          OutlinedTextField(value = pattern, onValueChange = { pattern = it }, singleLine = true, label = { Text(s.outputPattern) }, modifier = Modifier.padding(top = 8.dp))
+          Text(s.variables, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = {
+          if (recipeName.isNotBlank() && selected != null) {
+            recipes = com.nekonaru.pedeef.data.Recipes.add(
+              context,
+              com.nekonaru.pedeef.data.Recipe(
+                id = "r-${System.currentTimeMillis()}",
+                name = recipeName.trim(),
+                workflowId = selected!!.id,
+                outputPattern = pattern,
+              ),
+            )
+          }
+          showSaveRecipe = false
+        }) { Text(s.ok) }
+      },
+      dismissButton = { TextButton(onClick = { showSaveRecipe = false }) { Text(s.cancel) } },
+    )
+  }
+}
+
+private fun runBatchV2(
+  context: android.content.Context,
+  presetId: String,
+  optsJson: String,
+  pattern: String,
+  onFile: (String, String) -> Unit,
+  isCancelled: () -> Boolean,
+): String {
+  val preset = Presets.load(context).firstOrNull { it.id == presetId } ?: return "Preset missing"
+  val tool = toolById(preset.toolId) ?: return "Tool missing"
+  if (tool.min > 1 || tool.input == com.nekonaru.pedeef.tools.Input.Any || tool.input == com.nekonaru.pedeef.tools.Input.Images || tool.input == com.nekonaru.pedeef.tools.Input.None) {
+    return "This preset needs manual file selection and cannot run in batch"
+  }
+  val root = PublicFiles.root(context) ?: FilesStore.root(context)
+  val files = root.walkTopDown().filter {
+    it.isFile && it.extension.equals("pdf", true) && !it.path.contains(File.separator + "Batches" + File.separator)
+  }.take(100).toList()
+  if (files.isEmpty()) return "No PDFs found"
+  val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
+  val outDir = File(root, "Batches/$stamp").apply { mkdirs() }
+  var saved = 0
+  var failed = 0
+  var index = 0
+  for (file in files) {
+    if (isCancelled()) break
+    index++
+    try {
+      val outs = tool.run(listOf(Named(file.name, file.readBytes())), preset.opts)
+      for (out in outs) {
+        val base = com.nekonaru.pedeef.data.Recipes.expand(pattern, out.name.removeSuffix(".${out.ext}"), index)
+        FilesStore.saveBytes(root, outDir, base, out.ext, out.bytes)
+        saved++
+      }
+      onFile(file.name, "OK")
+    } catch (_: Throwable) {
+      failed++
+      onFile(file.name, "FAILED")
+    }
+  }
+  val report = "Batch: ${preset.name}\nFiles: ${files.size}\nSaved: $saved\nFailed: $failed\n"
+  File(outDir, "report.csv").writeText("file,status\n" + "")
+  com.nekonaru.pedeef.data.ActivityLog.add(context, "batch", outDir.name)
+  return if (isCancelled()) "Stopped: $index of ${files.size}, saved: $saved" else "Files: ${files.size}, saved: $saved, failed: $failed"
 }
 
 private fun runBatch(context: android.content.Context, presetId: String, optsJson: String): String {

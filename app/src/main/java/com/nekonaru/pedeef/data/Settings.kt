@@ -25,6 +25,9 @@ data class SettingsState(
   val nightStart: Int = 19,
   val nightEnd: Int = 6,
   val readingMode: String = "continuous", // continuous | single
+  val nightScheduleEnabled: Boolean = false,
+  val coachMarksDone: Boolean = false,
+  val lastRecipeId: String = "",
 )
 
 object Settings {
