@@ -2,6 +2,29 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v6.0.0
+
+Rilis penyempurnaan mayor: workflow, batch, dan alat file yang sudah ada dilengkapi dan dikerasikan.
+
+### Fitur baru
+
+- **Workflow penuh.** Langkah kini punya kondisi dan jumlah pengulangan, mendukung variabel pada opsi, serta bisa disimpan dan dimuat langsung dari editor.
+- **Batch v3.** Lanjutkan dari file terakhir, lewati input yang sudah diproses, batalkan batch terakhir ke tempat sampah, dan dapatkan progres per file serta baris CSV lebih lengkap.
+- **Files.** Pulihkan semua file dari tempat sampah sekaligus dan lihat rincian penyimpanan seluruh pohon file.
+
+### Peningkatan
+
+- **File masuk.** URI VIEW dan SEND diperiksa skemanya dan dibatasi 200 MB.
+- **Pemeriksaan pembaruan:** respons GitHub dibatasi 64 KB.
+- **Cetak:** file sementara memakai nama UUID untuk menghindari tabrakan.
+
+### Perbaikan bug
+
+- **Kondisi workflow:** kondisi ukuran kini sesuai label dan satuan ambangnya.
+- **Batch:** proses biasa tidak lagi mewarisi status lanjutkan; lewati yang sudah diproses kini cocok dengan nama output nyata.
+- **State:** progres batch dikirim ke main thread, bukan ditulis dari IO.
+- **CSV:** semua field di-escape dan aliran masuk tidak lagi memotong PDF besar tanpa pemberitahuan.
+
 ## v5.0.0
 
 Rilis mayor: 27 alat PDF tambahan, resep batch tersimpan, jadwal malam viewer, dan lebih banyak kontrol file native.

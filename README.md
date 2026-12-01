@@ -176,6 +176,8 @@ It is an original reimplementation of the open-source PDF Tools app (MIT, (c) 20
 | **v5 Tool Set** | 27 more tools for page labels, links, structured export and reports. |
 | **Recipes & Batch v2** | Saved batch recipes with variables, cancel and per-file CSV rows. |
 | **Night Schedule** | Automatic viewer night mode on a chosen time range. |
+| **Full Workflows** | Saved workflows with conditions, repeats and variables. |
+| **Batch v3** | Resume, skip processed, undo and richer CSV reports. |
 
 ---
 
@@ -210,7 +212,7 @@ It is an original reimplementation of the open-source PDF Tools app (MIT, (c) 20
 ### Option A: Download the APK (easiest)
 
 1. Open the [latest release](https://github.com/nekonaru/pedeef/releases/latest).
-2. Download `pedeef-5.0.0.apk` (signed with the app's built-in debug key).
+2. Download `pedeef-6.0.0.apk` (signed with the app's built-in debug key).
 3. Tap the file to install. If Android warns about unknown sources, allow installing from your browser or file manager.
 4. Open Pedeef. On first use of the Files tab, allow the file access it asks for so your files land in Download/Pedeef.
 
@@ -349,7 +351,7 @@ pedeef/
 | Check | Requirement |
 |-------|-------------|
 | Kotlin compile | Zero errors |
-| Unit tests | All pass (70 tests) |
+| Unit tests | All pass (73 tests) |
 | Debug APK | Builds successfully |
 | Lint | Zero errors |
 | Secret scan | gitleaks reports zero findings |

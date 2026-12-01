@@ -2,6 +2,29 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v6.0.0
+
+Major polish release: the existing workflow, batch and file tools are completed and hardened.
+
+### New features
+
+- **Full workflows.** Steps now have conditions and repeat counts, support variables in options, and can be saved and loaded directly from the editor.
+- **Batch v3.** Resume from the last file, skip already processed inputs, undo the last batch into the recycle bin, and get per-file progress and richer CSV rows.
+- **Files.** Restore all recycled files at once and see a storage breakdown of the whole file tree.
+
+### Improvements
+
+- **Incoming files.** VIEW and SEND URIs are scheme checked and capped at 200 MB.
+- **Update check:** the GitHub response is capped at 64 KB.
+- **Print:** temporary files use UUID names to avoid collisions.
+
+### Bug fixes
+
+- **Workflow conditions:** the size condition now matches its label and threshold unit.
+- **Batch:** a normal run no longer inherits old resume state; skip processed now matches real output names.
+- **State:** batch progress is posted to the main thread instead of being written from IO.
+- **CSV:** all fields are escaped, and the incoming stream no longer silently truncates a large PDF.
+
 ## v5.0.0
 
 Major release: 27 more PDF tools, saved batch recipes, a night schedule for the viewer and more native file controls.

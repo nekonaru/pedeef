@@ -176,6 +176,8 @@ Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, 
 | **Alat v5** | 27 alat tambahan untuk label halaman, tautan, ekspor terstruktur, dan laporan. |
 | **Resep & Batch v2** | Resep batch tersimpan dengan variabel, pembatalan, dan baris CSV per file. |
 | **Jadwal Malam** | Mode malam viewer otomatis pada rentang waktu tertentu. |
+| **Workflow Penuh** | Workflow tersimpan dengan kondisi, pengulangan, dan variabel. |
+| **Batch v3** | Lanjutkan, lewati yang sudah diproses, batalkan, dan laporan CSV lebih lengkap. |
 
 ---
 
@@ -210,7 +212,7 @@ Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, 
 ### Opsi A: Unduh APK (paling mudah)
 
 1. Buka [rilis terbaru](https://github.com/nekonaru/pedeef/releases/latest).
-2. Unduh `pedeef-5.0.0.apk` (ditandatangani dengan key debug bawaan aplikasi).
+2. Unduh `pedeef-6.0.0.apk` (ditandatangani dengan key debug bawaan aplikasi).
 3. Ketuk file untuk memasang. Jika Android memperingatkan sumber tidak dikenal, izinkan pemasangan dari browser atau file manager.
 4. Buka Pedeef. Pada pemakaian pertama tab Files, izinkan akses file yang diminta supaya file-mu masuk ke Download/Pedeef.
 
@@ -349,7 +351,7 @@ pedeef/
 | Pengecekan | Persyaratan |
 |------------|-------------|
 | Kompilasi Kotlin | Nol error |
-| Unit test | Semua lulus (70 test) |
+| Unit test | Semua lulus (73 test) |
 | APK debug | Berhasil dibangun |
 | Lint | Nol error |
 | Pemindaian rahasia | gitleaks melaporkan nol temuan |

@@ -221,8 +221,11 @@ fun BatchScreen(onBack: () -> Unit) {
   }
 }
 
-private fun escapeCsv(value: String): String =
-  "\"" + value.replace("\"", "\"\"").replace("\n", " ").replace("\r", " ") + "\""
+private fun escapeCsv(value: String): String {
+  val safe = value.replace("\"", "\"\"").replace("\n", " ").replace("\r", " ")
+  val guarded = if (safe.isNotEmpty() && safe.first() in listOf('=', '+', '-', '@', '\t')) "'$safe" else safe
+  return "\"$guarded\""
+}
 
 private fun undoLastBatch(context: android.content.Context): Boolean {
   val state = com.nekonaru.pedeef.data.BatchState.load(context)
@@ -275,7 +278,7 @@ private suspend fun runBatchV2(
     processed++
     if (skipProcessed && file.name in processedNames) {
       skipped++
-      reportRows.add("\"${escapeCsv(file.name)}\",SKIPPED,,0,already processed")
+      reportRows.add("${escapeCsv(file.name)},SKIPPED,,0,already processed")
       onFile(file.name, "SKIPPED", index)
       onState(stamp, index + 1)
       continue
@@ -288,6 +291,8 @@ private suspend fun runBatchV2(
         reportRows.add("${escapeCsv(file.name)},OK,${escapeCsv(written.name)},${out.bytes.size},")
         saved++
       }
+      processedNames.add(file.name)
+      runCatching { processedFile.writeText(processedNames.joinToString("\n")) }
       onFile(file.name, "OK", index)
     } catch (e: Throwable) {
       failed++
