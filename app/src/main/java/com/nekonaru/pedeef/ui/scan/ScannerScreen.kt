@@ -81,7 +81,19 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
     if (uri == null) return@rememberLauncherForActivityResult
     scope.launch {
       val picked = withContext(Dispatchers.IO) {
-        val data = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext null
+        val data = context.contentResolver.openInputStream(uri)?.use { input ->
+          val buffer = java.io.ByteArrayOutputStream()
+          val chunk = ByteArray(64 * 1024)
+          var total = 0
+          val cap = 200L * 1024 * 1024
+          while (total < cap) {
+            val read = input.read(chunk)
+            if (read < 0) break
+            buffer.write(chunk, 0, read)
+            total += read
+          }
+          if (total >= cap && input.read() != -1) null else buffer.toByteArray()
+        } ?: return@withContext null
         val name = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
           val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
           if (c.moveToFirst() && idx >= 0) c.getString(idx) else "document.pdf"
@@ -95,29 +107,31 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
   suspend fun finish(bytes: ByteArray, baseName: String) {
     busy = true
     busyLabel = s.buildingPdf
-    var out = bytes
-    var targetName = baseName
-    val base = appendBase
-    if (base != null) {
-      out = withContext(Dispatchers.Default) { merge(listOf(Named(base.first, base.second), Named("scan", out))) }
-      targetName = base.first.removeSuffix(".pdf") + "-appended"
-      appendBase = null
-    }
-    if (makeSearchable) {
-      busyLabel = s.ocrInProgress
-      out = withContext(Dispatchers.Default) { runCatching { ocrPdf(bytes, ToolContext.cacheDir) }.getOrDefault(bytes) }
-    }
-    val public = com.nekonaru.pedeef.data.PublicFiles.root(context)
-    val done = withContext(Dispatchers.IO) {
-      runCatching { FilesStore.saveBytes(public ?: root, null, targetName.removeSuffix(".pdf"), "pdf", out) }
-    }
-    if (done.isFailure) {
-      error = s.genericError
-    } else {
-      savedName = done.getOrThrow().name
+    error = null
+    try {
+      var out = bytes
+      var targetName = baseName
+      val base = appendBase
+      if (base != null) {
+        out = withContext(Dispatchers.Default) { merge(listOf(Named(base.first, base.second), Named("scan", out))) }
+        targetName = base.first.removeSuffix(".pdf") + "-appended"
+        appendBase = null
+      }
+      if (makeSearchable) {
+        busyLabel = s.ocrInProgress
+        out = withContext(Dispatchers.Default) { runCatching { ocrPdf(out, ToolContext.cacheDir) }.getOrDefault(out) }
+      }
+      val public = com.nekonaru.pedeef.data.PublicFiles.root(context)
+      val saved = withContext(Dispatchers.IO) {
+        FilesStore.saveBytes(public ?: root, null, targetName.removeSuffix(".pdf"), "pdf", out)
+      }
+      savedName = saved.name
       savedBytes = out
+    } catch (_: Throwable) {
+      error = s.genericError
+    } finally {
+      busy = false
     }
-    busy = false
   }
 
   val scannerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -254,7 +268,11 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
             }
           }
           Button(onClick = {
-            scope.launch { finish(imagesToPdf(pendingImages), "scan-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())) }
+            scope.launch {
+              val built = withContext(Dispatchers.Default) { runCatching { imagesToPdf(pendingImages) }.getOrNull() }
+              if (built == null) error = s.genericError
+              else finish(built, "scan-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()))
+            }
           }, modifier = Modifier.fillMaxWidth()) { Text(s.scanSave) }
         }
         androidx.compose.material3.OutlinedButton(onClick = { galleryLauncher.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {

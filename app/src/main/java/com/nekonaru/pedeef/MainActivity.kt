@@ -84,26 +84,33 @@ class MainActivity : ComponentActivity() {
   private fun consumeLaunchIntent(intent: Intent?) {
     val action = intent?.action ?: return
     consumeShortcut(intent)
-    val uri = when (action) {
-      Intent.ACTION_VIEW -> intent.data
-      Intent.ACTION_SEND -> @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
-      else -> null
-    } ?: return
-    if (uri.scheme != "content" && uri.scheme != "file") return
-    val type = intent.type.orEmpty()
-    if (action == Intent.ACTION_SEND && type.startsWith("image/")) {
+    val rawUris = when (action) {
+      Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+      Intent.ACTION_SEND -> listOfNotNull(@Suppress("DEPRECATION") intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM))
+      Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra<android.net.Uri>(Intent.EXTRA_STREAM).orEmpty().toList()
+      else -> emptyList()
+    }
+    val uris = rawUris.filter { it.scheme == "content" || it.scheme == "file" }
+    if (uris.isEmpty()) return
+    val declared = intent.type.orEmpty()
+    val imageShare = action != Intent.ACTION_VIEW && (declared.startsWith("image/") ||
+      uris.all { it.lastPathSegment.orEmpty().let { name -> name.contains('.') && Regex("\\.(jpg|jpeg|png|webp)$", RegexOption.IGNORE_CASE).containsMatchIn(name) } })
+    if (imageShare) {
       scope.launch {
-        val bytes = readCapped(uri) ?: return@launch
-        val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "image.jpg"
+        val files = uris.mapNotNull { uri ->
+          val bytes = readCapped(uri) ?: return@mapNotNull null
+          val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "image.jpg"
+          name to bytes
+        }
+        if (files.isEmpty()) return@launch
         withContext(kotlinx.coroutines.Dispatchers.Main) {
-          com.nekonaru.pedeef.ui.IncomingImages.set(listOf(name to bytes))
+          com.nekonaru.pedeef.ui.IncomingImages.set(files)
           com.nekonaru.pedeef.ui.ShortcutRoute.open("tool/imagesToPdf")
         }
       }
       return
     }
-    // Open from memory without copying: the user decides whether to keep it via the viewer's Save button.
-    // Read the stream off the main thread with a hard cap so a hostile app cannot force an OOM.
+    val uri = uris.first()
     scope.launch {
       val bytes = readCapped(uri) ?: return@launch
       val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "document.pdf"

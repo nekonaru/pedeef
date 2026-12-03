@@ -130,7 +130,8 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
   val incomingVersion = com.nekonaru.pedeef.ui.IncomingImages.version
   LaunchedEffect(incomingVersion) {
     if (tool.input == Input.Images && com.nekonaru.pedeef.ui.IncomingImages.items.isNotEmpty()) {
-      picked = com.nekonaru.pedeef.ui.IncomingImages.items.map { (name, bytes) -> PickedFile(name, bytes) }
+      val incoming = com.nekonaru.pedeef.ui.IncomingImages.items.map { (name, bytes) -> PickedFile(name, bytes) }
+      picked = if (picked.isEmpty()) incoming else picked + incoming
       com.nekonaru.pedeef.ui.IncomingImages.clear()
     }
   }

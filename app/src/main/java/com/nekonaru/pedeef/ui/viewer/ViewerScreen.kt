@@ -577,11 +577,24 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
             }
             TextButton(onClick = {
               scope.launch {
-                val spec = outlineOrder.joinToString("\n") { "${it.second + 1}=${it.first}" }
-                val updated = withContext(Dispatchers.Default) {
-                  runCatching { com.nekonaru.pedeef.engine.setBookmarks(working, spec) }.getOrDefault(working)
+                val spec = outlineOrder.joinToString("\n") { (title, page) ->
+                  val clean = title.replace(Regex("[,;\\n\\r]"), " ").take(80)
+                  "${page + 1}=$clean"
                 }
-                withContext(Dispatchers.Main) { payload = updated; showMessage(s.savedTo) }
+                val result = withContext(Dispatchers.Default) {
+                  runCatching { com.nekonaru.pedeef.engine.setBookmarks(working, spec) }.getOrNull()
+                }
+                if (result != null) {
+                  val saved = withContext(Dispatchers.IO) {
+                    runCatching {
+                      val root = com.nekonaru.pedeef.data.PublicFiles.root(context) ?: com.nekonaru.pedeef.data.FilesStore.root(context)
+                      com.nekonaru.pedeef.data.FilesStore.saveBytes(root, null, name.removeSuffix(".pdf") + "-bookmarked", "pdf", result)
+                    }.getOrNull()
+                  }
+                  withContext(Dispatchers.Main) {
+                    if (saved != null) { payload = result; showMessage(s.savedTo) } else showMessage(s.genericError)
+                  }
+                } else withContext(Dispatchers.Main) { showMessage(s.genericError) }
               }
             }, modifier = Modifier.padding(horizontal = 16.dp)) { Text(s.outlineReorder) }
           }
@@ -673,7 +686,8 @@ private fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, Int
     value = active.render(index, targetWidthPx)
   }
   val ratio = size.first.toFloat() / size.second.toFloat()
-  Box(Modifier.width(viewport * zoomFactor).aspectRatio(ratio).graphicsLayer { rotationZ = rotation.toFloat() }) {
+  val shownRatio = if (rotation % 180 == 90) 1f / ratio else ratio
+  Box(Modifier.width(viewport * zoomFactor).aspectRatio(shownRatio).graphicsLayer { rotationZ = rotation.toFloat() }) {
     Surface(
       shape = RoundedCornerShape(4.dp),
       color = androidx.compose.ui.graphics.Color.White,
