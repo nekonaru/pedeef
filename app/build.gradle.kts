@@ -13,8 +13,8 @@ android {
     applicationId = "com.nekonaru.pedeef"
     minSdk = 24
     targetSdk = 36
-    versionCode = 31
-    versionName = "6.0.0"
+    versionCode = 32
+    versionName = "7.0.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
