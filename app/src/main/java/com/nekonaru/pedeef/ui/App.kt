@@ -81,6 +81,24 @@ object ViewerPayload {
   }
 }
 
+/** Images handed to the app by another app's share sheet, consumed once by an image tool. */
+object IncomingImages {
+  var items: List<Pair<String, ByteArray>> = emptyList()
+    private set
+  var version by androidx.compose.runtime.mutableIntStateOf(0)
+    private set
+
+  fun set(files: List<Pair<String, ByteArray>>) {
+    items = files
+    version++
+  }
+
+  fun clear() {
+    items = emptyList()
+    version++
+  }
+}
+
 /** Launcher shortcut picked by the user; consumed once by AppShell. */
 object ShortcutRoute {
   var target: String? = null

@@ -84,34 +84,55 @@ class MainActivity : ComponentActivity() {
   private fun consumeLaunchIntent(intent: Intent?) {
     val action = intent?.action ?: return
     consumeShortcut(intent)
-    val uri = when (action) {
-      Intent.ACTION_VIEW -> intent.data
-      Intent.ACTION_SEND -> @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
-      else -> null
-    } ?: return
-    if (uri.scheme != "content" && uri.scheme != "file") return
-    // Open from memory without copying: the user decides whether to keep it via the viewer's Save button.
-    // Read the stream off the main thread with a hard cap so a hostile app cannot force an OOM.
-    scope.launch {
-      val bytes = runCatching {
-        contentResolver.openInputStream(uri)?.use { input ->
-          val buffer = java.io.ByteArrayOutputStream()
-          val chunk = ByteArray(64 * 1024)
-          var total = 0
-          val cap = 200L * 1024 * 1024
-          while (total < cap) {
-            val read = input.read(chunk)
-            if (read < 0) break
-            buffer.write(chunk, 0, read)
-            total += read
-          }
-          if (total >= cap && input.read() != -1) null else buffer.toByteArray()
+    val rawUris = when (action) {
+      Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+      Intent.ACTION_SEND -> listOfNotNull(@Suppress("DEPRECATION") intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM))
+      Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra<android.net.Uri>(Intent.EXTRA_STREAM).orEmpty().toList()
+      else -> emptyList()
+    }
+    val uris = rawUris.filter { it.scheme == "content" || it.scheme == "file" }
+    if (uris.isEmpty()) return
+    val declared = intent.type.orEmpty()
+    val imageShare = action != Intent.ACTION_VIEW && (declared.startsWith("image/") ||
+      uris.all { it.lastPathSegment.orEmpty().let { name -> name.contains('.') && Regex("\\.(jpg|jpeg|png|webp)$", RegexOption.IGNORE_CASE).containsMatchIn(name) } })
+    if (imageShare) {
+      scope.launch {
+        val files = uris.mapNotNull { uri ->
+          val bytes = readCapped(uri) ?: return@mapNotNull null
+          val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "image.jpg"
+          name to bytes
         }
-      }.getOrNull() ?: return@launch
+        if (files.isEmpty()) return@launch
+        withContext(kotlinx.coroutines.Dispatchers.Main) {
+          com.nekonaru.pedeef.ui.IncomingImages.set(files)
+          com.nekonaru.pedeef.ui.ShortcutRoute.open("tool/imagesToPdf")
+        }
+      }
+      return
+    }
+    val uri = uris.first()
+    scope.launch {
+      val bytes = readCapped(uri) ?: return@launch
       val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "document.pdf"
       withContext(kotlinx.coroutines.Dispatchers.Main) {
         ViewerPayload.set(bytes, com.nekonaru.pedeef.data.FilesStore.sanitizeName(name.removeSuffix(".pdf")).let { if (it.isEmpty()) "document" else "$it.pdf" }, persisted = false)
       }
     }
   }
+
+  private fun readCapped(uri: android.net.Uri): ByteArray? = runCatching {
+    contentResolver.openInputStream(uri)?.use { input ->
+      val buffer = java.io.ByteArrayOutputStream()
+      val chunk = ByteArray(64 * 1024)
+      var total = 0
+      val cap = 200L * 1024 * 1024
+      while (total < cap) {
+        val read = input.read(chunk)
+        if (read < 0) break
+        buffer.write(chunk, 0, read)
+        total += read
+      }
+      if (total >= cap && input.read() != -1) null else buffer.toByteArray()
+    }
+  }.getOrNull()
 }

@@ -1,6 +1,7 @@
 package com.nekonaru.pedeef.ui.scan
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,6 +19,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -45,6 +48,8 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.nekonaru.pedeef.data.FilesStore
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.engine.imagesToPdf
+import com.nekonaru.pedeef.engine.merge
+import com.nekonaru.pedeef.engine.Named
 import com.nekonaru.pedeef.engine.ocrPdf
 import com.nekonaru.pedeef.tools.ToolContext
 import kotlinx.coroutines.Dispatchers
@@ -69,26 +74,64 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
   var savedName by remember { mutableStateOf<String?>(null) }
   var savedBytes by remember { mutableStateOf<ByteArray?>(null) }
   var makeSearchable by remember { mutableStateOf(true) }
+  var appendBase by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
+  var pendingImages by remember { mutableStateOf<List<Pair<String, Bitmap>>>(emptyList()) }
+
+  val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    if (uri == null) return@rememberLauncherForActivityResult
+    scope.launch {
+      val picked = withContext(Dispatchers.IO) {
+        val data = context.contentResolver.openInputStream(uri)?.use { input ->
+          val buffer = java.io.ByteArrayOutputStream()
+          val chunk = ByteArray(64 * 1024)
+          var total = 0
+          val cap = 200L * 1024 * 1024
+          while (total < cap) {
+            val read = input.read(chunk)
+            if (read < 0) break
+            buffer.write(chunk, 0, read)
+            total += read
+          }
+          if (total >= cap && input.read() != -1) null else buffer.toByteArray()
+        } ?: return@withContext null
+        val name = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+          val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+          if (c.moveToFirst() && idx >= 0) c.getString(idx) else "document.pdf"
+        } ?: "document.pdf"
+        name to data
+      }
+      appendBase = picked
+    }
+  }
 
   suspend fun finish(bytes: ByteArray, baseName: String) {
     busy = true
     busyLabel = s.buildingPdf
-    var out = bytes
-    if (makeSearchable) {
-      busyLabel = s.ocrInProgress
-      out = withContext(Dispatchers.Default) { runCatching { ocrPdf(bytes, ToolContext.cacheDir) }.getOrDefault(bytes) }
-    }
-    val public = com.nekonaru.pedeef.data.PublicFiles.root(context)
-    val done = withContext(Dispatchers.IO) {
-      runCatching { FilesStore.saveBytes(public ?: root, null, baseName, "pdf", out) }
-    }
-    if (done.isFailure) {
-      error = s.genericError
-    } else {
-      savedName = done.getOrThrow().name
+    error = null
+    try {
+      var out = bytes
+      var targetName = baseName
+      val base = appendBase
+      if (base != null) {
+        out = withContext(Dispatchers.Default) { merge(listOf(Named(base.first, base.second), Named("scan", out))) }
+        targetName = base.first.removeSuffix(".pdf") + "-appended"
+        appendBase = null
+      }
+      if (makeSearchable) {
+        busyLabel = s.ocrInProgress
+        out = withContext(Dispatchers.Default) { runCatching { ocrPdf(out, ToolContext.cacheDir) }.getOrDefault(out) }
+      }
+      val public = com.nekonaru.pedeef.data.PublicFiles.root(context)
+      val saved = withContext(Dispatchers.IO) {
+        FilesStore.saveBytes(public ?: root, null, targetName.removeSuffix(".pdf"), "pdf", out)
+      }
+      savedName = saved.name
       savedBytes = out
+    } catch (_: Throwable) {
+      error = s.genericError
+    } finally {
+      busy = false
     }
-    busy = false
   }
 
   val scannerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -135,7 +178,8 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
             }
           }
         }
-        if (images.isEmpty()) error = s.scanFailed else finish(imagesToPdf(images), "scan-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()))
+        if (images.isEmpty()) error = s.scanFailed else pendingImages = images
+        withContext(Dispatchers.Main) { busy = false }
       } catch (_: Exception) {
         error = s.scanFailed
         busy = false
@@ -207,6 +251,30 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
           Icon(Icons.Default.DocumentScanner, contentDescription = null, modifier = Modifier.size(20.dp))
           Text(if (indonesian) "  Mulai memindai" else "  Start scan")
         }
+        androidx.compose.material3.OutlinedButton(onClick = { pdfPicker.launch("application/pdf") }, modifier = Modifier.fillMaxWidth()) {
+          Text(if (appendBase == null) s.appendScan else "${s.appendScan}: ${appendBase!!.first}")
+        }
+        if (pendingImages.isNotEmpty()) {
+          Text(s.galleryReorder, style = MaterialTheme.typography.labelMedium)
+          pendingImages.forEachIndexed { i, item ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text(item.first, modifier = Modifier.weight(1f), maxLines = 1)
+              IconButton(onClick = { pendingImages = pendingImages.swap(i, i - 1) }, enabled = i > 0) {
+                Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowUp, contentDescription = null)
+              }
+              IconButton(onClick = { pendingImages = pendingImages.swap(i, i + 1) }, enabled = i < pendingImages.lastIndex) {
+                Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowDown, contentDescription = null)
+              }
+            }
+          }
+          Button(onClick = {
+            scope.launch {
+              val built = withContext(Dispatchers.Default) { runCatching { imagesToPdf(pendingImages) }.getOrNull() }
+              if (built == null) error = s.genericError
+              else finish(built, "scan-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()))
+            }
+          }, modifier = Modifier.fillMaxWidth()) { Text(s.scanSave) }
+        }
         androidx.compose.material3.OutlinedButton(onClick = { galleryLauncher.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
           Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(20.dp))
           Text(if (indonesian) "  Impor dari galeri" else "  Import from gallery")
@@ -219,4 +287,9 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
       }
     }
   }
+}
+
+private fun <T> List<T>.swap(a: Int, b: Int): List<T> {
+  if (a < 0 || b < 0 || a >= size || b >= size) return this
+  return toMutableList().apply { val t = this[a]; this[a] = this[b]; this[b] = t }
 }

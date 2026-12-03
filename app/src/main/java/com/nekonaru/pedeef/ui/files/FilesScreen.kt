@@ -152,6 +152,9 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   val tagMap by androidx.compose.runtime.produceState<Map<String, List<String>>>(emptyMap()) {
     value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.FileTags.load(context) }
   }
+  val tagColors by androidx.compose.runtime.produceState<Map<String, String>>(emptyMap()) {
+    value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.TagColors.load(context) }
+  }
   var selectionMode by remember { mutableStateOf(false) }
   var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
   var starred by remember { mutableStateOf(com.nekonaru.pedeef.data.Starred.load(context).toSet()) }
@@ -580,8 +583,19 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       text = {
         Column {
           OutlinedTextField(value = tagInput, onValueChange = { tagInput = it.take(24) }, singleLine = true, label = { Text(s.addTag) })
+          Text(s.tagColors, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           com.nekonaru.pedeef.data.FileTags.allTags(context).forEach { tag ->
-            TextButton(onClick = { tagFilter = tag; showTags = false }) { Text(tag) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              val hex = tagColors[tag]
+              val dot = runCatching { if (hex != null && hex.matches(Regex("[0-9a-fA-F]{6}"))) androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor("#$hex")) else null }.getOrNull()
+              if (dot != null) Box(Modifier.size(10.dp).background(dot, androidx.compose.foundation.shape.CircleShape))
+              TextButton(onClick = { tagFilter = tag; showTags = false }, modifier = Modifier.weight(1f)) { Text(tag) }
+              listOf("B8471F" to androidx.compose.ui.graphics.Color(0xFFB8471F), "17567E" to androidx.compose.ui.graphics.Color(0xFF17567E), "5C5E2A" to androidx.compose.ui.graphics.Color(0xFF5C5E2A)).forEach { (hex, color) ->
+                IconButton(onClick = { com.nekonaru.pedeef.data.TagColors.set(context, tag, hex) }) {
+                  Box(Modifier.size(16.dp).background(color, androidx.compose.foundation.shape.CircleShape))
+                }
+              }
+            }
           }
         }
       },
