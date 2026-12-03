@@ -90,28 +90,42 @@ class MainActivity : ComponentActivity() {
       else -> null
     } ?: return
     if (uri.scheme != "content" && uri.scheme != "file") return
+    val type = intent.type.orEmpty()
+    if (action == Intent.ACTION_SEND && type.startsWith("image/")) {
+      scope.launch {
+        val bytes = readCapped(uri) ?: return@launch
+        val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "image.jpg"
+        withContext(kotlinx.coroutines.Dispatchers.Main) {
+          com.nekonaru.pedeef.ui.IncomingImages.set(listOf(name to bytes))
+          com.nekonaru.pedeef.ui.ShortcutRoute.open("tool/imagesToPdf")
+        }
+      }
+      return
+    }
     // Open from memory without copying: the user decides whether to keep it via the viewer's Save button.
     // Read the stream off the main thread with a hard cap so a hostile app cannot force an OOM.
     scope.launch {
-      val bytes = runCatching {
-        contentResolver.openInputStream(uri)?.use { input ->
-          val buffer = java.io.ByteArrayOutputStream()
-          val chunk = ByteArray(64 * 1024)
-          var total = 0
-          val cap = 200L * 1024 * 1024
-          while (total < cap) {
-            val read = input.read(chunk)
-            if (read < 0) break
-            buffer.write(chunk, 0, read)
-            total += read
-          }
-          if (total >= cap && input.read() != -1) null else buffer.toByteArray()
-        }
-      }.getOrNull() ?: return@launch
+      val bytes = readCapped(uri) ?: return@launch
       val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "document.pdf"
       withContext(kotlinx.coroutines.Dispatchers.Main) {
         ViewerPayload.set(bytes, com.nekonaru.pedeef.data.FilesStore.sanitizeName(name.removeSuffix(".pdf")).let { if (it.isEmpty()) "document" else "$it.pdf" }, persisted = false)
       }
     }
   }
+
+  private fun readCapped(uri: android.net.Uri): ByteArray? = runCatching {
+    contentResolver.openInputStream(uri)?.use { input ->
+      val buffer = java.io.ByteArrayOutputStream()
+      val chunk = ByteArray(64 * 1024)
+      var total = 0
+      val cap = 200L * 1024 * 1024
+      while (total < cap) {
+        val read = input.read(chunk)
+        if (read < 0) break
+        buffer.write(chunk, 0, read)
+        total += read
+      }
+      if (total >= cap && input.read() != -1) null else buffer.toByteArray()
+    }
+  }.getOrNull()
 }

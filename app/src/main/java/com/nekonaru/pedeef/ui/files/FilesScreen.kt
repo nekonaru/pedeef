@@ -580,8 +580,16 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       text = {
         Column {
           OutlinedTextField(value = tagInput, onValueChange = { tagInput = it.take(24) }, singleLine = true, label = { Text(s.addTag) })
+          Text(s.tagColors, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           com.nekonaru.pedeef.data.FileTags.allTags(context).forEach { tag ->
-            TextButton(onClick = { tagFilter = tag; showTags = false }) { Text(tag) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              TextButton(onClick = { tagFilter = tag; showTags = false }, modifier = Modifier.weight(1f)) { Text(tag) }
+              listOf("B8471F" to androidx.compose.ui.graphics.Color(0xFFB8471F), "17567E" to androidx.compose.ui.graphics.Color(0xFF17567E), "5C5E2A" to androidx.compose.ui.graphics.Color(0xFF5C5E2A)).forEach { (hex, color) ->
+                IconButton(onClick = { com.nekonaru.pedeef.data.TagColors.set(context, tag, hex) }) {
+                  Box(Modifier.size(16.dp).background(color, androidx.compose.foundation.shape.CircleShape))
+                }
+              }
+            }
           }
         }
       },

@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -84,6 +85,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
@@ -185,6 +187,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   }
 
   var pagesSeen by remember { mutableStateOf(setOf<Int>()) }
+  var pageRotation by remember { mutableStateOf(0) }
   val firstVisible by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex } }
   LaunchedEffect(firstVisible) { pagesSeen = pagesSeen + (firstVisible + 1) }
 
@@ -386,8 +389,10 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   }
 
   val outline by produceState<List<Pair<String, Int>>>(initialValue = emptyList(), working) {
-    value = withContext(Dispatchers.IO) { runCatching { com.nekonaru.pedeef.engine.readOutline(working) }.getOrDefault(emptyList()) }
+    value = runCatching { com.nekonaru.pedeef.engine.readOutline(working) }.getOrDefault(emptyList())
   }
+  var outlineOrder by remember(working) { mutableStateOf(outline) }
+  LaunchedEffect(outline) { outlineOrder = outline }
 
   val n = sizes?.size ?: 0
   val currentPage = if (n > 0) (if (spread) firstVisible * 2 + 1 else firstVisible + 1).coerceIn(1, n) else 0
@@ -448,6 +453,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
                 listOf(100 to 0, 125 to 1, 150 to 2).forEach { (label, level) ->
                   DropdownMenuItem(text = { Text("$label%  -  ${s.zoomPreset}") }, onClick = { menuExpanded = false; zoomLevel = level; poke() })
                 }
+                DropdownMenuItem(text = { Text(s.rotatePage) }, onClick = { menuExpanded = false; pageRotation = (pageRotation + 90) % 360; poke() })
                 DropdownMenuItem(text = { Text(s.readingStats) }, enabled = n > 0, onClick = {
                   menuExpanded = false
                   showMessage("${s.pageName} $currentPage / $n  -  ${s.readingStats}: ${pagesSeen.size}")
@@ -534,33 +540,50 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
           if (spread) {
             items((sizes.size + 1) / 2) { pair ->
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PageItem(session, pair * 2, sizes[pair * 2], viewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2) == true, highlights?.get(pair * 2) ?: emptyList(), effectiveNight)
-                if (pair * 2 + 1 < sizes.size) PageItem(session, pair * 2 + 1, sizes[pair * 2 + 1], viewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2 + 1) == true, highlights?.get(pair * 2 + 1) ?: emptyList(), effectiveNight)
+                PageItem(session, pair * 2, sizes[pair * 2], viewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2) == true, highlights?.get(pair * 2) ?: emptyList(), effectiveNight, pageRotation)
+                if (pair * 2 + 1 < sizes.size) PageItem(session, pair * 2 + 1, sizes[pair * 2 + 1], viewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2 + 1) == true, highlights?.get(pair * 2 + 1) ?: emptyList(), effectiveNight, pageRotation)
               }
             }
           } else {
-            items(sizes.size) { i -> PageItem(session, i, sizes[i], viewport, zoomFactor, pageWidthPx, matches?.contains(i) == true, highlights?.get(i) ?: emptyList(), effectiveNight) }
+            items(sizes.size) { i -> PageItem(session, i, sizes[i], viewport, zoomFactor, pageWidthPx, matches?.contains(i) == true, highlights?.get(i) ?: emptyList(), effectiveNight, pageRotation) }
           }
         }
       }
       // Bookmarks are presented as a draggable bottom sheet.
       if (showBookmarks) {
         ModalBottomSheet(onDismissRequest = { showBookmarks = false }) {
-          LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp)) {
-            items(outline) { (title, page) ->
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .clip(RoundedCornerShape(10.dp))
-                  .clickable { scrollToPage(page); showBookmarks = false }
-                  .padding(horizontal = 12.dp, vertical = 8.dp),
-              ) {
-                Icon(Icons.Default.BookmarkBorder, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp).weight(1f))
-                Text("${page + 1}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Column {
+            LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp), modifier = Modifier.weight(1f, fill = false)) {
+              itemsIndexed(outlineOrder) { index, item ->
+                val (title, page) = item
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { scrollToPage(page); showBookmarks = false }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                  Icon(Icons.Default.BookmarkBorder, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                  Text(title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp).weight(1f))
+                  IconButton(onClick = { outlineOrder = outlineOrder.swap(index, index - 1) }, enabled = index > 0) {
+                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = null)
+                  }
+                  IconButton(onClick = { outlineOrder = outlineOrder.swap(index, index + 1) }, enabled = index < outlineOrder.lastIndex) {
+                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = null)
+                  }
+                }
               }
             }
+            TextButton(onClick = {
+              scope.launch {
+                val spec = outlineOrder.joinToString("\n") { "${it.second + 1}=${it.first}" }
+                val updated = withContext(Dispatchers.Default) {
+                  runCatching { com.nekonaru.pedeef.engine.setBookmarks(working, spec) }.getOrDefault(working)
+                }
+                withContext(Dispatchers.Main) { payload = updated; showMessage(s.savedTo) }
+              }
+            }, modifier = Modifier.padding(horizontal = 16.dp)) { Text(s.outlineReorder) }
           }
         }
       }
@@ -642,7 +665,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
 }
 
 @Composable
-private fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, Int>, viewport: androidx.compose.ui.unit.Dp, zoomFactor: Float, targetWidthPx: Int, isMatch: Boolean, highlights: List<android.graphics.RectF> = emptyList(), nightMode: Boolean = false) {
+private fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, Int>, viewport: androidx.compose.ui.unit.Dp, zoomFactor: Float, targetWidthPx: Int, isMatch: Boolean, highlights: List<android.graphics.RectF> = emptyList(), nightMode: Boolean = false, rotation: Int = 0) {
   val s = LocalPedeefStrings.current
   val image by produceState<android.graphics.Bitmap?>(initialValue = null, session, index, targetWidthPx, zoomFactor) {
     value = null
@@ -650,7 +673,7 @@ private fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, Int
     value = active.render(index, targetWidthPx)
   }
   val ratio = size.first.toFloat() / size.second.toFloat()
-  Box(Modifier.width(viewport * zoomFactor).aspectRatio(ratio)) {
+  Box(Modifier.width(viewport * zoomFactor).aspectRatio(ratio).graphicsLayer { rotationZ = rotation.toFloat() }) {
     Surface(
       shape = RoundedCornerShape(4.dp),
       color = androidx.compose.ui.graphics.Color.White,
@@ -713,4 +736,9 @@ private fun ThumbItem(session: PdfRenderSession?, index: Int, selected: Boolean,
     }
     Text("${index + 1}", style = MaterialTheme.typography.labelSmall, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
   }
+}
+
+private fun <T> List<T>.swap(a: Int, b: Int): List<T> {
+  if (a < 0 || b < 0 || a >= size || b >= size) return this
+  return toMutableList().apply { val t = this[a]; this[a] = this[b]; this[b] = t }
 }
