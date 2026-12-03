@@ -2,6 +2,27 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v7.0.0
+
+Continuation release finishing the remaining workspace and viewer features.
+
+### New features
+
+- **Scanner.** Append scanned or imported pages to a chosen PDF and reorder gallery images before building a PDF.
+- **Share sheet.** Single and multiple image shares are routed into the Images to PDF tool; incoming images append instead of replacing existing picks.
+- **Viewer.** Temporary page rotation in 90 degree steps, a bookmark sheet with reorder and save, and saved bookmarks written back as a new PDF.
+- **Tag colors.** Tags can be assigned colors in Files and are tinted in the dialog.
+
+### Improvements
+
+- **Append correctness:** OCR now runs on the merged document so appended pages are kept when make searchable is on.
+- **Input safety:** scanner picks and incoming streams are capped at 200 MB; share handling supports ACTION_SEND_MULTIPLE.
+
+### Bug fixes
+
+- **Busy state:** scanner always resets after errors.
+- **Bookmarks:** titles containing commas or semicolons no longer break the outline, and save only reports success when the file is written.
+
 ## v6.0.0
 
 Major polish release: the existing workflow, batch and file tools are completed and hardened.

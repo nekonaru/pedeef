@@ -2,6 +2,27 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v7.0.0
+
+Rilis lanjutan yang melengkapi fitur workspace dan viewer yang tersisa.
+
+### Fitur baru
+
+- **Pemindai.** Tambah halaman pindai atau impor ke PDF tertentu dan susun ulang gambar sebelum dibuat PDF.
+- **Share sheet.** Share gambar tunggal dan banyak sekaligus dialihkan ke alat Gambar ke PDF; gambar masuk menambah, bukan mengganti pilihan.
+- **Viewer.** Putar halaman sementara 90 derajat, lembar bookmark dengan susun ulang dan simpan, serta bookmark yang tersimpan ditulis sebagai PDF baru.
+- **Warna tag.** Tag bisa diberi warna di Files dan ditampilkan dalam dialog.
+
+### Peningkatan
+
+- **Kebenaran tambah:** OCR berjalan pada dokumen gabungan sehingga halaman tambahan tidak hilang saat jadi searchable.
+- **Keamanan input:** pilihan pemindai dan aliran masuk dibatasi 200 MB; penanganan share mendukung ACTION_SEND_MULTIPLE.
+
+### Perbaikan bug
+
+- **Status sibuk:** pemindai selalu kembali normal setelah error.
+- **Bookmark:** judul dengan koma atau titik koma tidak merusak outline, dan simpan hanya melapor sukses saat file benar-benar ditulis.
+
 ## v6.0.0
 
 Rilis penyempurnaan mayor: workflow, batch, dan alat file yang sudah ada dilengkapi dan dikerasikan.
