@@ -2,6 +2,27 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v7.1.0
+
+Audit and polish release: smoother rendering, correct file metadata and fewer main-thread stalls.
+
+### Improvements
+
+- **Viewer rendering:** page text and search reuse the open render session instead of rewriting the PDF, and neighboring pages are prefetched into the cache.
+- **Viewer controls:** per-page rotation in single and spread mode, night schedule override that cannot fight the saved setting, and reading position saved per page in spread mode.
+- **Files:** folder rows show the real file count and size from one walk; tag dots use the stored tag colors; copy, print, storage, activity and sort profile actions are in place.
+- **Reactive UI:** Home recent files and quick actions refresh when files or usage change, and pinned quick actions are ordered by real usage.
+- **Tool screen:** live preview is bounded and hidden for tools that mark themselves no preview; empty results are an error instead of a fake success.
+- **App lock:** unlock state survives rotation through a ViewModel while a fresh process still starts locked, and a restored lock flag without a PIN no longer locks the app out.
+- **Input safety:** incoming files are capped at 200 MB, the update response at 64 KB, backup import reports truncation, and ZIP export is size capped.
+
+### Bug fixes
+
+- **Folder metadata:** the Files list no longer shows a folder's byte size as a file count.
+- **Copy and rename:** a folder cannot be copied into itself, and recycle bin entries are never overwritten.
+- **Engine:** text exports fold unsupported characters instead of crashing, replacement pages are consumed in order, and orientation split respects page rotation.
+- **Scanner and export:** busy states always reset after an error.
+
 ## v7.0.0
 
 Continuation release finishing the remaining workspace and viewer features.
