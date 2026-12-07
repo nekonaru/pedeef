@@ -18,6 +18,10 @@ data class Operation(
 
 /** A small local log of recent runs, used by History and by "repeat with same options". */
 object OperationHistory {
+  /** Bumped on every change so Home can re-read the usage counts. */
+  private val versionState = androidx.compose.runtime.mutableIntStateOf(0)
+  val version: Int get() = versionState.intValue
+
   private val json = Json { ignoreUnknownKeys = true }
   private const val MAX = 20
   private fun fileOf(context: Context) = File(context.filesDir, "operations.json")
@@ -29,10 +33,12 @@ object OperationHistory {
   fun add(context: Context, operation: Operation): List<Operation> {
     val next = (listOf(operation) + load(context)).take(MAX)
     runCatching { fileOf(context).writeText(json.encodeToString(next)) }
+    versionState.intValue++
     return next
   }
 
   fun clear(context: Context) {
     runCatching { fileOf(context).writeText("[]") }
+    versionState.intValue++
   }
 }

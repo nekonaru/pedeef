@@ -186,8 +186,8 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     scope.launch { listState.animateScrollToItem(if (spread) page / 2 else page) }
   }
 
-  var pagesSeen by remember { mutableStateOf(setOf<Int>()) }
-  var pageRotation by remember { mutableStateOf(0) }
+  var pagesSeen by remember(payloadVersion) { mutableStateOf(setOf<Int>()) }
+  var rotations by remember(payloadVersion) { mutableStateOf(mapOf<Int, Int>()) }
   val firstVisible by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex } }
   LaunchedEffect(firstVisible) { pagesSeen = pagesSeen + (firstVisible + 1) }
 
@@ -294,11 +294,11 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     val i = pageTextIndex ?: return@LaunchedEffect
     val extracted = withContext(Dispatchers.Default) {
       runCatching {
-        withTempPdf(working, ToolContext.cacheDir, "pagetext") { tmp ->
-          com.tom_roush.pdfbox.pdmodel.PDDocument.load(tmp).use { doc ->
-            val stripper = com.tom_roush.pdfbox.text.PDFTextStripper().apply { startPage = i + 1; endPage = i + 1 }
-            stripper.getText(doc)
-          }
+        // Reuse the render session's temp copy instead of writing the whole PDF again.
+        val tmp = session?.tempFile
+        if (tmp != null && tmp.exists()) com.nekonaru.pedeef.engine.extractPageText(tmp, i)
+        else withTempPdf(working, ToolContext.cacheDir, "pagetext") { file ->
+          com.nekonaru.pedeef.engine.extractPageText(file, i)
         }
       }.getOrNull()
     }
@@ -333,7 +333,11 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     scope.launch {
       searching = true
       val result = withContext(Dispatchers.Default) {
-        runCatching { com.nekonaru.pedeef.engine.searchPdf(working, q, ToolContext.cacheDir) }.getOrNull()
+        runCatching {
+          val tmp = session?.tempFile
+          if (tmp != null && tmp.exists()) com.nekonaru.pedeef.engine.searchPdfFile(tmp, q)
+          else com.nekonaru.pedeef.engine.searchPdf(working, q, ToolContext.cacheDir)
+        }.getOrNull()
       }
       if (result == null) {
         matches = null
@@ -453,7 +457,12 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
                 listOf(100 to 0, 125 to 1, 150 to 2).forEach { (label, level) ->
                   DropdownMenuItem(text = { Text("$label%  -  ${s.zoomPreset}") }, onClick = { menuExpanded = false; zoomLevel = level; poke() })
                 }
-                DropdownMenuItem(text = { Text(s.rotatePage) }, onClick = { menuExpanded = false; pageRotation = (pageRotation + 90) % 360; poke() })
+                DropdownMenuItem(text = { Text(s.rotatePage) }, enabled = n > 0, onClick = {
+                  menuExpanded = false
+                  val i = (currentPage - 1).coerceAtLeast(0)
+                  rotations = rotations + (i to (((rotations[i] ?: 0) + 90) % 360))
+                  poke()
+                })
                 DropdownMenuItem(text = { Text(s.readingStats) }, enabled = n > 0, onClick = {
                   menuExpanded = false
                   showMessage("${s.pageName} $currentPage / $n  -  ${s.readingStats}: ${pagesSeen.size}")
@@ -518,6 +527,17 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     ) {
       val viewport = maxWidth
       val pageWidthPx = com.nekonaru.pedeef.ui.kit.RenderMath.targetPageWidth(viewport.value, zoomFactor, density)
+      // Warm the cache for the pages just outside the viewport so scrolling does not wait on a render.
+      LaunchedEffect(firstVisible, session, pageWidthPx, spread, n) {
+        val s = session ?: return@LaunchedEffect
+        if (n <= 0) return@LaunchedEffect
+        val around = if (spread) {
+          listOf(firstVisible * 2 - 2, firstVisible * 2 - 1, firstVisible * 2 + 2, firstVisible * 2 + 3)
+        } else {
+          listOf(firstVisible - 1, firstVisible + 1, firstVisible + 2)
+        }
+        s.prefetch(around.filter { it in 0 until n }, pageWidthPx)
+      }
       if (sizes == null) {
         if (sizesFailed) {
           Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.Center) {
@@ -540,12 +560,12 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
           if (spread) {
             items((sizes.size + 1) / 2) { pair ->
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PageItem(session, pair * 2, sizes[pair * 2], viewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2) == true, highlights?.get(pair * 2) ?: emptyList(), effectiveNight, pageRotation)
-                if (pair * 2 + 1 < sizes.size) PageItem(session, pair * 2 + 1, sizes[pair * 2 + 1], viewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2 + 1) == true, highlights?.get(pair * 2 + 1) ?: emptyList(), effectiveNight, pageRotation)
+                PageItem(session, pair * 2, sizes[pair * 2], viewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2) == true, highlights?.get(pair * 2) ?: emptyList(), effectiveNight, rotations[pair * 2] ?: 0)
+                if (pair * 2 + 1 < sizes.size) PageItem(session, pair * 2 + 1, sizes[pair * 2 + 1], viewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2 + 1) == true, highlights?.get(pair * 2 + 1) ?: emptyList(), effectiveNight, rotations[pair * 2 + 1] ?: 0)
               }
             }
           } else {
-            items(sizes.size) { i -> PageItem(session, i, sizes[i], viewport, zoomFactor, pageWidthPx, matches?.contains(i) == true, highlights?.get(i) ?: emptyList(), effectiveNight, pageRotation) }
+            items(sizes.size) { i -> PageItem(session, i, sizes[i], viewport, zoomFactor, pageWidthPx, matches?.contains(i) == true, highlights?.get(i) ?: emptyList(), effectiveNight, rotations[i] ?: 0) }
           }
         }
       }

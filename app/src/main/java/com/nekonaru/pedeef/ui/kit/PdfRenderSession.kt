@@ -53,6 +53,14 @@ class PdfRenderSession(bytes: ByteArray, cacheDir: File, tag: String) : AutoClos
     override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
   }
 
+  /** Read-only temp copy of the document, shared with text extraction and search. */
+  val tempFile: File get() = temp
+
+  /** Renders the given index ahead of time so scrolling finds it in the cache. */
+  suspend fun prefetch(indices: Collection<Int>, widthPx: Int) {
+    indices.forEach { render(it, widthPx) }
+  }
+
   /** Page sizes in points, without rendering any page. */
   suspend fun pageSizes(): List<Pair<Int, Int>> = withContext(Dispatchers.IO) {
     lock.withLock {

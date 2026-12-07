@@ -28,9 +28,14 @@ private class LineHighlight(val needle: String) : PDFTextStripper() {
 
 /** Searches every page for the needle and returns page indices plus line highlight boxes. */
 fun searchPdf(bytes: ByteArray, query: String, cacheDir: File): SearchResult = withTempPdf(bytes, cacheDir, "searchhl") { tmp ->
+  searchPdfFile(tmp, query)
+}
+
+/** Same search on a PDF that already exists as a file, for example a viewer render session. */
+fun searchPdfFile(tmp: File, query: String): SearchResult {
   val needle = norm(query)
-  if (needle.isEmpty()) return@withTempPdf SearchResult(emptyList(), emptyMap())
-  PDDocument.load(tmp).use { doc ->
+  if (needle.isEmpty()) return SearchResult(emptyList(), emptyMap())
+  return PDDocument.load(tmp).use { doc ->
     val pages = ArrayList<Int>()
     val boxes = HashMap<Int, List<RectF>>()
     val stripper = PDFTextStripper()

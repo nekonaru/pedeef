@@ -35,4 +35,25 @@ class FilesStoreTest {
     // Control characters are replaced with underscore, and a trailing control char in the raw input is trimmed away.
     assertEquals("a_b_c", FilesStore.sanitizeName("a\u0000b\u0001c\u001F"))
   }
+
+  @Test
+  fun listReportsFolderSizeAndFileCount() {
+    val root = java.nio.file.Files.createTempDirectory("pedeef-test").toFile()
+    try {
+      val folder = java.io.File(root, "Batch").apply { mkdirs() }
+      java.io.File(folder, "a.pdf").writeBytes(ByteArray(10))
+      java.io.File(folder, "b.pdf").writeBytes(ByteArray(5))
+      java.io.File(root, "single.pdf").writeBytes(ByteArray(7))
+      val entries = FilesStore.list(root)
+      val dir = entries.first { it.isDir }
+      val file = entries.first { !it.isDir }
+      assertEquals("Batch", dir.name)
+      assertEquals(15L, dir.size)
+      assertEquals(2, dir.count)
+      assertEquals(7L, file.size)
+      assertEquals(0, file.count)
+    } finally {
+      root.deleteRecursively()
+    }
+  }
 }

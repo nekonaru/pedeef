@@ -84,13 +84,24 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
   var section by remember { mutableStateOf(-1) }
   var history by remember { mutableStateOf(com.nekonaru.pedeef.data.SearchHistory.load(context)) }
   var recentLoading by remember { mutableStateOf(true) }
-  val recent by androidx.compose.runtime.produceState<List<com.nekonaru.pedeef.data.FileEntry>>(initialValue = emptyList()) {
+  // Keyed on the file store version so a saved result refreshes the strip without a manual reload.
+  val recent by androidx.compose.runtime.produceState<List<com.nekonaru.pedeef.data.FileEntry>>(
+    initialValue = emptyList(),
+    com.nekonaru.pedeef.data.FilesStore.version,
+  ) {
     try {
       value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.RecentFiles.list(context) }
     } finally {
       recentLoading = false
     }
   }
+  // Most used tools first, learned from the local operation history.
+  val usage by androidx.compose.runtime.produceState<Map<String, Int>>(initialValue = emptyMap(), com.nekonaru.pedeef.data.OperationHistory.version) {
+    value = withContext(Dispatchers.IO) {
+      com.nekonaru.pedeef.data.OperationHistory.load(context).groupingBy { it.toolId }.eachCount()
+    }
+  }
+  val quickPins = TOOLS.filter { it.id in pinnedIds }.sortedByDescending { usage[it.id] ?: 0 }.take(4)
 
   val q = query.trim().lowercase()
   fun matches(t: Tool): Boolean {
@@ -184,7 +195,7 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
             Icon(Icons.Default.AccountTree, contentDescription = null, modifier = Modifier.size(Dimens.IconSm))
             Text(s.batchRun, modifier = Modifier.padding(start = Dimens.Xs))
           }
-          TOOLS.filter { it.id in pinnedIds }.take(4).forEach { tool ->
+          quickPins.forEach { tool ->
             Button(onClick = { onOpenTool(tool.id) }, shape = RoundedCornerShape(Dimens.ControlRadius)) {
               Icon(toolIcon(tool.id), contentDescription = null, modifier = Modifier.size(Dimens.IconSm))
               Text(tool.title(indonesian), modifier = Modifier.padding(start = Dimens.Xs))

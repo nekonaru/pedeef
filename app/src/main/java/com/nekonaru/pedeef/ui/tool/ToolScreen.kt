@@ -86,6 +86,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.LaunchedEffect
 import java.io.File
 
@@ -425,12 +426,16 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
           showMessage(s.done)
         }, modifier = Modifier.weight(1f)) { Text(s.resetDefaults, maxLines = 1, overflow = TextOverflow.Ellipsis) }
       }
+      LaunchedEffect(picked, opts) { previewText = "" }
       if (picked.isNotEmpty()) {
         OutlinedButton(onClick = {
           scope.launch {
             val first = picked.first()
+            // Bounded so a heavy tool cannot leave the preview spinning forever.
             val out = withContext(Dispatchers.Default) {
-              runCatching { tool.run(listOf(com.nekonaru.pedeef.engine.Named(first.name, first.bytes)), opts).firstOrNull() }.getOrNull()
+              withTimeoutOrNull(20_000L) {
+                runCatching { tool.run(listOf(com.nekonaru.pedeef.engine.Named(first.name, first.bytes)), opts).firstOrNull() }.getOrNull()
+              }
             }
             previewText = if (out == null) s.genericError else {
               val text = String(out.bytes.copyOfRange(0, minOf(out.bytes.size, 400)), Charsets.UTF_8)
