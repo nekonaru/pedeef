@@ -90,17 +90,24 @@ class MainActivity : ComponentActivity() {
       Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra<android.net.Uri>(Intent.EXTRA_STREAM).orEmpty().toList()
       else -> emptyList()
     }
-    val uris = rawUris.filter { it.scheme == "content" || it.scheme == "file" }
+    // Only content: other apps cannot legitimately hand us a raw file path, and file:// would
+    // let any app pull arbitrary files this app can read into the viewer.
+    val uris = rawUris.filter { it.scheme == "content" }.take(20)
     if (uris.isEmpty()) return
     val declared = intent.type.orEmpty()
     val imageShare = action != Intent.ACTION_VIEW && (declared.startsWith("image/") ||
       uris.all { it.lastPathSegment.orEmpty().let { name -> name.contains('.') && Regex("\\.(jpg|jpeg|png|webp)$", RegexOption.IGNORE_CASE).containsMatchIn(name) } })
     if (imageShare) {
       scope.launch {
-        val files = uris.mapNotNull { uri ->
-          val bytes = readCapped(uri) ?: return@mapNotNull null
+        // Cap the whole share, not just each URI, so many files cannot exhaust memory.
+        val files = ArrayList<Pair<String, ByteArray>>()
+        var total = 0L
+        for (uri in uris) {
+          if (total >= 200L * 1024 * 1024) break
+          val bytes = readCapped(uri) ?: continue
+          total += bytes.size
           val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "image.jpg"
-          name to bytes
+          files.add(name to bytes)
         }
         if (files.isEmpty()) return@launch
         withContext(kotlinx.coroutines.Dispatchers.Main) {

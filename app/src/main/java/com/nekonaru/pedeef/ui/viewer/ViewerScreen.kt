@@ -718,7 +718,14 @@ private fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, Int
   }
   val ratio = size.first.toFloat() / size.second.toFloat()
   val shownRatio = if (rotation % 180 == 90) 1f / ratio else ratio
-  Box(Modifier.width(viewport * zoomFactor).aspectRatio(shownRatio).graphicsLayer { rotationZ = rotation.toFloat() }) {
+  Box(Modifier.width(viewport * zoomFactor).aspectRatio(shownRatio)) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+      // The slot already has the displayed ratio. The inner box keeps the page's own ratio so
+      // the image fills it exactly before rotation instead of shrinking to fit both axes.
+      val turned = rotation % 180 == 90
+      val innerW = if (turned) maxHeight else maxWidth
+      val innerH = if (turned) maxWidth else maxHeight
+      Box(Modifier.size(innerW, innerH).graphicsLayer { rotationZ = rotation.toFloat() }) {
     Surface(
       shape = RoundedCornerShape(4.dp),
       color = androidx.compose.ui.graphics.Color.White,
@@ -745,6 +752,8 @@ private fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, Int
             size = Size((h.right - h.left) * this.size.width, (h.bottom - h.top) * this.size.height),
           )
         }
+      }
+    }
       }
     }
   }

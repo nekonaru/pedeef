@@ -153,7 +153,7 @@ fun App() {
   }
   PedeefTheme(settings) {
     androidx.compose.runtime.CompositionLocalProvider(LocalPedeefStrings provides strings) {
-      if (!lockState.unlocked) LockScreen(onUnlocked = { lockState.unlocked = true })
+      if (settings.appLockEnabled && !lockState.unlocked) LockScreen(onUnlocked = { lockState.unlocked = true })
       else {
         val nav = rememberNavController()
         AppShell(nav, strings, settings, ::update)
