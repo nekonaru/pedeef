@@ -47,7 +47,11 @@ object AppLock {
   }
 
   fun isConfigured(context: Context): Boolean = runCatching {
-    fileOf(context).readText().trim().lines().size == 2
+    val parts = fileOf(context).readText().trim().lines()
+    // A malformed file must count as not configured, or the app could lock forever.
+    parts.size == 2 &&
+      parts[0].matches(Regex("[0-9a-f]{32}")) &&
+      parts[1].matches(Regex("[0-9a-f]{64}"))
   }.getOrDefault(false)
 
   fun clear(context: Context) {

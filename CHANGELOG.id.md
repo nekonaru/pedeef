@@ -2,6 +2,27 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v7.1.0
+
+Rilis audit dan penyempurnaan: render lebih mulus, metadata file yang benar, dan lebih sedikit proses yang tersendat di main thread.
+
+### Peningkatan
+
+- **Render viewer:** teks halaman dan pencarian memakai sesi render yang sudah terbuka, bukan menulis ulang PDF, dan halaman tetangga dirender lebih dulu ke cache.
+- **Kontrol viewer:** rotasi per halaman di mode tunggal dan dua halaman, timpaan jadwal malam yang tidak bertabrakan dengan pengaturan tersimpan, dan posisi baca tersimpan per halaman di mode dua halaman.
+- **Files:** baris folder menampilkan jumlah file dan ukuran sebenarnya dari satu kali jelajah; titik tag memakai warna tag tersimpan; aksi salin, cetak, penyimpanan, aktivitas dan profil urutan tersedia.
+- **UI reaktif:** file terbaru dan aksi cepat di Home menyegarkan diri saat file atau pemakaian berubah, dan aksi cepat tersemat diurutkan sesuai pemakaian nyata.
+- **Layar alat:** pratinjau langsung dibatasi dan disembunyikan untuk alat yang menandai dirinya tanpa pratinjau; hasil kosong menjadi error, bukan sukses palsu.
+- **Kunci aplikasi:** status buka bertahan saat rotasi lewat ViewModel, proses baru tetap terkunci, dan flag kunci hasil pemulihan cadangan tanpa PIN tidak lagi mengunci aplikasi selamanya.
+- **Keamanan input:** file masuk dibatasi 200 MB, respons pembaruan 64 KB, impor cadangan melaporkan pemotongan, dan ekspor ZIP dibatasi ukurannya.
+
+### Perbaikan bug
+
+- **Metadata folder:** daftar Files tidak lagi menampilkan ukuran byte folder sebagai jumlah file.
+- **Salin dan ganti nama:** folder tidak bisa disalin ke dalam dirinya sendiri, dan isi tempat sampah tidak pernah tertimpa.
+- **Engine:** ekspor teks membuang karakter yang tidak didukung alih-alih crash, halaman pengganti dipakai berurutan, dan pemisah orientasi menghormati rotasi halaman.
+- **Pemindai dan ekspor:** status sibuk selalu kembali setelah error.
+
 ## v7.0.0
 
 Rilis lanjutan yang melengkapi fitur workspace dan viewer yang tersisa.

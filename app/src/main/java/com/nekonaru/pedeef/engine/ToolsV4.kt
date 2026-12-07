@@ -240,9 +240,20 @@ fun zipToPdf(zipBytes: ByteArray): ByteArray {
   ZipInputStream(ByteArrayInputStream(zipBytes)).use { zip ->
     var entry = zip.nextEntry
     while (entry != null) {
-      if (!entry.isDirectory && entry.size <= 20L * 1024 * 1024 && Regex("\\.(jpg|jpeg|png)$", RegexOption.IGNORE_CASE).containsMatchIn(entry.name)) {
-        val bytes = zip.readBytes()
-        runCatching { decodeScaled(bytes) }.getOrNull()?.let { images.add(entry.name to it) }
+      if (!entry.isDirectory && Regex("\\.(jpg|jpeg|png)$", RegexOption.IGNORE_CASE).containsMatchIn(entry.name)) {
+        // ZipEntry.size can be -1 or lie, so the read itself is capped.
+        val buffer = java.io.ByteArrayOutputStream()
+        val chunk = ByteArray(64 * 1024)
+        var total = 0
+        var tooLarge = false
+        while (true) {
+          val read = zip.read(chunk)
+          if (read < 0) break
+          total += read
+          if (total > 20 * 1024 * 1024) { tooLarge = true; break }
+          buffer.write(chunk, 0, read)
+        }
+        if (!tooLarge) runCatching { decodeScaled(buffer.toByteArray()) }.getOrNull()?.let { images.add(entry.name to it) }
       }
       entry = zip.nextEntry
     }

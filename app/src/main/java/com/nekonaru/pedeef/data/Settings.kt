@@ -35,18 +35,28 @@ object Settings {
 
   private fun fileOf(appContext: android.content.Context) = File(appContext.filesDir, "settings.json")
 
-  fun load(appContext: android.content.Context): SettingsState =
-    runCatching { json.decodeFromString<SettingsState>(fileOf(appContext).readText()) }.getOrDefault(SettingsState())
+  fun load(appContext: android.content.Context): SettingsState = runCatching {
+    // AtomicFile finishes any interrupted write and falls back to its backup.
+    val text = try {
+      androidx.core.util.AtomicFile(fileOf(appContext)).readFully().toString(Charsets.UTF_8)
+    } catch (_: Exception) {
+      fileOf(appContext).readText()
+    }
+    json.decodeFromString<SettingsState>(text)
+  }.getOrDefault(SettingsState())
 
   fun save(appContext: android.content.Context, state: SettingsState) {
-    // Atomic write: a kill mid-write must not reset the app lock flag to its default.
+    // AtomicFile keeps the previous file intact until the new one is fully written and renamed,
+    // so a kill mid-write cannot reset the app lock flag to its default.
     runCatching {
-      val file = fileOf(appContext)
-      val tmp = File(file.parentFile, file.name + ".tmp")
-      tmp.writeText(json.encodeToString(state))
-      if (!tmp.renameTo(file)) {
-        file.delete()
-        check(tmp.renameTo(file)) { "Could not save settings." }
+      val file = androidx.core.util.AtomicFile(fileOf(appContext))
+      val out = file.startWrite()
+      try {
+        out.write(json.encodeToString(state).toByteArray(Charsets.UTF_8))
+        file.finishWrite(out)
+      } catch (t: Throwable) {
+        file.failWrite(out)
+        throw t
       }
     }
   }

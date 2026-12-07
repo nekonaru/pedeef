@@ -197,7 +197,13 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
           showMessage(if (tooLarge) s.fileTooLarge else s.genericError)
         } else {
           val state = restored
-          if (state != null) update { state }
+          // A hand-edited backup must not be able to set a negative timeout or cleanup window.
+          if (state != null) update {
+            state.copy(
+              autoCleanupDays = state.autoCleanupDays.coerceIn(0, 3650),
+              appLockTimeoutMin = state.appLockTimeoutMin.coerceIn(0, 1440),
+            )
+          }
           showMessage(s.done)
         }
       }

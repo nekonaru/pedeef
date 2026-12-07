@@ -12,10 +12,12 @@ class FileEntry(val name: String, val file: File, val isDir: Boolean, val size: 
 object FilesStore {
   /** Bumped on every write through this store so Home and Files can refresh without polling. */
   private val versionState = androidx.compose.runtime.mutableIntStateOf(0)
+  private val versionLock = Any()
   val version: Int get() = versionState.intValue
 
   fun notifyChanged() {
-    versionState.intValue++
+    // Writes arrive from IO threads; the lock keeps concurrent bumps from being lost.
+    synchronized(versionLock) { versionState.intValue = versionState.intValue + 1 }
   }
 
   fun root(appContext: android.content.Context): File =
