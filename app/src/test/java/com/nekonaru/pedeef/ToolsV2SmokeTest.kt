@@ -47,6 +47,42 @@ class ToolsV2SmokeTest {
   }
 
   @Test
+  fun replacePagesConsumesReplacementInOrder() {
+    val replacement = PDDocument().use { doc ->
+      repeat(2) { doc.addPage(PDPage(PDRectangle(300f, 400f))) }
+      ByteArrayOutputStream().use { doc.save(it); it.toByteArray() }
+    }
+    // Replacing page 3 only must use replacement page 1, not page index 2 modulo 2.
+    PDDocument.load(replacePages(threePages(), replacement, "3")).use { assertEquals(3, it.numberOfPages) }
+  }
+
+  @Test
+  fun splitByOrientationUsesDisplayedSize() {
+    val mixed = PDDocument().use { doc ->
+      doc.addPage(PDPage(PDRectangle(300f, 500f)))
+      // Stored portrait, but /Rotate 90 shows it as landscape.
+      doc.addPage(PDPage(PDRectangle(300f, 500f)).apply { rotation = 90 })
+      ByteArrayOutputStream().use { doc.save(it); it.toByteArray() }
+    }
+    val parts = com.nekonaru.pedeef.engine.splitByOrientation(mixed)
+    val portrait = parts.first { it.name == "portrait" }
+    val landscape = parts.first { it.name == "landscape" }
+    // The rotated page is shown landscape, so it must not be counted as portrait.
+    PDDocument.load(portrait.bytes).use { assertEquals(1, it.numberOfPages) }
+    PDDocument.load(landscape.bytes).use { assertEquals(1, it.numberOfPages) }
+  }
+
+  @Test
+  fun textToPdfSkipsUnsupportedCharacters() {
+    val out = com.nekonaru.pedeef.engine.textToPdf("Halo \u4e16\u754c dunai", "A4", 12)
+    PDDocument.load(out).use { doc ->
+      val text = PDFTextStripper().getText(doc)
+      assertTrue(text.contains("Halo"))
+      assertTrue(text.contains("dunai"))
+    }
+  }
+
+  @Test
   fun stampsAndBordersKeepPageCount() {
     PDDocument.load(borderPages(threePages(), 2f)).use { assertEquals(3, it.numberOfPages) }
     PDDocument.load(batesNumber(threePages(), "DOC-", 10)).use { assertEquals(3, it.numberOfPages) }

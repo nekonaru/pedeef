@@ -166,32 +166,35 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
   }
   val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
     if (uri != null) scope.launch(Dispatchers.IO) {
+      val cap = 4 * 1024 * 1024
       val raw = runCatching {
         context.contentResolver.openInputStream(uri)?.use { input ->
-          val buffer = ByteArray(4 * 1024 * 1024)
+          val buffer = ByteArray(cap + 1)
           var total = 0
           while (total < buffer.size) {
             val read = input.read(buffer, total, buffer.size - total)
             if (read < 0) break
             total += read
           }
-          String(buffer, 0, total, Charsets.UTF_8)
+          if (total > cap) null else String(buffer, 0, total, Charsets.UTF_8)
         }
       }.getOrNull()
-      if (!raw.isNullOrBlank()) {
-        val parsed = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
-        var restored: SettingsState? = null
-        if (parsed != null) {
-          com.nekonaru.pedeef.data.Workflows.importJson(context, raw)
-          runCatching { parsed["settings"]?.let { restored = Json.decodeFromString<SettingsState>(it.toString()) } }
-          runCatching {
-            parsed["presets"]?.let { element ->
-              val incoming = Json.decodeFromString<List<com.nekonaru.pedeef.data.Preset>>(element.toString())
-              incoming.forEach { com.nekonaru.pedeef.data.Presets.save(context, it) }
-            }
+      val parsed = raw?.takeIf { it.isNotBlank() }?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+      var restored: SettingsState? = null
+      if (parsed != null) {
+        com.nekonaru.pedeef.data.Workflows.importJson(context, raw!!)
+        restored = runCatching { parsed["settings"]?.let { Json.decodeFromString<SettingsState>(it.toString()) } }.getOrNull()
+        runCatching {
+          parsed["presets"]?.let { element ->
+            val incoming = Json.decodeFromString<List<com.nekonaru.pedeef.data.Preset>>(element.toString())
+            incoming.forEach { com.nekonaru.pedeef.data.Presets.save(context, it) }
           }
         }
-        withContext(Dispatchers.Main) {
+      }
+      withContext(Dispatchers.Main) {
+        if (parsed == null) {
+          showMessage(if (raw == null) s.fileTooLarge else s.genericError)
+        } else {
           val state = restored
           if (state != null) update { state }
           showMessage(s.done)
@@ -541,10 +544,12 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
       dismiss = s.cancel,
       danger = true,
       onConfirm = {
-        infoRoot.walkTopDown().filter { it.isFile }.forEach { runCatching { it.delete() } }
-        infoRoot.walkTopDown().filter { it.isDirectory && it != infoRoot }.sortedByDescending { it.depth }.forEach { runCatching { it.delete() } }
-        refresh++
         showClear = false
+        scope.launch(Dispatchers.IO) {
+          infoRoot.walkTopDown().filter { it.isFile }.forEach { runCatching { it.delete() } }
+          infoRoot.walkTopDown().filter { it.isDirectory && it != infoRoot }.sortedByDescending { it.depth }.forEach { runCatching { it.delete() } }
+          withContext(Dispatchers.Main) { refresh++ }
+        }
       },
       onDismiss = { showClear = false },
     )

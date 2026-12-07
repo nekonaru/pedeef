@@ -81,8 +81,11 @@ fun replacePages(bytes: ByteArray, replacement: ByteArray, pages: String): ByteA
   loadPdf(replacement).use { rep ->
     val indices = if (pages.isBlank()) (0 until base.numberOfPages).toSet() else parseRanges(pages, base.numberOfPages).flatten().toSet()
     PDDocument().use { out ->
+      var ordinal = 0
       for (i in 0 until base.numberOfPages) {
-        out.adopt(if (i in indices && rep.numberOfPages > 0) rep.getPage(i % rep.numberOfPages) else base.getPage(i))
+        // Replacement pages are consumed in the order the selected pages appear, not by absolute index.
+        val replaced = i in indices && rep.numberOfPages > 0
+        out.adopt(if (replaced) rep.getPage((ordinal++) % rep.numberOfPages) else base.getPage(i))
       }
       out.bytes()
     }

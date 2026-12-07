@@ -17,7 +17,8 @@ object RecycleBin {
     if (!inside(root, file) || file == root || !file.exists()) return false
     val bin = root(context)
     val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
-    val target = File(bin, "${FilesStore.sanitizeName(file.name)}-$stamp")
+    val unique = java.util.UUID.randomUUID().toString().take(8)
+    val target = File(bin, "${FilesStore.sanitizeName(file.name)}-$stamp-$unique")
     return runCatching {
       if (file.isDirectory) {
         target.mkdirs()
@@ -25,12 +26,12 @@ object RecycleBin {
           if (child.isFile) {
             val destination = File(target, child.relativeTo(file).path)
             destination.parentFile?.mkdirs()
-            child.copyTo(destination, overwrite = true)
+            child.copyTo(destination, overwrite = false)
           }
         }
         file.deleteRecursively()
       } else {
-        file.copyTo(target, overwrite = true)
+        file.copyTo(target, overwrite = false)
         file.delete()
       }
       true
@@ -42,7 +43,7 @@ object RecycleBin {
 
   fun restore(context: Context, root: File, file: File): Boolean {
     if (!inside(root(context), file)) return false
-    val name = file.name.replace(Regex("-\\d{8}-\\d{6}$"), "")
+    val name = file.name.replace(Regex("-\\d{8}-\\d{6}-[0-9a-f]{8}$"), "")
     var target = File(root, name)
     var n = 2
     while (target.exists()) {
@@ -60,12 +61,12 @@ object RecycleBin {
             if (child.isFile) {
               val destination = File(target, child.relativeTo(file).path)
               destination.parentFile?.mkdirs()
-              child.copyTo(destination, overwrite = true)
+              child.copyTo(destination, overwrite = false)
             }
           }
           file.deleteRecursively()
         } else {
-          file.copyTo(target, overwrite = true)
+          file.copyTo(target, overwrite = false)
           file.delete()
         }
       }

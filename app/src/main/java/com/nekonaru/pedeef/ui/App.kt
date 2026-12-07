@@ -133,20 +133,20 @@ fun App() {
     settings = transform(settings)
     Settings.save(context, settings)
   }
-  var unlocked by remember { mutableStateOf(!settings.appLockEnabled) }
-  var lastStop by remember { mutableStateOf(0L) }
+  val lockState: LockState = androidx.lifecycle.viewmodel.compose.viewModel()
+  LaunchedEffect(settings.appLockEnabled) { if (!settings.appLockEnabled) lockState.unlocked = true }
   androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
-    if (settings.appLockEnabled) lastStop = System.currentTimeMillis()
+    if (settings.appLockEnabled) lockState.lastStop = System.currentTimeMillis()
   }
   androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
-    if (settings.appLockEnabled && lastStop > 0 && System.currentTimeMillis() - lastStop >= settings.appLockTimeoutMin * 60_000L) {
-      unlocked = false
+    if (settings.appLockEnabled && lockState.lastStop > 0 && System.currentTimeMillis() - lockState.lastStop >= settings.appLockTimeoutMin * 60_000L) {
+      lockState.unlocked = false
     }
-    lastStop = 0L
+    lockState.lastStop = 0L
   }
   PedeefTheme(settings) {
     androidx.compose.runtime.CompositionLocalProvider(LocalPedeefStrings provides strings) {
-      if (!unlocked) LockScreen(onUnlocked = { unlocked = true })
+      if (!lockState.unlocked) LockScreen(onUnlocked = { lockState.unlocked = true })
       else {
         val nav = rememberNavController()
         AppShell(nav, strings, settings, ::update)

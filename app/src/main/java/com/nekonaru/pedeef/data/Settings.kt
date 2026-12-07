@@ -39,6 +39,15 @@ object Settings {
     runCatching { json.decodeFromString<SettingsState>(fileOf(appContext).readText()) }.getOrDefault(SettingsState())
 
   fun save(appContext: android.content.Context, state: SettingsState) {
-    runCatching { fileOf(appContext).writeText(json.encodeToString(state)) }
+    // Atomic write: a kill mid-write must not reset the app lock flag to its default.
+    runCatching {
+      val file = fileOf(appContext)
+      val tmp = File(file.parentFile, file.name + ".tmp")
+      tmp.writeText(json.encodeToString(state))
+      if (!tmp.renameTo(file)) {
+        file.delete()
+        check(tmp.renameTo(file)) { "Could not save settings." }
+      }
+    }
   }
 }

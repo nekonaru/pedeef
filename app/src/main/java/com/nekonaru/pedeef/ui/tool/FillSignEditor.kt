@@ -61,6 +61,7 @@ import com.nekonaru.pedeef.tools.Opts
 import com.nekonaru.pedeef.tools.put
 
 import com.nekonaru.pedeef.ui.kit.rememberPdfSession
+import kotlinx.coroutines.launch
 import com.nekonaru.pedeef.ui.kit.rememberSessionPageSizes
 import com.nekonaru.pedeef.ui.kit.rememberSessionPageImage
 import java.io.File
@@ -111,13 +112,19 @@ fun FillSignEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
     return f.absolutePath
   }
 
+  val pickerScope = androidx.compose.runtime.rememberCoroutineScope()
   val picturePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
     if (uri == null) return@rememberLauncherForActivityResult
-    val b = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-    if (b != null) {
-      pendingImage = b
-      pendingUri = saveTempImage(b)
-      pendingKind = "picture"
+    pickerScope.launch {
+      // Decode off the main thread: a camera photo is tens of megabytes.
+      val b = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+      }
+      if (b != null) {
+        pendingImage = b
+        pendingUri = saveTempImage(b)
+        pendingKind = "picture"
+      }
     }
   }
 
@@ -276,8 +283,10 @@ private fun ItemOverlay(item: SignItem, boxWidth: androidx.compose.ui.unit.Dp, b
   val uri = item.uri
   val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, uri) {
     value = null
-    val f = File(uri)
-    if (f.exists()) value = BitmapFactory.decodeFile(f.absolutePath)
+    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+      val f = File(uri)
+      if (f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
+    }
   }
   val bmp = bitmap
   if (bmp != null) {

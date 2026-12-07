@@ -239,6 +239,10 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
             Input.None -> tool.run(emptyList(), opts)
           }
         }
+        if (outs.isEmpty()) {
+          results = null
+          error = s.genericError
+        } else {
         results = outs
         history = OperationHistory.add(
           context,
@@ -251,6 +255,7 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
             opts = JsonObject(opts.filterKeys { it.lowercase() !in setOf("password", "owner", "open") }).toString(),
           ),
         )
+        }
       } catch (e: UserError) {
         error = e.message
       } catch (e: Exception) {
@@ -427,7 +432,7 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
         }, modifier = Modifier.weight(1f)) { Text(s.resetDefaults, maxLines = 1, overflow = TextOverflow.Ellipsis) }
       }
       LaunchedEffect(picked, opts) { previewText = "" }
-      if (picked.isNotEmpty()) {
+      if (picked.isNotEmpty() && !tool.noPreview) {
         OutlinedButton(onClick = {
           scope.launch {
             val first = picked.first()

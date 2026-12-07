@@ -42,7 +42,8 @@ fun textToPdf(text: String, size: String, fontPt: Int, marginPt: Float = 48f): B
       } else {
         cs!!.newLineAtOffset(0f, -lineHeight)
       }
-      cs.showText(line)
+      // The base font is WinAnsi only: unsupported characters are dropped instead of crashing.
+      cs.showText(winAnsi(line))
       y -= lineHeight
     }
     cs?.endText()

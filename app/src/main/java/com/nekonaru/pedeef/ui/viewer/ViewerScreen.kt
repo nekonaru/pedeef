@@ -268,14 +268,14 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   LaunchedEffect(sizes != null) {
     if (resumed || sizes == null) return@LaunchedEffect
     val pos = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingPositions.pageFor(context, resumeKey) }
-    if (pos != null && pos in 2..sizes.size) listState.scrollToItem(pos - 1)
+    if (pos != null && pos in 2..sizes.size) listState.scrollToItem(if (spread) (pos - 1) / 2 else pos - 1)
     resumed = true
   }
   LaunchedEffect(firstVisible, resumed) {
     // Do not save page 1 over the stored position before the resume scroll has landed.
     if (!resumed) return@LaunchedEffect
     kotlinx.coroutines.delay(600)
-    val page = firstVisible + 1
+    val page = if (spread) firstVisible * 2 + 1 else firstVisible + 1
     if (page >= 1) withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingPositions.save(context, resumeKey, page) }
   }
 
@@ -393,7 +393,9 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   }
 
   val outline by produceState<List<Pair<String, Int>>>(initialValue = emptyList(), working) {
-    value = runCatching { com.nekonaru.pedeef.engine.readOutline(working) }.getOrDefault(emptyList())
+    value = withContext(Dispatchers.IO) {
+      runCatching { com.nekonaru.pedeef.engine.readOutline(working) }.getOrDefault(emptyList())
+    }
   }
   var outlineOrder by remember(working) { mutableStateOf(outline) }
   LaunchedEffect(outline) { outlineOrder = outline }
@@ -416,7 +418,12 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
             TextButton(onClick = { poke(); zoomLevel = (zoomLevel + 1) % 3 }) {
               Text("${(zoomFactor * 100).toInt()}%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
-            IconButton(onClick = { poke(); nightOverride = !effectiveNight; onToggleNightMode() }) {
+            IconButton(onClick = {
+              poke()
+              // During a scheduled night the button is a session override; otherwise it is the saved setting.
+              if (scheduledNight) nightOverride = !effectiveNight
+              else { nightOverride = null; onToggleNightMode() }
+            }) {
               Icon(
                 if (effectiveNight) Icons.Default.LightMode else Icons.Default.DarkMode,
                 contentDescription = s.nightMode,

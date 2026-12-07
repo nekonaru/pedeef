@@ -148,6 +148,13 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   var profileName by remember { mutableStateOf("") }
   var showActivity by remember { mutableStateOf(false) }
   var copyTarget by remember { mutableStateOf<java.io.File?>(null) }
+  var copyFolders by remember { mutableStateOf<List<java.io.File>>(emptyList()) }
+  LaunchedEffect(copyTarget) {
+    if (copyTarget == null) return@LaunchedEffect
+    copyFolders = withContext(Dispatchers.IO) {
+      root.walkTopDown().filter { it.isDirectory }.take(100).toList()
+    }
+  }
   var duplicateGroups by remember { mutableStateOf<List<List<FileEntry>>>(emptyList()) }
   val tagMap by androidx.compose.runtime.produceState<Map<String, List<String>>>(emptyMap()) {
     value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.FileTags.load(context) }
@@ -217,10 +224,17 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   fun exportCopy(entry: FileEntry, target: Uri) {
     scope.launch {
       busy = true
-      withContext(Dispatchers.IO) {
-        context.contentResolver.openOutputStream(target)?.use { out -> out.write(entry.file.readBytes()) }
+      try {
+        val ok = withContext(Dispatchers.IO) {
+          runCatching {
+            context.contentResolver.openOutputStream(target)?.use { out -> out.write(entry.file.readBytes()) }
+            true
+          }.getOrDefault(false)
+        }
+        showMessage(if (ok) s.exportTo else s.genericError)
+      } finally {
+        busy = false
       }
-      busy = false
     }
   }
 
@@ -517,7 +531,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       title = { Text(s.copyToFolder) },
       text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-          root.walkTopDown().filter { it.isDirectory }.take(100).forEach { dir ->
+          copyFolders.forEach { dir ->
             TextButton(onClick = { copyTarget = dir }) { Text(dir.absolutePath.removePrefix(root.absolutePath)) }
           }
         }
@@ -530,6 +544,10 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
                 val source = java.io.File(path)
                 val chosen = copyTarget ?: return@forEach
                 if (chosen.absolutePath == root.absolutePath) return@forEach
+                // Copying a folder into its own subtree would walk forever as it writes.
+                val srcPath = source.canonicalPath
+                val dstPath = chosen.canonicalPath
+                if (dstPath == srcPath || dstPath.startsWith(srcPath + java.io.File.separator)) return@forEach
                 val dest = java.io.File(chosen, source.name)
                 if (!dest.exists()) source.copyTo(dest)
               }
@@ -720,9 +738,10 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       },
       dismissButton = {
         TextButton(onClick = {
-          com.nekonaru.pedeef.data.RecycleBin.empty(context)
-          showBin = false
-          refreshTick++
+          scope.launch(Dispatchers.IO) {
+            com.nekonaru.pedeef.data.RecycleBin.empty(context)
+            withContext(Dispatchers.Main) { showBin = false; refreshTick++ }
+          }
         }) { Text(s.emptyBin) }
       },
     )
