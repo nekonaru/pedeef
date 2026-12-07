@@ -107,8 +107,11 @@ fun BatchScreen(onBack: () -> Unit) {
           resumeRequested = true
         }, modifier = Modifier.weight(1f)) { Text(s.resumeBatch, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         OutlinedButton(onClick = {
-          showUndo = undoLastBatch(context)
-          if (showUndo) showMessage(s.done)
+          scope.launch {
+            showUndo = withContext(Dispatchers.IO) { undoLastBatch(context) }
+            if (showUndo) showMessage(s.done) else showMessage(s.genericError)
+            batchState = com.nekonaru.pedeef.data.BatchStateData()
+          }
         }, modifier = Modifier.weight(1f)) { Text(s.undoBatch, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
       }
       Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {

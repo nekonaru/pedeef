@@ -148,8 +148,15 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   var profileName by remember { mutableStateOf("") }
   var showActivity by remember { mutableStateOf(false) }
   var copyTarget by remember { mutableStateOf<java.io.File?>(null) }
+  var copyFolders by remember { mutableStateOf<List<java.io.File>>(emptyList()) }
+  LaunchedEffect(copyTarget) {
+    if (copyTarget == null) return@LaunchedEffect
+    copyFolders = withContext(Dispatchers.IO) {
+      root.walkTopDown().filter { it.isDirectory }.take(100).toList()
+    }
+  }
   var duplicateGroups by remember { mutableStateOf<List<List<FileEntry>>>(emptyList()) }
-  val tagMap by androidx.compose.runtime.produceState<Map<String, List<String>>>(emptyMap()) {
+  val tagMap by androidx.compose.runtime.produceState<Map<String, List<String>>>(emptyMap(), com.nekonaru.pedeef.data.FileTags.version) {
     value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.FileTags.load(context) }
   }
   val tagColors by androidx.compose.runtime.produceState<Map<String, String>>(emptyMap()) {
@@ -167,7 +174,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   var moveError by remember { mutableStateOf<String?>(null) }
   var busy by remember { mutableStateOf(false) }
 
-  val items by produceState<List<FileEntry>?>(initialValue = null, currentDir, query, refreshTick, sort) {
+  val items by produceState<List<FileEntry>?>(initialValue = null, currentDir, query, refreshTick, sort, com.nekonaru.pedeef.data.FilesStore.version) {
     value = withContext(Dispatchers.IO) {
       val raw = if (query.isBlank()) FilesStore.list(currentDir) else FilesStore.search(root, query)
       when (sort) {
@@ -217,10 +224,18 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   fun exportCopy(entry: FileEntry, target: Uri) {
     scope.launch {
       busy = true
-      withContext(Dispatchers.IO) {
-        context.contentResolver.openOutputStream(target)?.use { out -> out.write(entry.file.readBytes()) }
+      try {
+        val ok = withContext(Dispatchers.IO) {
+          runCatching {
+            val out = context.contentResolver.openOutputStream(target) ?: return@runCatching false
+            out.use { stream -> stream.write(entry.file.readBytes()) }
+            true
+          }.getOrDefault(false)
+        }
+        showMessage(if (ok) s.done else s.genericError)
+      } finally {
+        busy = false
       }
-      busy = false
     }
   }
 
@@ -452,11 +467,19 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
             }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
               Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-              Text(
-                (if (entry.isDir) ((if (entry.size >= 10_000) "10,000+ " else "${entry.size} ") + (if (entry.size == 1L) s.fileOne else s.fileMany)) else com.nekonaru.pedeef.ui.kit.fmtSize(entry.size)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                val tags = tagMap[entry.file.absolutePath].orEmpty()
+                tags.take(3).forEach { tag ->
+                  val hex = tagColors[tag]
+                  val dot = runCatching { if (hex != null) androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor("#$hex")) else null }.getOrNull()
+                  if (dot != null) Box(Modifier.padding(end = 3.dp).size(7.dp).background(dot, androidx.compose.foundation.shape.CircleShape))
+                }
+                Text(
+                  (if (entry.isDir) ((if (entry.count >= 10_000) "10,000+ " else "${entry.count} ") + (if (entry.count == 1) s.fileOne else s.fileMany)) else com.nekonaru.pedeef.ui.kit.fmtSize(entry.size)),
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
             }
             if (!entry.isDir) {
               IconButton(onClick = { starred = com.nekonaru.pedeef.data.Starred.toggle(context, entry.file.absolutePath).toSet() }) {
@@ -509,7 +532,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       title = { Text(s.copyToFolder) },
       text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-          root.walkTopDown().filter { it.isDirectory }.take(100).forEach { dir ->
+          copyFolders.forEach { dir ->
             TextButton(onClick = { copyTarget = dir }) { Text(dir.absolutePath.removePrefix(root.absolutePath)) }
           }
         }
@@ -522,6 +545,10 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
                 val source = java.io.File(path)
                 val chosen = copyTarget ?: return@forEach
                 if (chosen.absolutePath == root.absolutePath) return@forEach
+                // Copying a folder into its own subtree would walk forever as it writes.
+                val srcPath = source.canonicalPath
+                val dstPath = chosen.canonicalPath
+                if (dstPath == srcPath || dstPath.startsWith(srcPath + java.io.File.separator)) return@forEach
                 val dest = java.io.File(chosen, source.name)
                 if (!dest.exists()) source.copyTo(dest)
               }
@@ -712,9 +739,10 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       },
       dismissButton = {
         TextButton(onClick = {
-          com.nekonaru.pedeef.data.RecycleBin.empty(context)
-          showBin = false
-          refreshTick++
+          scope.launch(Dispatchers.IO) {
+            com.nekonaru.pedeef.data.RecycleBin.empty(context)
+            withContext(Dispatchers.Main) { showBin = false; refreshTick++ }
+          }
         }) { Text(s.emptyBin) }
       },
     )

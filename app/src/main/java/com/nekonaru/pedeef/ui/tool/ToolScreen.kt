@@ -85,7 +85,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.LaunchedEffect
 import java.io.File
 
@@ -238,6 +240,10 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
             Input.None -> tool.run(emptyList(), opts)
           }
         }
+        if (outs.isEmpty()) {
+          results = null
+          error = s.genericError
+        } else {
         results = outs
         history = OperationHistory.add(
           context,
@@ -250,6 +256,7 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
             opts = JsonObject(opts.filterKeys { it.lowercase() !in setOf("password", "owner", "open") }).toString(),
           ),
         )
+        }
       } catch (e: UserError) {
         error = e.message
       } catch (e: Exception) {
@@ -425,12 +432,18 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
           showMessage(s.done)
         }, modifier = Modifier.weight(1f)) { Text(s.resetDefaults, maxLines = 1, overflow = TextOverflow.Ellipsis) }
       }
-      if (picked.isNotEmpty()) {
+      LaunchedEffect(picked, opts) { previewText = "" }
+      if (picked.isNotEmpty() && !tool.noPreview) {
         OutlinedButton(onClick = {
           scope.launch {
             val first = picked.first()
-            val out = withContext(Dispatchers.Default) {
-              runCatching { tool.run(listOf(com.nekonaru.pedeef.engine.Named(first.name, first.bytes)), opts).firstOrNull() }.getOrNull()
+            // Bounded so a heavy tool cannot leave the preview spinning forever.
+            val out = withTimeoutOrNull(20_000L) {
+              // runInterruptible delivers cancellation to the blocking tool call; the result is
+              // discarded on timeout instead of being shown late.
+              runInterruptible(Dispatchers.Default) {
+                runCatching { tool.run(listOf(com.nekonaru.pedeef.engine.Named(first.name, first.bytes)), opts).firstOrNull() }.getOrNull()
+              }
             }
             previewText = if (out == null) s.genericError else {
               val text = String(out.bytes.copyOfRange(0, minOf(out.bytes.size, 400)), Charsets.UTF_8)

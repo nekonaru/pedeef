@@ -149,6 +149,7 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
         val bytes = withContext(Dispatchers.IO) { pdfUri?.let { context.contentResolver.openInputStream(it)?.use { i -> i.readBytes() } } }
         if (bytes == null) {
           error = s.scanFailed
+          busy = false
         } else {
           finish(bytes, "scan-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()))
         }

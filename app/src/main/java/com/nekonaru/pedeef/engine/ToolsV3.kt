@@ -65,7 +65,11 @@ fun splitByOrientation(bytes: ByteArray): List<Output> = loadPdf(bytes).use { sr
     for (i in 0 until src.numberOfPages) {
       val page = src.getPage(i)
       val box = page.cropBox
-      val target = if (box.height >= box.width) portrait else landscape
+      // A portrait page with /Rotate 90 is shown as landscape, so classify by displayed size.
+      val turned = ((page.rotation % 360) + 360) % 360 in listOf(90, 270)
+      val w = if (turned) box.height else box.width
+      val h = if (turned) box.width else box.height
+      val target = if (h >= w) portrait else landscape
       target.adopt(page)
     }
     listOf(

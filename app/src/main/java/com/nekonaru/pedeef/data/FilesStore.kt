@@ -2,14 +2,22 @@ package com.nekonaru.pedeef.data
 
 import java.io.File
 
-/** One entry in the app's file tree. */
-class FileEntry(val name: String, val file: File, val isDir: Boolean, val size: Long, val modified: Long)
+/** One entry in the app's file tree. [count] is the number of files inside a folder. */
+class FileEntry(val name: String, val file: File, val isDir: Boolean, val size: Long, val modified: Long, val count: Int = 0)
 
 /**
  * The app's own file tree: filesDir/Pedeef, one level of user folders. Safe by construction: every path is
  * resolved and checked to stay inside the root before anything touches the disk.
  */
 object FilesStore {
+  /** Bumped on every write through this store so Home and Files can refresh without polling. */
+  private val versionState = androidx.compose.runtime.mutableIntStateOf(0)
+  val version: Int get() = versionState.intValue
+
+  fun notifyChanged() {
+    versionState.intValue++
+  }
+
   fun root(appContext: android.content.Context): File =
     File(appContext.filesDir, "Pedeef").apply { mkdirs() }
 
@@ -24,19 +32,27 @@ object FilesStore {
     val children = dir.listFiles()?.toList().orEmpty()
     return children
       .filter { !it.name.startsWith(".") }
-      .map { FileEntry(it.name, it, it.isDirectory, if (it.isDirectory) dirSize(it) else it.length(), it.lastModified()) }
+      .map { entry ->
+        if (entry.isDirectory) {
+          val (bytes, files) = dirStats(entry)
+          FileEntry(entry.name, entry, true, bytes, entry.lastModified(), files)
+        } else {
+          FileEntry(entry.name, entry, false, entry.length(), entry.lastModified())
+        }
+      }
       .sortedWith(compareByDescending<FileEntry> { it.isDir }.thenBy { it.name.lowercase() })
   }
 
-  private fun dirSize(dir: File): Long {
+  /** Total bytes and file count in one walk. Capped, so huge folders stay fast. */
+  private fun dirStats(dir: File): Pair<Long, Int> {
     var total = 0L
     var n = 0
     for (f in dir.walkTopDown()) {
       if (!f.isFile) continue
       total += f.length()
-      if (++n > 10_000) break // cap the walk; sizes are approximate for huge folders
+      if (++n > 10_000) break
     }
-    return total
+    return total to n
   }
 
   fun countIn(dir: File): Int {
@@ -56,7 +72,14 @@ object FilesStore {
     return root.walkTopDown()
       .filter { it.isFile || it.isDirectory }
       .filter { it != root && it.name.lowercase().contains(q) }
-      .map { FileEntry(it.name, it, it.isDirectory, if (it.isDirectory) dirSize(it) else it.length(), it.lastModified()) }
+      .map { entry ->
+        if (entry.isDirectory) {
+          val (bytes, files) = dirStats(entry)
+          FileEntry(entry.name, entry, true, bytes, entry.lastModified(), files)
+        } else {
+          FileEntry(entry.name, entry, false, entry.length(), entry.lastModified())
+        }
+      }
       .sortedByDescending { it.modified }
       .take(120)
       .toList()
@@ -68,6 +91,7 @@ object FilesStore {
     val target = File(parent, clean)
     check(insideRoot(root, target))
     target.mkdirs()
+    notifyChanged()
     return target
   }
 
@@ -78,6 +102,7 @@ object FilesStore {
     check(insideRoot(root, target))
     require(!target.exists()) { "A file with that name already exists." }
     require(entry.file.renameTo(target)) { "Could not rename." }
+    notifyChanged()
     return target
   }
 
@@ -86,12 +111,14 @@ object FilesStore {
     val target = File(targetDir, entry.file.name)
     require(!target.exists()) { "A file with that name already exists there." }
     check(entry.file.renameTo(target)) { "Could not move." }
+    notifyChanged()
     return target
   }
 
   fun delete(root: File, file: File) {
     check(insideRoot(root, file) && file != root) { "Refusing to delete outside the app files." }
     file.deleteRecursively()
+    notifyChanged()
   }
 
   /** Writes bytes without ever overwriting: "name (2).pdf". */
@@ -108,6 +135,7 @@ object FilesStore {
       n++
     }
     target.writeBytes(bytes)
+    notifyChanged()
     return target
   }
 

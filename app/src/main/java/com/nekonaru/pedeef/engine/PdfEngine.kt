@@ -691,6 +691,13 @@ fun zipFiles(files: List<Named>): ByteArray = ByteArrayOutputStream().use { bos 
 
 fun extractText(bytes: ByteArray): String = loadPdf(bytes).use { doc -> PDFTextStripper().getText(doc) }
 
+/** Text of one 0-based page from a PDF already on disk. */
+fun extractPageText(file: java.io.File, index: Int): String =
+  PDDocument.load(file).use { doc ->
+    if (index < 0 || index >= doc.numberOfPages) return ""
+    PDFTextStripper().apply { startPage = index + 1; endPage = index + 1 }.getText(doc)
+  }
+
 /** Decodes an image, sampling down so the longest side is near `maxSide`. */
 internal fun decodeScaled(bytes: ByteArray, maxSide: Int = 2200): android.graphics.Bitmap {
   val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
