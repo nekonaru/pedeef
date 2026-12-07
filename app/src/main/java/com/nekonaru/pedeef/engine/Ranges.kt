@@ -38,7 +38,13 @@ fun jpegSize(b: ByteArray): Pair<Int, Int>? {
  * The standard PDF fonts are WinAnsi, so a character they cannot write is folded to a plain form or dropped,
  * rather than failing the whole document.
  */
-fun winAnsi(s: String): String = s.filter { it.code in 0x20..0x7E || it.code in 0xA0..0xFF }
+private val WIN_ANSI_EXTRA: Set<Char> = setOf(
+  '\u20AC', '\u201A', '\u0192', '\u201E', '\u2026', '\u2020', '\u2021', '\u02C6', '\u2030',
+  '\u0160', '\u2039', '\u0152', '\u017D', '\u2018', '\u2019', '\u201C', '\u201D', '\u2022',
+  '\u02DC', '\u2122', '\u0161', '\u203A', '\u0153', '\u017E', '\u0178',
+)
+
+fun winAnsi(s: String): String = s.filter { it.code in 0x20..0x7E || it.code in 0xA0..0xFF || it in WIN_ANSI_EXTRA }
 
 /** The page as displayed is the page as stored turned by /Rotate, so a rect drawn on screen is turned back for the page. */
 fun unrotate(b: Box, rot: Int): Box {

@@ -55,8 +55,6 @@ object FilesStore {
     return total to n
   }
 
-  private fun dirSize(dir: File): Long = dirStats(dir).first
-
   fun countIn(dir: File): Int {
     var n = 0
     for (f in dir.walkTopDown()) {

@@ -49,11 +49,17 @@ class ToolsV2SmokeTest {
   @Test
   fun replacePagesConsumesReplacementInOrder() {
     val replacement = PDDocument().use { doc ->
-      repeat(2) { doc.addPage(PDPage(PDRectangle(300f, 400f))) }
+      doc.addPage(PDPage(PDRectangle(111f, 222f)))
+      doc.addPage(PDPage(PDRectangle(333f, 444f)))
       ByteArrayOutputStream().use { doc.save(it); it.toByteArray() }
     }
-    // Replacing page 3 only must use replacement page 1, not page index 2 modulo 2.
-    PDDocument.load(replacePages(threePages(), replacement, "3")).use { assertEquals(3, it.numberOfPages) }
+    // Page 2 is the first selected page, so it must get replacement page 1 (111x222),
+    // not page index 1 modulo 2.
+    PDDocument.load(replacePages(threePages(), replacement, "2")).use { doc ->
+      assertEquals(3, doc.numberOfPages)
+      assertEquals(111f, doc.getPage(1).cropBox.width)
+      assertEquals(300f, doc.getPage(0).cropBox.width)
+    }
   }
 
   @Test

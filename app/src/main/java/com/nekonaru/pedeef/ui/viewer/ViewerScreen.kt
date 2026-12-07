@@ -290,7 +290,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
       runCatching { com.nekonaru.pedeef.engine.extractText(working) }.getOrDefault(s.cannotOpenPdf)
     }
   }
-  LaunchedEffect(pageTextIndex) {
+  LaunchedEffect(pageTextIndex, session) {
     val i = pageTextIndex ?: return@LaunchedEffect
     val extracted = withContext(Dispatchers.Default) {
       runCatching {
@@ -466,8 +466,12 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
                 }
                 DropdownMenuItem(text = { Text(s.rotatePage) }, enabled = n > 0, onClick = {
                   menuExpanded = false
-                  val i = (currentPage - 1).coerceAtLeast(0)
-                  rotations = rotations + (i to (((rotations[i] ?: 0) + 90) % 360))
+                  val first = (currentPage - 1).coerceAtLeast(0)
+                  // In spread mode both visible pages are rotated, since either one may be the target.
+                  val targets = if (spread) listOf(first, first + 1).filter { it < n } else listOf(first)
+                  var next = rotations
+                  targets.forEach { i -> next = next + (i to (((next[i] ?: 0) + 90) % 360)) }
+                  rotations = next
                   poke()
                 })
                 DropdownMenuItem(text = { Text(s.readingStats) }, enabled = n > 0, onClick = {

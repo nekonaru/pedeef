@@ -85,6 +85,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.LaunchedEffect
@@ -437,8 +438,10 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
           scope.launch {
             val first = picked.first()
             // Bounded so a heavy tool cannot leave the preview spinning forever.
-            val out = withContext(Dispatchers.Default) {
-              withTimeoutOrNull(20_000L) {
+            val out = withTimeoutOrNull(20_000L) {
+              // runInterruptible delivers cancellation to the blocking tool call; the result is
+              // discarded on timeout instead of being shown late.
+              runInterruptible(Dispatchers.Default) {
                 runCatching { tool.run(listOf(com.nekonaru.pedeef.engine.Named(first.name, first.bytes)), opts).firstOrNull() }.getOrNull()
               }
             }

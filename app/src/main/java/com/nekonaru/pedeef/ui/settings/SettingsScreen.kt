@@ -167,6 +167,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
   val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
     if (uri != null) scope.launch(Dispatchers.IO) {
       val cap = 4 * 1024 * 1024
+      var tooLarge = false
       val raw = runCatching {
         context.contentResolver.openInputStream(uri)?.use { input ->
           val buffer = ByteArray(cap + 1)
@@ -176,7 +177,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
             if (read < 0) break
             total += read
           }
-          if (total > cap) null else String(buffer, 0, total, Charsets.UTF_8)
+          if (total > cap) { tooLarge = true; null } else String(buffer, 0, total, Charsets.UTF_8)
         }
       }.getOrNull()
       val parsed = raw?.takeIf { it.isNotBlank() }?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
@@ -193,7 +194,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
       }
       withContext(Dispatchers.Main) {
         if (parsed == null) {
-          showMessage(if (raw == null) s.fileTooLarge else s.genericError)
+          showMessage(if (tooLarge) s.fileTooLarge else s.genericError)
         } else {
           val state = restored
           if (state != null) update { state }

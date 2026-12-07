@@ -122,7 +122,8 @@ fun FillSignEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
       }
       if (b != null) {
         pendingImage = b
-        pendingUri = saveTempImage(b)
+        // PNG compression and the disk write are heavy, so they stay off the main thread too.
+        pendingUri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { saveTempImage(b) }
         pendingKind = "picture"
       }
     }

@@ -8,6 +8,10 @@ import java.io.File
 
 /** Simple string tags attached to file paths, stored locally as JSON. */
 object FileTags {
+  /** Bumped on every change so the Files list refreshes its tag dots. */
+  private val versionState = androidx.compose.runtime.mutableIntStateOf(0)
+  val version: Int get() = versionState.intValue
+
   private val json = Json { ignoreUnknownKeys = true }
   private fun fileOf(context: Context) = File(context.filesDir, "file-tags.json")
 
@@ -27,6 +31,7 @@ object FileTags {
     if (tag in next) next.remove(tag) else next.add(tag)
     map[path] = next.take(8)
     save(context, map)
+    versionState.intValue++
     return map[path]!!
   }
 

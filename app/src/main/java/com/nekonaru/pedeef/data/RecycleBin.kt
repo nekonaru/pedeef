@@ -43,7 +43,8 @@ object RecycleBin {
 
   fun restore(context: Context, root: File, file: File): Boolean {
     if (!inside(root(context), file)) return false
-    val name = file.name.replace(Regex("-\\d{8}-\\d{6}-[0-9a-f]{8}$"), "")
+    // Strips the current -stamp-uuid suffix and the older -stamp-only form.
+    val name = file.name.replace(Regex("-(\\d{8}-\\d{6})(-[0-9a-f]{8})?$"), "")
     var target = File(root, name)
     var n = 2
     while (target.exists()) {

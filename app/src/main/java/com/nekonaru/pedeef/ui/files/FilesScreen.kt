@@ -156,7 +156,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
     }
   }
   var duplicateGroups by remember { mutableStateOf<List<List<FileEntry>>>(emptyList()) }
-  val tagMap by androidx.compose.runtime.produceState<Map<String, List<String>>>(emptyMap()) {
+  val tagMap by androidx.compose.runtime.produceState<Map<String, List<String>>>(emptyMap(), com.nekonaru.pedeef.data.FileTags.version) {
     value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.FileTags.load(context) }
   }
   val tagColors by androidx.compose.runtime.produceState<Map<String, String>>(emptyMap()) {
@@ -227,11 +227,12 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       try {
         val ok = withContext(Dispatchers.IO) {
           runCatching {
-            context.contentResolver.openOutputStream(target)?.use { out -> out.write(entry.file.readBytes()) }
+            val out = context.contentResolver.openOutputStream(target) ?: return@runCatching false
+            out.use { stream -> stream.write(entry.file.readBytes()) }
             true
           }.getOrDefault(false)
         }
-        showMessage(if (ok) s.exportTo else s.genericError)
+        showMessage(if (ok) s.done else s.genericError)
       } finally {
         busy = false
       }

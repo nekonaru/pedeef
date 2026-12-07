@@ -134,7 +134,14 @@ fun App() {
     Settings.save(context, settings)
   }
   val lockState: LockState = androidx.lifecycle.viewmodel.compose.viewModel()
-  LaunchedEffect(settings.appLockEnabled) { if (!settings.appLockEnabled) lockState.unlocked = true }
+  LaunchedEffect(settings.appLockEnabled) {
+    // No PIN on this device (for example a backup restored the flag but not the PIN): never lock out.
+    if (settings.appLockEnabled && !com.nekonaru.pedeef.data.AppLock.isConfigured(context)) {
+      lockState.unlocked = true
+      update { it.copy(appLockEnabled = false) }
+    }
+    if (!settings.appLockEnabled) lockState.unlocked = true
+  }
   androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
     if (settings.appLockEnabled) lockState.lastStop = System.currentTimeMillis()
   }
