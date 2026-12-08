@@ -13,6 +13,7 @@ import java.util.Locale
 class PageSpeaker(context: Context, private val onDone: () -> Unit) {
   private var tts: TextToSpeech? = null
   private var ready = false
+  private var initDone = false
   private var pending: String? = null
   private var lastUtterance = ""
   private var generation = 0
@@ -22,6 +23,7 @@ class PageSpeaker(context: Context, private val onDone: () -> Unit) {
   init {
     tts = TextToSpeech(context.applicationContext) { status ->
       ready = status == TextToSpeech.SUCCESS
+      initDone = true
       if (ready) runCatching { tts?.setLanguage(Locale.getDefault()) }
       val text = pending
       pending = null
@@ -53,7 +55,13 @@ class PageSpeaker(context: Context, private val onDone: () -> Unit) {
   fun speak(text: String) {
     val clean = text.trim()
     if (clean.isEmpty()) { speaking = false; onDoneMain(); return }
-    if (!ready) { speaking = true; pending = clean; return }
+    if (!ready) {
+      // If init already failed, waiting for a callback that will never come would hang the button.
+      if (initDone) { speaking = false; onDoneMain(); return }
+      speaking = true
+      pending = clean
+      return
+    }
     val chunks = clean.chunked(3500)
     generation++
     lastUtterance = "pedeef-g${generation}-${chunks.size - 1}"
