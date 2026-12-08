@@ -26,6 +26,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Reorder
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
@@ -42,6 +46,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,7 +87,11 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
   val pinnedIds by Pins.ids.collectAsState()
   var query by remember { mutableStateOf("") }
   var section by remember { mutableStateOf(-1) }
-  var history by remember { mutableStateOf(com.nekonaru.pedeef.data.SearchHistory.load(context)) }
+  var showPinOrder by remember { mutableStateOf(false) }
+  var history by remember { mutableStateOf(emptyList<String>()) }
+  LaunchedEffect(Unit) {
+    history = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SearchHistory.load(context) }
+  }
   var recentLoading by remember { mutableStateOf(true) }
   // Keyed on the file store version so a saved result refreshes the strip without a manual reload.
   val recent by androidx.compose.runtime.produceState<List<com.nekonaru.pedeef.data.FileEntry>>(
@@ -146,7 +155,11 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
               Icon(Icons.Default.Close, contentDescription = s.clearSearch)
             }
           },
-          keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { history = com.nekonaru.pedeef.data.SearchHistory.add(context, query) }),
+          keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = {
+            scope.launch {
+              history = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SearchHistory.add(context, query) }
+            }
+          }),
           singleLine = true,
           shape = RoundedCornerShape(28.dp),
           modifier = Modifier.fillMaxWidth(),
@@ -208,7 +221,10 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
             history.forEach { h ->
               androidx.compose.material3.AssistChip(onClick = { query = h }, label = { Text(h) })
             }
-            androidx.compose.material3.AssistChip(onClick = { com.nekonaru.pedeef.data.SearchHistory.clear(context); history = emptyList() }, label = { Text(s.clearHistory) })
+            androidx.compose.material3.AssistChip(onClick = {
+              history = emptyList()
+              scope.launch { withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SearchHistory.clear(context) } }
+            }, label = { Text(s.clearHistory) })
           }
         }
         Box(Modifier.height(12.dp))
@@ -237,9 +253,10 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
           horizontalArrangement = Arrangement.spacedBy(8.dp),
           modifier = Modifier.horizontalScroll(rememberScrollState()),
         ) {
-          FilterChip(selected = section == -1, onClick = { section = -1 }, label = { Text(s.allTools) })
+          FilterChip(selected = section == -1, onClick = { section = -1 }, label = { Text("${s.allTools} ${TOOLS.size}") })
           SECTIONS.forEachIndexed { i, sec ->
-            FilterChip(selected = section == i, onClick = { section = i }, label = { Text(if (indonesian) sec.second.second else sec.second.first) })
+            val count = TOOLS.count { it.section == i }
+            FilterChip(selected = section == i, onClick = { section = i }, label = { Text("${if (indonesian) sec.second.second else sec.second.first} $count") })
           }
         }
       }
@@ -247,7 +264,12 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
 
     if (pinned.isNotEmpty()) {
       item(span = { GridItemSpan(maxLineSpan) }) {
-        Text(s.pinned.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(s.pinned.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f).padding(top = 6.dp, bottom = 2.dp))
+          IconButton(onClick = { showPinOrder = true }, modifier = Modifier.size(Dimens.TouchMin)) {
+            Icon(Icons.Default.Reorder, contentDescription = s.pinnedOrder, modifier = Modifier.size(Dimens.IconSm))
+          }
+        }
       }
       items(pinned, key = { "pin-${it.id}" }) { tool ->
         ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier, onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } })
@@ -267,12 +289,37 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
       }
     }
   }
+
+  if (showPinOrder) {
+    androidx.compose.material3.AlertDialog(
+      onDismissRequest = { showPinOrder = false },
+      title = { Text(s.pinnedOrder) },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          pinnedIds.forEachIndexed { i, id ->
+            val pinnedTool = TOOLS.firstOrNull { it.id == id } ?: return@forEachIndexed
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text(pinnedTool.title(indonesian), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+              IconButton(onClick = { Pins.move(context, id, -1) }, enabled = i > 0) {
+                Icon(Icons.Default.KeyboardArrowUp, contentDescription = s.moveUp)
+              }
+              IconButton(onClick = { Pins.move(context, id, 1) }, enabled = i < pinnedIds.lastIndex) {
+                Icon(Icons.Default.KeyboardArrowDown, contentDescription = s.moveDown)
+              }
+            }
+          }
+        }
+      },
+      confirmButton = { androidx.compose.material3.TextButton(onClick = { showPinOrder = false }) { Text(s.ok) } },
+    )
+  }
 }
 
 @Composable
 private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, onOpen: (String) -> Unit, modifier: Modifier = Modifier, onTogglePin: () -> Unit) {
   val pinned = tool.id in pinnedIds
   val icon = toolIcon(tool.id)
+  val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
   val pinTint by animateColorAsState(
     if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
     label = "pinTint",
@@ -290,7 +337,10 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
           }
         }
-        IconButton(onClick = onTogglePin, modifier = Modifier.size(Dimens.TouchMin)) {
+        IconButton(onClick = {
+          haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+          onTogglePin()
+        }, modifier = Modifier.size(Dimens.TouchMin)) {
           Icon(
             if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
             contentDescription = if (pinned) (if (indonesian) "Lepas sematan" else "Unpin") else (if (indonesian) "Sematkan" else "Pin"),

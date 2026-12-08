@@ -310,35 +310,3 @@ private suspend fun runBatchV2(
   else "Processed: $processed, saved: $saved, failed: $failed, skipped: $skipped"
 }
 
-private fun runBatch(context: android.content.Context, presetId: String, optsJson: String): String {
-  val preset = Presets.load(context).firstOrNull { it.id == presetId } ?: return "Preset missing"
-  val tool = toolById(preset.toolId) ?: return "Tool missing"
-  if (tool.min > 1 || tool.input == com.nekonaru.pedeef.tools.Input.Any || tool.input == com.nekonaru.pedeef.tools.Input.Images || tool.input == com.nekonaru.pedeef.tools.Input.None) {
-    return "This preset needs manual file selection and cannot run in batch"
-  }
-  val root = PublicFiles.root(context) ?: FilesStore.root(context)
-  val files = root.walkTopDown().filter {
-    it.isFile && it.extension.equals("pdf", true) && !it.path.contains(java.io.File.separator + "Batches" + java.io.File.separator)
-  }.take(100).toList()
-  if (files.isEmpty()) return "No PDFs found"
-  val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
-  val outDir = File(root, "Batches/$stamp").apply { mkdirs() }
-  var saved = 0
-  var failed = 0
-  for (file in files) {
-    try {
-      val outs = tool.run(listOf(Named(file.name, file.readBytes())), preset.opts)
-      for (out in outs) {
-        val name = out.name.ifBlank { "output" }
-        val base = FilesStore.sanitizeName(name.removeSuffix(".${out.ext}").ifEmpty { "output" })
-        FilesStore.saveBytes(root, outDir, base, out.ext, out.bytes)
-        saved++
-      }
-    } catch (_: Throwable) {
-      failed++
-    }
-  }
-  val report = "Batch: ${preset.name}\nFiles: ${files.size}\nSaved: $saved\nFailed: $failed\n"
-  File(outDir, "report.txt").writeText(report)
-  return "Files: ${files.size}, saved: $saved, failed: $failed"
-}

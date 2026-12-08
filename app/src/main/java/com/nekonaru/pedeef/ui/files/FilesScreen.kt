@@ -142,8 +142,16 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   var storageGroups by remember { mutableStateOf<Map<String, List<java.io.File>>>(emptyMap()) }
   var showDuplicates by remember { mutableStateOf(false) }
   var tagFilter by remember { mutableStateOf("") }
-  var savedSearches by remember { mutableStateOf(com.nekonaru.pedeef.data.SavedSearches.load(context)) }
-  var sortProfiles by remember { mutableStateOf(com.nekonaru.pedeef.data.SortProfiles.load(context)) }
+  var savedSearches by remember { mutableStateOf(emptyList<com.nekonaru.pedeef.data.SavedSearch>()) }
+  LaunchedEffect(Unit) {
+    val loaded = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SavedSearches.load(context) }
+    if (savedSearches.isEmpty()) savedSearches = loaded
+  }
+  var sortProfiles by remember { mutableStateOf(emptyList<com.nekonaru.pedeef.data.SortProfile>()) }
+  LaunchedEffect(Unit) {
+    val loaded = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SortProfiles.load(context) }
+    if (sortProfiles.isEmpty()) sortProfiles = loaded
+  }
   var showSortProfile by remember { mutableStateOf(false) }
   var profileName by remember { mutableStateOf("") }
   var showActivity by remember { mutableStateOf(false) }
@@ -164,7 +172,13 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   }
   var selectionMode by remember { mutableStateOf(false) }
   var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
-  var starred by remember { mutableStateOf(com.nekonaru.pedeef.data.Starred.load(context).toSet()) }
+  var starred by remember { mutableStateOf(emptySet<String>()) }
+  var starredTouched by remember { mutableStateOf(false) }
+  LaunchedEffect(Unit) {
+    val loaded = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.Starred.load(context).toSet() }
+    // A toggle during the read wins over the older disk snapshot.
+    if (!starredTouched) starred = loaded
+  }
   var showNewFolder by remember { mutableStateOf(false) }
   var renameTarget by remember { mutableStateOf<FileEntry?>(null) }
   var renameText by remember { mutableStateOf("") }
@@ -482,7 +496,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
               }
             }
             if (!entry.isDir) {
-              IconButton(onClick = { starred = com.nekonaru.pedeef.data.Starred.toggle(context, entry.file.absolutePath).toSet() }) {
+              IconButton(onClick = { starredTouched = true; starred = com.nekonaru.pedeef.data.Starred.toggle(context, entry.file.absolutePath).toSet() }) {
                 Icon(if (entry.file.absolutePath in starred) Icons.Default.Star else Icons.Default.StarBorder, contentDescription = if (entry.file.absolutePath in starred) s.unstar else s.star)
               }
               IconButton(onClick = { shareFile(entry) }) { Icon(Icons.Default.Share, contentDescription = s.share) }
@@ -491,7 +505,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
             }
             var menu by remember(entry.file.path) { mutableStateOf(false) }
             Box {
-              IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = null) }
+              IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = s.more) }
               DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text(s.rename) }, leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }, onClick = { menu = false; renameTarget = entry; renameText = entry.name })
                 DropdownMenuItem(text = { Text(s.moveTo) }, leadingIcon = { Icon(Icons.Default.DriveFileMove, contentDescription = null) }, onClick = { menu = false; moveTarget = entry })

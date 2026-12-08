@@ -17,7 +17,10 @@ object FilesStore {
 
   fun notifyChanged() {
     // Writes arrive from IO threads; the lock keeps concurrent bumps from being lost.
-    synchronized(versionLock) { versionState.intValue = versionState.intValue + 1 }
+    synchronized(versionLock) {
+      versionState.intValue = versionState.intValue + 1
+      RecentFiles.invalidate()
+    }
   }
 
   fun root(appContext: android.content.Context): File =

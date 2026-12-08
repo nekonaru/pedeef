@@ -107,24 +107,35 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
   val scope = rememberCoroutineScope()
 
   var picked by remember { mutableStateOf<List<PickedFile>>(emptyList()) }
-  var opts by remember {
-    mutableStateOf(
-      runCatching {
-        val saved = ToolDefaults.load(context)[tool.id]
-        if (saved.isNullOrBlank()) defaults(tool.opts)
-        else JsonObject(defaults(tool.opts) + (Json.parseToJsonElement(saved) as? JsonObject ?: JsonObject(emptyMap())))
-      }.getOrDefault(defaults(tool.opts))
-    )
+  var opts by remember { mutableStateOf(defaults(tool.opts)) }
+  // Saved defaults are merged once, and only while the form is still untouched.
+  LaunchedEffect(tool.id) {
+    val pristine = defaults(tool.opts)
+    if (opts != pristine) return@LaunchedEffect
+    val saved = withContext(Dispatchers.IO) { ToolDefaults.load(context)[tool.id] }
+    // Re-check after the load: a tap during the read must win over the saved defaults.
+    if (!saved.isNullOrBlank() && opts == pristine) {
+      runCatching { JsonObject(pristine + (Json.parseToJsonElement(saved) as JsonObject)) }.getOrNull()?.let { opts = it }
+    }
   }
   var busy by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf<String?>(null) }
   var results by remember { mutableStateOf<List<Output>?>(null) }
   val showMessage = LocalSnackbar.current ?: { _: String -> Unit }
-  var presets by remember { mutableStateOf(com.nekonaru.pedeef.data.Presets.load(context)) }
+  var presets by remember { mutableStateOf(emptyList<com.nekonaru.pedeef.data.Preset>()) }
+  LaunchedEffect(Unit) {
+    val loaded = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.Presets.load(context) }
+    // A preset saved before the load returns wins over the older file snapshot.
+    if (presets.isEmpty()) presets = loaded
+  }
   var presetMenu by remember { mutableStateOf(false) }
   var locked by remember { mutableStateOf<List<Pair<String, ByteArray>>?>(null) } // queued locked PDFs: name to bytes
   var unlockError by remember { mutableStateOf<String?>(null) }
-  var history by remember { mutableStateOf(OperationHistory.load(context)) }
+  var history by remember { mutableStateOf(emptyList<Operation>()) }
+  LaunchedEffect(Unit) {
+    val loaded = withContext(Dispatchers.IO) { OperationHistory.load(context) }
+    if (history.isEmpty()) history = loaded
+  }
   var showHistory by remember { mutableStateOf(false) }
   var showInfo by remember { mutableStateOf(false) }
   var previewText by remember { mutableStateOf("") }
@@ -245,7 +256,7 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
           error = s.genericError
         } else {
         results = outs
-        history = OperationHistory.add(
+        history = withContext(Dispatchers.IO) { OperationHistory.add(
           context,
           Operation(
             id = "${System.currentTimeMillis()}",
@@ -255,7 +266,7 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
             outputs = outs.map { it.name + "." + it.ext },
             opts = JsonObject(opts.filterKeys { it.lowercase() !in setOf("password", "owner", "open") }).toString(),
           ),
-        )
+        ) }
         }
       } catch (e: UserError) {
         error = e.message
@@ -386,8 +397,12 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
         OutlinedButton(onClick = {
           val stamp = java.text.SimpleDateFormat("MMdd-HHmm", java.util.Locale.US).format(java.util.Date())
           val name = tool.title(indonesian) + " " + stamp
-          presets = com.nekonaru.pedeef.data.Presets.save(context, com.nekonaru.pedeef.data.Preset("${tool.id}-${System.currentTimeMillis()}", name, tool.id, opts))
-          showMessage(s.savedTo)
+          scope.launch {
+            presets = withContext(Dispatchers.IO) {
+              com.nekonaru.pedeef.data.Presets.save(context, com.nekonaru.pedeef.data.Preset("${tool.id}-${System.currentTimeMillis()}", name, tool.id, opts))
+            }
+            showMessage(s.savedTo)
+          }
         }, modifier = Modifier.weight(1f)) { Text(s.savePreset) }
         Box(modifier = Modifier.weight(1f)) {
           OutlinedButton(onClick = { presetMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(s.loadPreset) }
@@ -408,19 +423,27 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
       // v3 defaults, workflow and history
       Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Sm)) {
         OutlinedButton(onClick = {
-          ToolDefaults.save(context, tool.id, JsonObject(opts.filterKeys { it.lowercase() !in setOf("password", "owner", "open") }).toString())
-          showMessage(s.savedTo)
+          scope.launch {
+            withContext(Dispatchers.IO) {
+              ToolDefaults.save(context, tool.id, JsonObject(opts.filterKeys { it.lowercase() !in setOf("password", "owner", "open") }).toString())
+            }
+            showMessage(s.savedTo)
+          }
         }, modifier = Modifier.weight(1f)) { Text(s.saveAsDefault, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         OutlinedButton(onClick = {
-          Workflows.add(
-            context,
-            Workflow(
-              id = "wf-${System.currentTimeMillis()}",
-              name = tool.title(indonesian),
-              steps = listOf(WorkflowStep("step-1", tool.id, JsonObject(opts.filterKeys { it.lowercase() !in setOf("password", "owner", "open") }))),
-            ),
-          )
-          showMessage(s.savedTo)
+          scope.launch {
+            withContext(Dispatchers.IO) {
+              Workflows.add(
+                context,
+                Workflow(
+                  id = "wf-${System.currentTimeMillis()}",
+                  name = tool.title(indonesian),
+                  steps = listOf(WorkflowStep("step-1", tool.id, JsonObject(opts.filterKeys { it.lowercase() !in setOf("password", "owner", "open") }))),
+                ),
+              )
+            }
+            showMessage(s.savedTo)
+          }
         }, modifier = Modifier.weight(1f)) { Text(s.saveWorkflow, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         OutlinedButton(onClick = { showHistory = true }, modifier = Modifier.weight(1f)) { Text(s.history, maxLines = 1, overflow = TextOverflow.Ellipsis) }
       }

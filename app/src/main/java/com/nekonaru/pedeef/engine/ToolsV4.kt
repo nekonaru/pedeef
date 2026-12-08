@@ -134,21 +134,24 @@ private fun fmtSizeForReport(size: Int): String = when {
   else -> "%.1f MB".format(size / (1024f * 1024f))
 }
 
-fun extractHyperlinks(bytes: ByteArray): ByteArray {
-  val links = loadPdf(bytes).use { doc ->
-    val out = ArrayList<String>()
-    for (i in 0 until doc.numberOfPages) {
-      val annotations = doc.getPage(i).annotations?.toList().orEmpty()
-      annotations.forEach { a ->
-        val action = runCatching { (a as? com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink)?.action }.getOrNull()
-        val uri = runCatching { (action as? com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI)?.uri }.getOrNull()
-        if (!uri.isNullOrBlank()) out.add("${i + 1}: $uri")
-      }
+/** Web links in the document as 1-based page and URL. */
+fun hyperlinksOf(bytes: ByteArray): List<Pair<Int, String>> = loadPdf(bytes).use { doc ->
+  val out = ArrayList<Pair<Int, String>>()
+  for (i in 0 until doc.numberOfPages) {
+    val annotations = doc.getPage(i).annotations?.toList().orEmpty()
+    annotations.forEach { a ->
+      val action = runCatching { (a as? com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink)?.action }.getOrNull()
+      val uri = runCatching { (action as? com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI)?.uri }.getOrNull()
+      if (!uri.isNullOrBlank()) out.add((i + 1) to uri)
     }
-    out
   }
+  out
+}
+
+fun extractHyperlinks(bytes: ByteArray): ByteArray {
+  val links = hyperlinksOf(bytes)
   if (links.isEmpty()) fail("This PDF has no web links.")
-  return textToPdf(links.joinToString("\n"), "A4", 11)
+  return textToPdf(links.joinToString("\n") { "${it.first}: ${it.second}" }, "A4", 11)
 }
 
 fun removeHyperlinks(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->

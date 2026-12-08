@@ -75,6 +75,13 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
   var savedBytes by remember { mutableStateOf<ByteArray?>(null) }
   var makeSearchable by remember { mutableStateOf(true) }
   var appendBase by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
+  // One name per session, then a counter, so pages of the same session sort together.
+  val sessionBase = remember { "scan-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) }
+  var sessionIndex by remember { mutableStateOf(0) }
+  fun nextScanName(): String {
+    sessionIndex++
+    return "$sessionBase-$sessionIndex"
+  }
   var pendingImages by remember { mutableStateOf<List<Pair<String, Bitmap>>>(emptyList()) }
 
   val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -151,7 +158,7 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
           error = s.scanFailed
           busy = false
         } else {
-          finish(bytes, "scan-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()))
+          finish(bytes, nextScanName())
         }
       } catch (_: Exception) {
         error = s.scanFailed
@@ -272,7 +279,7 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
             scope.launch {
               val built = withContext(Dispatchers.Default) { runCatching { imagesToPdf(pendingImages) }.getOrNull() }
               if (built == null) error = s.genericError
-              else finish(built, "scan-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()))
+              else finish(built, nextScanName())
             }
           }, modifier = Modifier.fillMaxWidth()) { Text(s.scanSave) }
         }

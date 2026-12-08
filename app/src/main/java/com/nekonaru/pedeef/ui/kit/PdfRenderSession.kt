@@ -25,11 +25,20 @@ import java.util.concurrent.atomic.AtomicInteger
 
 private val sessionCounter = AtomicInteger(0)
 
+const val DefaultCacheBytes: Int = 32 * 1024 * 1024
+
+/** Cache budget from the device memory class: low-end phones stay small, big ones cache more. */
+fun cacheBytesFor(memoryClassMb: Int): Int = when {
+  memoryClassMb >= 256 -> 48 * 1024 * 1024
+  memoryClassMb >= 128 -> DefaultCacheBytes
+  else -> 16 * 1024 * 1024
+}
+
 /**
  * One temp file and one PdfRenderer per document. Pages and thumbnails share the renderer and a
  * bounded bitmap cache, so scrolling does not rewrite the whole PDF for every page.
  */
-class PdfRenderSession(bytes: ByteArray, cacheDir: File, tag: String) : AutoCloseable {
+class PdfRenderSession(bytes: ByteArray, cacheDir: File, tag: String, cacheBytes: Int = DefaultCacheBytes) : AutoCloseable {
   private val temp: File = File(cacheDir, "$tag-${System.currentTimeMillis()}-${sessionCounter.incrementAndGet()}.pdf")
   private val fd: ParcelFileDescriptor
   private val renderer: PdfRenderer
@@ -49,7 +58,7 @@ class PdfRenderSession(bytes: ByteArray, cacheDir: File, tag: String) : AutoClos
     }
   }
 
-  private val cache = object : LruCache<String, Bitmap>(32 * 1024 * 1024) {
+  private val cache = object : LruCache<String, Bitmap>(cacheBytes) {
     override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
   }
 
@@ -118,10 +127,15 @@ class PdfRenderSession(bytes: ByteArray, cacheDir: File, tag: String) : AutoClos
 fun rememberPdfSession(bytes: ByteArray?, cacheDir: File, tag: String): PdfRenderSession? {
   var session by remember { mutableStateOf<PdfRenderSession?>(null) }
   val scope = remember { CoroutineScope(Dispatchers.IO + SupervisorJob()) }
+  val context = androidx.compose.ui.platform.LocalContext.current
+  val cacheBytes = remember {
+    val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+    cacheBytesFor(am?.memoryClass ?: 128)
+  }
   DisposableEffect(bytes, tag) {
     var createdRef: PdfRenderSession? = null
     val job = scope.launch {
-      val created = bytes?.let { runCatching { PdfRenderSession(it, cacheDir, tag) }.getOrNull() }
+      val created = bytes?.let { runCatching { PdfRenderSession(it, cacheDir, tag, cacheBytes) }.getOrNull() }
       createdRef = created
       if (!isActive) {
         created?.close()
