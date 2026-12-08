@@ -14,12 +14,23 @@ object Pins {
   private val mutable = MutableStateFlow<List<String>>(emptyList())
   val ids: StateFlow<List<String>> = mutable
 
-  private val writeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+  // One worker: writes run in the order they were requested, so the newest list wins.
+  private val writeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
   private fun fileOf(appContext: android.content.Context) = File(appContext.filesDir, "pinned-tools.txt")
 
   private fun persist(appContext: android.content.Context, ids: List<String>) {
     // The in-memory list updates immediately; the tiny file write stays off the main thread.
-    writeScope.launch { runCatching { fileOf(appContext).writeText(ids.joinToString("\n")) } }
+    writeScope.launch {
+      runCatching {
+        val file = fileOf(appContext)
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        tmp.writeText(ids.joinToString("\n"))
+        if (!tmp.renameTo(file)) {
+          file.delete()
+          check(tmp.renameTo(file)) { "Could not save pins." }
+        }
+      }
+    }
   }
 
   fun load(appContext: android.content.Context) {

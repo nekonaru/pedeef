@@ -143,9 +143,15 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   var showDuplicates by remember { mutableStateOf(false) }
   var tagFilter by remember { mutableStateOf("") }
   var savedSearches by remember { mutableStateOf(emptyList<com.nekonaru.pedeef.data.SavedSearch>()) }
-  LaunchedEffect(Unit) { savedSearches = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SavedSearches.load(context) } }
+  LaunchedEffect(Unit) {
+    val loaded = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SavedSearches.load(context) }
+    if (savedSearches.isEmpty()) savedSearches = loaded
+  }
   var sortProfiles by remember { mutableStateOf(emptyList<com.nekonaru.pedeef.data.SortProfile>()) }
-  LaunchedEffect(Unit) { sortProfiles = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SortProfiles.load(context) } }
+  LaunchedEffect(Unit) {
+    val loaded = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SortProfiles.load(context) }
+    if (sortProfiles.isEmpty()) sortProfiles = loaded
+  }
   var showSortProfile by remember { mutableStateOf(false) }
   var profileName by remember { mutableStateOf("") }
   var showActivity by remember { mutableStateOf(false) }

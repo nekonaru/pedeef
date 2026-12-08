@@ -123,12 +123,19 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
   var results by remember { mutableStateOf<List<Output>?>(null) }
   val showMessage = LocalSnackbar.current ?: { _: String -> Unit }
   var presets by remember { mutableStateOf(emptyList<com.nekonaru.pedeef.data.Preset>()) }
-  LaunchedEffect(Unit) { presets = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.Presets.load(context) } }
+  LaunchedEffect(Unit) {
+    val loaded = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.Presets.load(context) }
+    // A preset saved before the load returns wins over the older file snapshot.
+    if (presets.isEmpty()) presets = loaded
+  }
   var presetMenu by remember { mutableStateOf(false) }
   var locked by remember { mutableStateOf<List<Pair<String, ByteArray>>?>(null) } // queued locked PDFs: name to bytes
   var unlockError by remember { mutableStateOf<String?>(null) }
   var history by remember { mutableStateOf(emptyList<Operation>()) }
-  LaunchedEffect(Unit) { history = withContext(Dispatchers.IO) { OperationHistory.load(context) } }
+  LaunchedEffect(Unit) {
+    val loaded = withContext(Dispatchers.IO) { OperationHistory.load(context) }
+    if (history.isEmpty()) history = loaded
+  }
   var showHistory by remember { mutableStateOf(false) }
   var showInfo by remember { mutableStateOf(false) }
   var previewText by remember { mutableStateOf("") }

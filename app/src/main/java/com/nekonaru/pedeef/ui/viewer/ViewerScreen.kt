@@ -294,8 +294,9 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     if (m.isNotEmpty()) scrollToPage(m[matchIndex.coerceIn(0, m.size - 1)])
   }
   LaunchedEffect(payloadVersion) { reflowText = "" }
-  LaunchedEffect(showLinks) {
+  LaunchedEffect(showLinks, payloadVersion) {
     if (!showLinks) return@LaunchedEffect
+    webLinks = emptyList()
     webLinks = withContext(Dispatchers.Default) { runCatching { com.nekonaru.pedeef.engine.hyperlinksOf(working) }.getOrDefault(emptyList()) }
   }
   LaunchedEffect(matches, matchIndex, session, query) {
@@ -719,13 +720,21 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
             Text(s.tapLinks, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             if (webLinks.isEmpty()) Text(s.textNotFound, modifier = Modifier.padding(top = Dimens.Md))
             webLinks.forEach { (page, url) ->
+              val isWeb = url.startsWith("http://", true) || url.startsWith("https://", true)
               TextButton(onClick = {
-                runCatching {
-                  context.startActivity(
-                    Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                  )
+                // Only plain web links are opened. Other schemes are copied instead of being
+                // handed to an arbitrary app.
+                if (isWeb) {
+                  runCatching {
+                    context.startActivity(
+                      Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                  }
+                  showLinks = false
+                } else {
+                  clipboard.setText(AnnotatedString(url))
+                  showMessage(s.pageTextCopied)
                 }
-                showLinks = false
               }) { Text("${s.pageName} $page  -  $url", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             }
           }

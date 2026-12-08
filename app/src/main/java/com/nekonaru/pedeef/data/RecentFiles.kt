@@ -15,6 +15,8 @@ object RecentFiles {
 
   fun list(context: android.content.Context, max: Int = 5): List<FileEntry> {
     synchronized(lock) { cache }?.let { return it.take(max) }
+    // Remember which store version this walk started from, so a change during the walk is not cached over.
+    val startedAt = FilesStore.version
     val public = PublicFiles.root(context)
     val private = FilesStore.root(context)
     val seen = HashSet<String>()
@@ -30,7 +32,7 @@ object RecentFiles {
     val result = all
       .sortedByDescending { it.lastModified() }
       .map { FileEntry(it.name, it, false, it.length(), it.lastModified()) }
-    synchronized(lock) { cache = result }
+    synchronized(lock) { if (FilesStore.version == startedAt) cache = result }
     return result.take(max)
   }
 }
