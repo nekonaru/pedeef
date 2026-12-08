@@ -30,6 +30,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,11 +59,15 @@ fun WorkflowEditor(opts: Opts, onChange: (Opts) -> Unit) {
   val indonesian = s === Id
   val context = androidx.compose.ui.platform.LocalContext.current
   val showMessage = LocalSnackbar.current ?: { _: String -> Unit }
+  val editorScope = androidx.compose.runtime.rememberCoroutineScope()
   val steps: List<WorkflowStep> = opts["steps"]?.let { runCatching { kotlinx.serialization.json.Json.decodeFromJsonElement<List<WorkflowStep>>(it) }.getOrNull() } ?: emptyList()
   var saveDialog by remember { mutableStateOf(false) }
   var loadDialog by remember { mutableStateOf(false) }
   var nameInput by remember { mutableStateOf("") }
-  var savedWorkflows by remember { mutableStateOf(Workflows.load(context)) }
+  var savedWorkflows by remember { mutableStateOf(emptyList<Workflow>()) }
+  LaunchedEffect(Unit) {
+    savedWorkflows = withContext(kotlinx.coroutines.Dispatchers.IO) { Workflows.load(context) }
+  }
 
   fun apply(next: List<WorkflowStep>) = onChange(opts.put("steps", next))
 
@@ -140,12 +147,17 @@ fun WorkflowEditor(opts: Opts, onChange: (Opts) -> Unit) {
       text = { OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, singleLine = true, label = { Text(s.workflowName) }) },
       confirmButton = {
         TextButton(onClick = {
-          if (nameInput.isNotBlank()) {
-            savedWorkflows = Workflows.add(context, Workflow("wf-${System.currentTimeMillis()}", nameInput.trim(), steps))
-            showMessage(s.workflowSaved)
-          }
+          val name = nameInput
           nameInput = ""
           saveDialog = false
+          if (name.isNotBlank()) {
+            editorScope.launch {
+              savedWorkflows = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                Workflows.add(context, Workflow("wf-${System.currentTimeMillis()}", name.trim(), steps))
+              }
+              showMessage(s.workflowSaved)
+            }
+          }
         }) { Text(s.ok) }
       },
       dismissButton = { TextButton(onClick = { saveDialog = false }) { Text(s.cancel) } },

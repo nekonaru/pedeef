@@ -142,8 +142,10 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   var storageGroups by remember { mutableStateOf<Map<String, List<java.io.File>>>(emptyMap()) }
   var showDuplicates by remember { mutableStateOf(false) }
   var tagFilter by remember { mutableStateOf("") }
-  var savedSearches by remember { mutableStateOf(com.nekonaru.pedeef.data.SavedSearches.load(context)) }
-  var sortProfiles by remember { mutableStateOf(com.nekonaru.pedeef.data.SortProfiles.load(context)) }
+  var savedSearches by remember { mutableStateOf(emptyList<com.nekonaru.pedeef.data.SavedSearch>()) }
+  LaunchedEffect(Unit) { savedSearches = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SavedSearches.load(context) } }
+  var sortProfiles by remember { mutableStateOf(emptyList<com.nekonaru.pedeef.data.SortProfile>()) }
+  LaunchedEffect(Unit) { sortProfiles = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SortProfiles.load(context) } }
   var showSortProfile by remember { mutableStateOf(false) }
   var profileName by remember { mutableStateOf("") }
   var showActivity by remember { mutableStateOf(false) }
@@ -164,7 +166,8 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   }
   var selectionMode by remember { mutableStateOf(false) }
   var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
-  var starred by remember { mutableStateOf(com.nekonaru.pedeef.data.Starred.load(context).toSet()) }
+  var starred by remember { mutableStateOf(emptySet<String>()) }
+  LaunchedEffect(Unit) { starred = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.Starred.load(context).toSet() } }
   var showNewFolder by remember { mutableStateOf(false) }
   var renameTarget by remember { mutableStateOf<FileEntry?>(null) }
   var renameText by remember { mutableStateOf("") }

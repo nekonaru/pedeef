@@ -42,6 +42,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,7 +83,10 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
   val pinnedIds by Pins.ids.collectAsState()
   var query by remember { mutableStateOf("") }
   var section by remember { mutableStateOf(-1) }
-  var history by remember { mutableStateOf(com.nekonaru.pedeef.data.SearchHistory.load(context)) }
+  var history by remember { mutableStateOf(emptyList<String>()) }
+  LaunchedEffect(Unit) {
+    history = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SearchHistory.load(context) }
+  }
   var recentLoading by remember { mutableStateOf(true) }
   // Keyed on the file store version so a saved result refreshes the strip without a manual reload.
   val recent by androidx.compose.runtime.produceState<List<com.nekonaru.pedeef.data.FileEntry>>(
@@ -146,7 +150,11 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
               Icon(Icons.Default.Close, contentDescription = s.clearSearch)
             }
           },
-          keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { history = com.nekonaru.pedeef.data.SearchHistory.add(context, query) }),
+          keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = {
+            scope.launch {
+              history = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SearchHistory.add(context, query) }
+            }
+          }),
           singleLine = true,
           shape = RoundedCornerShape(28.dp),
           modifier = Modifier.fillMaxWidth(),
@@ -208,7 +216,10 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
             history.forEach { h ->
               androidx.compose.material3.AssistChip(onClick = { query = h }, label = { Text(h) })
             }
-            androidx.compose.material3.AssistChip(onClick = { com.nekonaru.pedeef.data.SearchHistory.clear(context); history = emptyList() }, label = { Text(s.clearHistory) })
+            androidx.compose.material3.AssistChip(onClick = {
+              history = emptyList()
+              scope.launch { withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SearchHistory.clear(context) } }
+            }, label = { Text(s.clearHistory) })
           }
         }
         Box(Modifier.height(12.dp))

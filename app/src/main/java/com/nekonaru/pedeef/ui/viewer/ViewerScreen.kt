@@ -260,7 +260,10 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
 
   // Resume reading: reopen at the page the user left off on (keyed by name + size).
   val resumeKey = remember(working, name) { name + "#" + working.size }
-  var readerBookmarks by remember(resumeKey) { mutableStateOf(com.nekonaru.pedeef.data.UserBookmarks.pages(context, resumeKey)) }
+  var readerBookmarks by remember(resumeKey) { mutableStateOf(emptyList<Int>()) }
+  LaunchedEffect(resumeKey) {
+    readerBookmarks = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.UserBookmarks.pages(context, resumeKey) }
+  }
   var showText by remember(payloadVersion) { mutableStateOf(false) }
   var reflowText by remember(payloadVersion) { mutableStateOf("") }
   var showReaderBookmarks by remember { mutableStateOf(false) }
@@ -454,7 +457,11 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
                   enabled = n > 0,
                   onClick = {
                     menuExpanded = false
-                    readerBookmarks = com.nekonaru.pedeef.data.UserBookmarks.toggle(context, resumeKey, currentPage)
+                    scope.launch {
+                      readerBookmarks = withContext(Dispatchers.IO) {
+                        com.nekonaru.pedeef.data.UserBookmarks.toggle(context, resumeKey, currentPage)
+                      }
+                    }
                     showMessage(s.savedTo)
                     poke()
                   },
@@ -539,9 +546,11 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
       val viewport = maxWidth
       val pageWidthPx = com.nekonaru.pedeef.ui.kit.RenderMath.targetPageWidth(viewport.value, zoomFactor, density)
       // Warm the cache for the pages just outside the viewport so scrolling does not wait on a render.
-      LaunchedEffect(firstVisible, session, pageWidthPx, spread, n) {
+      LaunchedEffect(firstVisible, session, pageWidthPx, spread, n, listState.isScrollInProgress) {
         val s = session ?: return@LaunchedEffect
         if (n <= 0) return@LaunchedEffect
+        // Only warm the cache while the list is still, so prefetch never competes with visible pages.
+        if (listState.isScrollInProgress) return@LaunchedEffect
         val around = if (spread) {
           listOf(firstVisible * 2 - 2, firstVisible * 2 - 1, firstVisible * 2 + 2, firstVisible * 2 + 3)
         } else {
