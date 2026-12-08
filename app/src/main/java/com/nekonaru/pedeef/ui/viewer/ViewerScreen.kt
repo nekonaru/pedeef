@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -84,6 +85,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
@@ -264,6 +266,11 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   LaunchedEffect(resumeKey) {
     readerBookmarks = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.UserBookmarks.pages(context, resumeKey) }
   }
+  var showLinks by remember { mutableStateOf(false) }
+  var webLinks by remember { mutableStateOf(emptyList<Pair<Int, String>>()) }
+  var showSelect by remember(payloadVersion) { mutableStateOf(false) }
+  var selectText by remember(payloadVersion) { mutableStateOf("") }
+  var snippet by remember { mutableStateOf("") }
   var showText by remember(payloadVersion) { mutableStateOf(false) }
   var reflowText by remember(payloadVersion) { mutableStateOf("") }
   var showReaderBookmarks by remember { mutableStateOf(false) }
@@ -287,6 +294,24 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     if (m.isNotEmpty()) scrollToPage(m[matchIndex.coerceIn(0, m.size - 1)])
   }
   LaunchedEffect(payloadVersion) { reflowText = "" }
+  LaunchedEffect(showLinks) {
+    if (!showLinks) return@LaunchedEffect
+    webLinks = withContext(Dispatchers.Default) { runCatching { com.nekonaru.pedeef.engine.hyperlinksOf(working) }.getOrDefault(emptyList()) }
+  }
+  LaunchedEffect(matches, matchIndex, session) {
+    val m = matches ?: return@LaunchedEffect
+    if (m.isEmpty()) { snippet = ""; return@LaunchedEffect }
+    val page = m[matchIndex.coerceIn(0, m.lastIndex)]
+    val text = withContext(Dispatchers.Default) {
+      runCatching {
+        val tmp = session?.tempFile ?: return@runCatching ""
+        com.nekonaru.pedeef.engine.extractPageText(tmp, page)
+      }.getOrDefault("")
+    }
+    val flat = text.replace(Regex("\\s+"), " ").trim()
+    val at = flat.lowercase().indexOf(query.trim().lowercase())
+    snippet = if (at < 0) flat.take(140) else flat.substring((at - 40).coerceAtLeast(0), (at + 100).coerceAtMost(flat.length))
+  }
   LaunchedEffect(showText) {
     if (!showText || reflowText.isNotEmpty()) return@LaunchedEffect
     reflowText = withContext(Dispatchers.Default) {
@@ -405,6 +430,15 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
 
   val n = sizes?.size ?: 0
   val currentPage = if (n > 0) (if (spread) firstVisible * 2 + 1 else firstVisible + 1).coerceIn(1, n) else 0
+  LaunchedEffect(showSelect, currentPage) {
+    if (!showSelect) return@LaunchedEffect
+    selectText = withContext(Dispatchers.Default) {
+      runCatching {
+        val tmp = session?.tempFile
+        if (tmp != null) com.nekonaru.pedeef.engine.extractPageText(tmp, currentPage - 1) else ""
+      }.getOrDefault("")
+    }
+  }
 
   Scaffold(
     topBar = {
@@ -467,6 +501,8 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
                   },
                 )
                 DropdownMenuItem(text = { Text(s.readerBookmarks) }, onClick = { menuExpanded = false; showReaderBookmarks = true; poke() })
+                DropdownMenuItem(text = { Text(s.tapLinks) }, onClick = { menuExpanded = false; showLinks = true; poke() })
+                DropdownMenuItem(text = { Text(s.selectText) }, enabled = n > 0, onClick = { menuExpanded = false; showSelect = true; poke() })
                 DropdownMenuItem(text = { Text(s.textReflow) }, onClick = { menuExpanded = false; showText = true; poke() })
                 listOf(100 to 0, 125 to 1, 150 to 2).forEach { (label, level) ->
                   DropdownMenuItem(text = { Text("$label%  -  ${s.zoomPreset}") }, onClick = { menuExpanded = false; zoomLevel = level; poke() })
@@ -528,6 +564,16 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
               IconButton(onClick = { matches = null; highlights = null; query = "" }) { Icon(Icons.Outlined.Close, contentDescription = s.cancel) }
             }
           }
+          if (snippet.isNotEmpty()) {
+            Text(
+              snippet,
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 2,
+              overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+              modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+            )
+          }
         }
         if (autoDecrypt is AutoDecrypt.Ok) {
           Text(s.decryptNotice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
@@ -570,7 +616,28 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
         return@BoxWithConstraints
       }
       // Scroll the pages horizontally when zoomed in; overlays stay pinned to the viewport.
-      Box(Modifier.fillMaxSize().horizontalScroll(rememberScrollState())) {
+      Box(
+        Modifier
+          .fillMaxSize()
+          .pointerInput(gesturesEnabled, zoomFactor, spread, n) {
+            // Swipe only at fit zoom, where the page is not horizontally scrollable.
+            if (!gesturesEnabled || zoomFactor > 1f || n <= 0) return@pointerInput
+            var drag = 0f
+            detectHorizontalDragGestures(
+              onDragStart = { drag = 0f },
+              onHorizontalDrag = { _, amount -> drag += amount },
+              onDragEnd = {
+                if (kotlin.math.abs(drag) > 80f) {
+                  val target = ((currentPage - 1) + if (drag < 0) 1 else -1).coerceIn(0, n - 1)
+                  scrollToPage(target)
+                }
+                drag = 0f
+              },
+              onDragCancel = { drag = 0f },
+            )
+          }
+          .horizontalScroll(rememberScrollState()),
+      ) {
         LazyColumn(
           state = listState,
           contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
@@ -640,6 +707,42 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
           }
         }
       }
+      if (showLinks) {
+        ModalBottomSheet(onDismissRequest = { showLinks = false }) {
+          Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.Xl, vertical = Dimens.Md)) {
+            Text(s.tapLinks, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            if (webLinks.isEmpty()) Text(s.textNotFound, modifier = Modifier.padding(top = Dimens.Md))
+            webLinks.forEach { (page, url) ->
+              TextButton(onClick = {
+                runCatching {
+                  context.startActivity(
+                    Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                  )
+                }
+                showLinks = false
+              }) { Text("${s.pageName} $page  -  $url", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+            }
+          }
+        }
+      }
+      if (showSelect) {
+        ModalBottomSheet(onDismissRequest = { showSelect = false }) {
+          Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.Xl, vertical = Dimens.Md)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text("${s.selectText}  -  ${s.pageName} $currentPage", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+              IconButton(onClick = { scrollToPage(currentPage - 2); poke() }, enabled = currentPage > 1) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = s.prevMatch) }
+              IconButton(onClick = { scrollToPage(currentPage); poke() }, enabled = currentPage < n) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = s.nextMatch) }
+            }
+            androidx.compose.foundation.text.selection.SelectionContainer {
+              Text(
+                selectText,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(top = Dimens.Md).heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+              )
+            }
+          }
+        }
+      }
       if (showReaderBookmarks) {
         ModalBottomSheet(onDismissRequest = { showReaderBookmarks = false }) {
           Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.Xl, vertical = Dimens.Md)) {
@@ -702,13 +805,13 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
           shape = RoundedCornerShape(18.dp),
         ) {
           Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
-            IconButton(onClick = { scrollToPage(if (spread) (currentPage - 3).coerceAtLeast(0) else (currentPage - 2).coerceAtLeast(0)) }, enabled = currentPage > 1) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = null) }
+            IconButton(onClick = { scrollToPage(if (spread) (currentPage - 3).coerceAtLeast(0) else (currentPage - 2).coerceAtLeast(0)) }, enabled = currentPage > 1) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = s.prevMatch) }
             AnimatedContent(
               targetState = if (spread && n > 1) String.format(java.util.Locale.ROOT, s.pagePair, currentPage, (currentPage + 1).coerceAtMost(n)) else String.format(java.util.Locale.ROOT, s.progressPage, currentPage, n),
               transitionSpec = { androidx.compose.animation.fadeIn(tween(motion.short)) togetherWith androidx.compose.animation.fadeOut(tween(motion.short)) },
               label = "pageIndicator",
             ) { label -> Text(label, style = MaterialTheme.typography.labelLarge) }
-            IconButton(onClick = { scrollToPage(if (spread) (currentPage + 1).coerceAtMost(n - 1) else currentPage.coerceAtMost(n - 1)) }, enabled = if (spread) currentPage + 1 < n else currentPage < n) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null) }
+            IconButton(onClick = { scrollToPage(if (spread) (currentPage + 1).coerceAtMost(n - 1) else currentPage.coerceAtMost(n - 1)) }, enabled = if (spread) currentPage + 1 < n else currentPage < n) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = s.nextMatch) }
           }
         }
       }
@@ -727,6 +830,12 @@ private fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, Int
   }
   val ratio = size.first.toFloat() / size.second.toFloat()
   val shownRatio = if (rotation % 180 == 90) 1f / ratio else ratio
+  // Pages fade in as their bitmap arrives, which keeps fast scrolling from flashing white.
+  val imageAlpha by androidx.compose.animation.core.animateFloatAsState(
+    targetValue = if (image != null) 1f else 0f,
+    animationSpec = tween(180),
+    label = "pageFade",
+  )
   Box(Modifier.width(viewport * zoomFactor).aspectRatio(shownRatio)) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
       // The slot already has the displayed ratio. The inner box keeps the page's own ratio so
@@ -747,7 +856,7 @@ private fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, Int
     ) {
       val bmp = image
       if (bmp != null) {
-        Image(bmp.asImageBitmap(), contentDescription = "${s.pageName} ${index + 1}", colorFilter = if (nightMode) androidx.compose.ui.graphics.ColorFilter.colorMatrix(invertColors) else null, modifier = Modifier.fillMaxSize())
+        Image(bmp.asImageBitmap(), contentDescription = "${s.pageName} ${index + 1}", colorFilter = if (nightMode) androidx.compose.ui.graphics.ColorFilter.colorMatrix(invertColors) else null, modifier = Modifier.fillMaxSize().alpha(imageAlpha))
       } else {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(strokeWidth = 2.dp) }
       }

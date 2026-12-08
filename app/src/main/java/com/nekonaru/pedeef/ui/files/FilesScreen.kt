@@ -494,7 +494,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
             }
             var menu by remember(entry.file.path) { mutableStateOf(false) }
             Box {
-              IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = null) }
+              IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = s.more) }
               DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text(s.rename) }, leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }, onClick = { menu = false; renameTarget = entry; renameText = entry.name })
                 DropdownMenuItem(text = { Text(s.moveTo) }, leadingIcon = { Icon(Icons.Default.DriveFileMove, contentDescription = null) }, onClick = { menu = false; moveTarget = entry })

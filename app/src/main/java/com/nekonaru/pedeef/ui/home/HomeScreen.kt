@@ -284,6 +284,7 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
 private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, onOpen: (String) -> Unit, modifier: Modifier = Modifier, onTogglePin: () -> Unit) {
   val pinned = tool.id in pinnedIds
   val icon = toolIcon(tool.id)
+  val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
   val pinTint by animateColorAsState(
     if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
     label = "pinTint",
@@ -301,7 +302,10 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
           }
         }
-        IconButton(onClick = onTogglePin, modifier = Modifier.size(Dimens.TouchMin)) {
+        IconButton(onClick = {
+          haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+          onTogglePin()
+        }, modifier = Modifier.size(Dimens.TouchMin)) {
           Icon(
             if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
             contentDescription = if (pinned) (if (indonesian) "Lepas sematan" else "Unpin") else (if (indonesian) "Sematkan" else "Pin"),

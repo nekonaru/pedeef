@@ -309,9 +309,14 @@ class Strings(private val map: Map<String, String>) {
   val workflowSaved: String get() = map["workflowSaved"]!!
   val skipProcessed: String get() = map["skipProcessed"]!!
   val undoBatch: String get() = map["undoBatch"]!!
+
+  val moveUp: String get() = map["moveUp"]!!
+  val moveDown: String get() = map["moveDown"]!!
 }
 
 val En = Strings(mapOf(
+  "moveUp" to "Move up",
+  "moveDown" to "Move down",
   "dryRun" to "Dry run",
   "workflowName" to "Workflow name",
   "condition" to "Run this step when",
@@ -616,6 +621,8 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "moveUp" to "Naikkan",
+  "moveDown" to "Turunkan",
   "dryRun" to "Uji coba",
   "workflowName" to "Nama workflow",
   "condition" to "Jalankan langkah ini jika",
