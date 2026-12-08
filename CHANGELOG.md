@@ -2,6 +2,29 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v8.0.0
+
+Deep audit and optimization release: the existing features get smoother, more correct and more integrated, with no new tools.
+
+### Improvements
+
+- **Viewer toolbox.** Select text from a page, open web links from a sheet, swipe between pages at fit zoom, rotate a single page, and see a snippet of the current search match.
+- **Rendering.** The bitmap cache follows the device memory class, prefetching runs only while the page list is idle, and pages fade in as they arrive.
+- **Home.** Pinned tools can be reordered, sections show their tool counts, quick actions follow real usage, and recent files are cached until files change.
+- **Files and scanner.** Folder rows show the real file count, tag dots use their colors, and scan output is grouped by session.
+- **Responsiveness.** Remaining small JSON reads moved off the main thread, and the speech button no longer hangs when the speech engine fails.
+- **Supply chain.** CI verifies the gitleaks download checksum and the Gradle wrapper distribution is checksum pinned.
+- **Honest naming.** Compression output is marked best effort when the requested size is not reached.
+
+### Bug fixes
+
+- **Swipe paging:** swiping reads the current scroll position, so it keeps moving forward instead of returning to page 2.
+- **Recent files:** the cache respects the caller's limit and is not overwritten by a stale walk.
+- **Pins:** writes are serialized and atomic, so quick edits cannot lose the newest order.
+- **Viewer sheets:** link and text sheets reset between documents.
+- **Links:** only http and https links are opened; other schemes are copied instead.
+- **Text export:** unsupported characters are folded instead of crashing the tool.
+
 ## v7.1.0
 
 Audit and polish release: smoother rendering, correct file metadata and fewer main-thread stalls.
