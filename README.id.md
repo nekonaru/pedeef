@@ -183,6 +183,8 @@ Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, 
 | **Warna Tag** | Warnai tag untuk pengelompokan cepat. |
 | **Render Mulus** | Satu renderer halaman bersama, prefetch, dan bitmap tersimpan. |
 | **Daftar Reaktif** | Home dan Files menyegarkan diri saat file atau pemakaian berubah. |
+| **Toolbox Viewer** | Pilih teks halaman, buka tautan web, geser antarhalaman, dan putar halaman. |
+| **Sadar Memori** | Cache halaman mengikuti kelas memori perangkat, dengan prefetch saat diam. |
 
 ---
 
@@ -217,7 +219,7 @@ Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, 
 ### Opsi A: Unduh APK (paling mudah)
 
 1. Buka [rilis terbaru](https://github.com/nekonaru/pedeef/releases/latest).
-2. Unduh `pedeef-7.1.0.apk` (ditandatangani dengan key debug bawaan aplikasi).
+2. Unduh `pedeef-8.0.0.apk` (ditandatangani dengan key debug bawaan aplikasi).
 3. Ketuk file untuk memasang. Jika Android memperingatkan sumber tidak dikenal, izinkan pemasangan dari browser atau file manager.
 4. Buka Pedeef. Pada pemakaian pertama tab Files, izinkan akses file yang diminta supaya file-mu masuk ke Download/Pedeef.
 

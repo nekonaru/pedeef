@@ -2,6 +2,29 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v8.0.0
+
+Rilis audit dan optimalisasi mendalam: fitur yang ada jadi lebih mulus, lebih benar, dan lebih terintegrasi, tanpa alat baru.
+
+### Peningkatan
+
+- **Toolbox viewer.** Pilih teks halaman, buka tautan web dari lembar, geser antarhalaman saat pas layar, putar satu halaman, dan lihat potongan hasil pencarian.
+- **Render.** Cache bitmap mengikuti kelas memori perangkat, prefetch hanya saat daftar diam, dan halaman muncul dengan fade.
+- **Home.** Alat sematan bisa diurutkan, seksi menampilkan jumlah alat, aksi cepat mengikuti pemakaian nyata, dan file terbaru di-cache sampai file berubah.
+- **Files dan pemindai.** Baris folder menampilkan jumlah file sebenarnya, titik tag memakai warnanya, dan hasil pindai dikelompokkan per sesi.
+- **Responsivitas.** Sisa pembacaan JSON kecil dipindah dari main thread, dan tombol bicara tidak macet lagi saat mesin suara gagal.
+- **Supply chain.** CI memverifikasi checksum unduhan gitleaks dan distribusi Gradle wrapper di-pin checksum.
+- **Penamaan jujur.** Hasil kompresi ditandai best effort bila ukuran yang diminta tidak tercapai.
+
+### Perbaikan bug
+
+- **Geser halaman:** posisi gulir dibaca langsung, jadi geser terus maju dan tidak kembali ke halaman 2.
+- **File terbaru:** cache menghormati batas pemanggil dan tidak ditimpa hasil jelajah lama.
+- **Sematan:** penulisan diserialisasi dan atomik, jadi dua edit cepat tidak menghilangkan urutan terbaru.
+- **Lembar viewer:** lembar tautan dan teks direset antar dokumen.
+- **Tautan:** hanya tautan http dan https yang dibuka; skema lain disalin.
+- **Ekspor teks:** karakter yang tidak didukung dibuang, bukan membuat alat crash.
+
 ## v7.1.0
 
 Rilis audit dan penyempurnaan: render lebih mulus, metadata file yang benar, dan lebih sedikit proses yang tersendat di main thread.
