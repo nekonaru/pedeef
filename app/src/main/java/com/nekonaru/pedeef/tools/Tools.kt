@@ -199,7 +199,15 @@ val TOOLS: List<Tool> = listOf(
     opts = listOf(O.squeeze, O.quality, O.target),
   ) { files, o ->
     val b = files[0].bytes
-    listOf(Output("compressed", if (o.str("mode") == "size") compressToSize(b, o.str("targetMB")) else compress(b, o.str("quality").toIntOrNull() ?: 60)))
+    if (o.str("mode") != "size") {
+      listOf(Output("compressed", compress(b, o.str("quality").toIntOrNull() ?: 60)))
+    } else {
+      val out = compressToSize(b, o.str("targetMB"))
+      val target = ((o.str("targetMB").toFloatOrNull() ?: 2f) * 1024 * 1024).toLong()
+      // Never claim the requested size was reached when it was not.
+      val name = if (out.size > target) "compressed-best-effort" else "compressed"
+      listOf(Output(name, out))
+    }
   },
   Tool(
     "split", SECTION_COMBINE,
