@@ -26,6 +26,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Reorder
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
@@ -83,6 +87,7 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
   val pinnedIds by Pins.ids.collectAsState()
   var query by remember { mutableStateOf("") }
   var section by remember { mutableStateOf(-1) }
+  var showPinOrder by remember { mutableStateOf(false) }
   var history by remember { mutableStateOf(emptyList<String>()) }
   LaunchedEffect(Unit) {
     history = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SearchHistory.load(context) }
@@ -248,9 +253,10 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
           horizontalArrangement = Arrangement.spacedBy(8.dp),
           modifier = Modifier.horizontalScroll(rememberScrollState()),
         ) {
-          FilterChip(selected = section == -1, onClick = { section = -1 }, label = { Text(s.allTools) })
+          FilterChip(selected = section == -1, onClick = { section = -1 }, label = { Text("${s.allTools} ${TOOLS.size}") })
           SECTIONS.forEachIndexed { i, sec ->
-            FilterChip(selected = section == i, onClick = { section = i }, label = { Text(if (indonesian) sec.second.second else sec.second.first) })
+            val count = TOOLS.count { it.section == i }
+            FilterChip(selected = section == i, onClick = { section = i }, label = { Text("${if (indonesian) sec.second.second else sec.second.first} $count") })
           }
         }
       }
@@ -258,7 +264,12 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
 
     if (pinned.isNotEmpty()) {
       item(span = { GridItemSpan(maxLineSpan) }) {
-        Text(s.pinned.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(s.pinned.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f).padding(top = 6.dp, bottom = 2.dp))
+          IconButton(onClick = { showPinOrder = true }, modifier = Modifier.size(Dimens.TouchMin)) {
+            Icon(Icons.Default.Reorder, contentDescription = s.pinnedOrder, modifier = Modifier.size(Dimens.IconSm))
+          }
+        }
       }
       items(pinned, key = { "pin-${it.id}" }) { tool ->
         ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier, onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } })
@@ -277,6 +288,30 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
         ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier, onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } })
       }
     }
+  }
+
+  if (showPinOrder) {
+    androidx.compose.material3.AlertDialog(
+      onDismissRequest = { showPinOrder = false },
+      title = { Text(s.pinnedOrder) },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          pinnedIds.forEachIndexed { i, id ->
+            val pinnedTool = TOOLS.firstOrNull { it.id == id } ?: return@forEachIndexed
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text(pinnedTool.title(indonesian), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+              IconButton(onClick = { Pins.move(context, id, -1) }, enabled = i > 0) {
+                Icon(Icons.Default.KeyboardArrowUp, contentDescription = s.moveUp)
+              }
+              IconButton(onClick = { Pins.move(context, id, 1) }, enabled = i < pinnedIds.lastIndex) {
+                Icon(Icons.Default.KeyboardArrowDown, contentDescription = s.moveDown)
+              }
+            }
+          }
+        }
+      },
+      confirmButton = { androidx.compose.material3.TextButton(onClick = { showPinOrder = false }) { Text(s.ok) } },
+    )
   }
 }
 

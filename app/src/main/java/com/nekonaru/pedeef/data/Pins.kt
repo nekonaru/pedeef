@@ -21,4 +21,16 @@ object Pins {
     mutable.value = next
     runCatching { fileOf(appContext).writeText(next.joinToString("\n")) }
   }
+
+  /** Moves one pinned tool up or down in the list. */
+  fun move(appContext: android.content.Context, id: String, delta: Int) {
+    val current = mutable.value
+    val from = current.indexOf(id)
+    if (from < 0) return
+    val to = (from + delta).coerceIn(0, current.lastIndex)
+    if (to == from) return
+    val next = current.toMutableList().apply { add(to, removeAt(from)) }
+    mutable.value = next
+    runCatching { fileOf(appContext).writeText(next.joinToString("\n")) }
+  }
 }
