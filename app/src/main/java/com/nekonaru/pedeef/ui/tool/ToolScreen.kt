@@ -113,7 +113,8 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
     val pristine = defaults(tool.opts)
     if (opts != pristine) return@LaunchedEffect
     val saved = withContext(Dispatchers.IO) { ToolDefaults.load(context)[tool.id] }
-    if (!saved.isNullOrBlank()) {
+    // Re-check after the load: a tap during the read must win over the saved defaults.
+    if (!saved.isNullOrBlank() && opts == pristine) {
       runCatching { JsonObject(pristine + (Json.parseToJsonElement(saved) as JsonObject)) }.getOrNull()?.let { opts = it }
     }
   }

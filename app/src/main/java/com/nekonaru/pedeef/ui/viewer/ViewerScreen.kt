@@ -266,7 +266,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   LaunchedEffect(resumeKey) {
     readerBookmarks = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.UserBookmarks.pages(context, resumeKey) }
   }
-  var showLinks by remember { mutableStateOf(false) }
+  var showLinks by remember(payloadVersion) { mutableStateOf(false) }
   var webLinks by remember { mutableStateOf(emptyList<Pair<Int, String>>()) }
   var showSelect by remember(payloadVersion) { mutableStateOf(false) }
   var selectText by remember(payloadVersion) { mutableStateOf("") }
@@ -298,7 +298,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     if (!showLinks) return@LaunchedEffect
     webLinks = withContext(Dispatchers.Default) { runCatching { com.nekonaru.pedeef.engine.hyperlinksOf(working) }.getOrDefault(emptyList()) }
   }
-  LaunchedEffect(matches, matchIndex, session) {
+  LaunchedEffect(matches, matchIndex, session, query) {
     val m = matches ?: return@LaunchedEffect
     if (m.isEmpty()) { snippet = ""; return@LaunchedEffect }
     val page = m[matchIndex.coerceIn(0, m.lastIndex)]
@@ -432,6 +432,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   val currentPage = if (n > 0) (if (spread) firstVisible * 2 + 1 else firstVisible + 1).coerceIn(1, n) else 0
   LaunchedEffect(showSelect, currentPage) {
     if (!showSelect) return@LaunchedEffect
+    selectText = ""
     selectText = withContext(Dispatchers.Default) {
       runCatching {
         val tmp = session?.tempFile
@@ -615,7 +616,8 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
         }
         return@BoxWithConstraints
       }
-      // Scroll the pages horizontally when zoomed in; overlays stay pinned to the viewport.
+      // Scroll the pages horizontally only when zoomed in; overlays stay pinned to the viewport.
+      val pageScroll = rememberScrollState()
       Box(
         Modifier
           .fillMaxSize()
@@ -628,7 +630,11 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
               onHorizontalDrag = { _, amount -> drag += amount },
               onDragEnd = {
                 if (kotlin.math.abs(drag) > 80f) {
-                  val target = ((currentPage - 1) + if (drag < 0) 1 else -1).coerceIn(0, n - 1)
+                  // Read the live scroll index: the captured page would be stale after a manual scroll.
+                  val first = listState.firstVisibleItemIndex
+                  val base = if (spread) first * 2 else first
+                  val step = if (spread) 2 else 1
+                  val target = (base + if (drag < 0) step else -step).coerceIn(0, n - 1)
                   scrollToPage(target)
                 }
                 drag = 0f
@@ -636,7 +642,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
               onDragCancel = { drag = 0f },
             )
           }
-          .horizontalScroll(rememberScrollState()),
+          .then(if (zoomFactor > 1f) Modifier.horizontalScroll(pageScroll) else Modifier),
       ) {
         LazyColumn(
           state = listState,
@@ -730,8 +736,12 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
           Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.Xl, vertical = Dimens.Md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
               Text("${s.selectText}  -  ${s.pageName} $currentPage", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-              IconButton(onClick = { scrollToPage(currentPage - 2); poke() }, enabled = currentPage > 1) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = s.prevMatch) }
-              IconButton(onClick = { scrollToPage(currentPage); poke() }, enabled = currentPage < n) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = s.nextMatch) }
+              IconButton(onClick = {
+                scrollToPage((if (spread) currentPage - 3 else currentPage - 2).coerceAtLeast(0)); poke()
+              }, enabled = currentPage > 1) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = s.prevMatch) }
+              IconButton(onClick = {
+                scrollToPage((if (spread) currentPage + 1 else currentPage).coerceAtMost(n - 1)); poke()
+              }, enabled = if (spread) currentPage + 1 < n else currentPage < n) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = s.nextMatch) }
             }
             androidx.compose.foundation.text.selection.SelectionContainer {
               Text(

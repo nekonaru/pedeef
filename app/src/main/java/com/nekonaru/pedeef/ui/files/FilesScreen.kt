@@ -167,7 +167,12 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   var selectionMode by remember { mutableStateOf(false) }
   var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
   var starred by remember { mutableStateOf(emptySet<String>()) }
-  LaunchedEffect(Unit) { starred = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.Starred.load(context).toSet() } }
+  var starredTouched by remember { mutableStateOf(false) }
+  LaunchedEffect(Unit) {
+    val loaded = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.Starred.load(context).toSet() }
+    // A toggle during the read wins over the older disk snapshot.
+    if (!starredTouched) starred = loaded
+  }
   var showNewFolder by remember { mutableStateOf(false) }
   var renameTarget by remember { mutableStateOf<FileEntry?>(null) }
   var renameText by remember { mutableStateOf("") }
@@ -485,7 +490,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
               }
             }
             if (!entry.isDir) {
-              IconButton(onClick = { starred = com.nekonaru.pedeef.data.Starred.toggle(context, entry.file.absolutePath).toSet() }) {
+              IconButton(onClick = { starredTouched = true; starred = com.nekonaru.pedeef.data.Starred.toggle(context, entry.file.absolutePath).toSet() }) {
                 Icon(if (entry.file.absolutePath in starred) Icons.Default.Star else Icons.Default.StarBorder, contentDescription = if (entry.file.absolutePath in starred) s.unstar else s.star)
               }
               IconButton(onClick = { shareFile(entry) }) { Icon(Icons.Default.Share, contentDescription = s.share) }
