@@ -449,6 +449,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   val n = sizes?.size ?: 0
   val currentPage = if (n > 0) (if (spread) firstVisible * 2 + 1 else firstVisible + 1).coerceIn(1, n) else 0
   LaunchedEffect(firstVisible, spread, n) {
+    if (n <= 0) return@LaunchedEffect
     // Both pages of a pair are on screen, but never past the last page.
     val first = firstVisible * (if (spread) 2 else 1) + 1
     val second = first + 1

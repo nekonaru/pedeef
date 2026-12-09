@@ -49,6 +49,7 @@ import com.nekonaru.pedeef.data.FilesStore
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.engine.imagesToPdf
 import com.nekonaru.pedeef.engine.merge
+import com.nekonaru.pedeef.engine.readCapped
 import com.nekonaru.pedeef.engine.Named
 import com.nekonaru.pedeef.engine.ocrPdf
 import com.nekonaru.pedeef.tools.ToolContext
@@ -93,19 +94,7 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
     if (uri == null) return@rememberLauncherForActivityResult
     scope.launch {
       val picked = withContext(Dispatchers.IO) {
-        val data = context.contentResolver.openInputStream(uri)?.use { input ->
-          val buffer = java.io.ByteArrayOutputStream()
-          val chunk = ByteArray(64 * 1024)
-          var total = 0
-          val cap = 200L * 1024 * 1024
-          while (total < cap) {
-            val read = input.read(chunk)
-            if (read < 0) break
-            buffer.write(chunk, 0, read)
-            total += read
-          }
-          if (total >= cap && input.read() != -1) null else buffer.toByteArray()
-        } ?: return@withContext null
+        val data = context.contentResolver.openInputStream(uri)?.use { it.readCapped(200L * 1024 * 1024) } ?: return@withContext null
         val name = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
           val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
           if (c.moveToFirst() && idx >= 0) c.getString(idx) else "document.pdf"
@@ -158,7 +147,7 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
       busyLabel = s.buildingPdf
       error = null
       try {
-        val bytes = withContext(Dispatchers.IO) { pdfUri?.let { context.contentResolver.openInputStream(it)?.use { i -> i.readBytes() } } }
+        val bytes = withContext(Dispatchers.IO) { pdfUri?.let { context.contentResolver.openInputStream(it)?.use { i -> i.readCapped(200L * 1024 * 1024) } } }
         if (bytes == null) {
           error = s.scanFailed
           busy = false
@@ -185,7 +174,7 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
           var held = 0L
           for (uri in uris.take(20)) {
             val pair = context.contentResolver.openInputStream(uri)?.use { i ->
-              val b = i.readBytes()
+              val b = i.readCapped(200L * 1024 * 1024) ?: return@use null
               val name = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
                 val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
                 if (c.moveToFirst() && idx >= 0) c.getString(idx) else "image"

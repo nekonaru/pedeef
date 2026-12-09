@@ -82,6 +82,7 @@ import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.ui.kit.LocalSnackbar
 import com.nekonaru.pedeef.ui.kit.LocalSnackbarAction
 import com.nekonaru.pedeef.tools.ToolContext
+import com.nekonaru.pedeef.engine.readCapped
 import com.nekonaru.pedeef.ui.kit.rememberPageImage
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Button
@@ -272,7 +273,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
     if (entry.name.endsWith(".pdf", true)) {
       busy = true
       scope.launch {
-        val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.readBytes() }.getOrNull() }
+        val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() }
         busy = false
         if (bytes != null) onOpenViewer(bytes, entry.name)
       }
@@ -548,7 +549,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
                       previewBytes = null
                       previewFailed = false
                       scope.launch {
-                        val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.readBytes() }.getOrNull() }
+                        val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() }
                         // Ignore a late read when another file is being previewed now.
                         if (previewTarget == entry) {
                           if (bytes == null) previewFailed = true else previewBytes = bytes

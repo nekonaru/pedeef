@@ -56,8 +56,10 @@ object ReadingPositions {
   fun save(appContext: android.content.Context, key: String, page: Int) {
     if (page < 1) return
     val map = mapOf(appContext)
-    if (map[key] == page) return
-    map.remove(key) // re-insert to mark it as most recent
+    // Same page and already the newest entry: nothing to do. Otherwise re-insert to mark recency,
+    // so reopening a document at the same page still counts as the latest read.
+    if (map[key] == page && map.keys.lastOrNull() == key) return
+    map.remove(key)
     map[key] = page
     while (map.size > MAX) map.remove(map.keys.first())
     // Atomic write: never leave a half-written JSON behind on a kill.

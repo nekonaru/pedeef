@@ -71,6 +71,7 @@ import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.tools.SECTIONS
 import com.nekonaru.pedeef.tools.TOOLS
 import com.nekonaru.pedeef.tools.Tool
+import com.nekonaru.pedeef.engine.readCapped
 import com.nekonaru.pedeef.ui.theme.CaveatBrand
 import com.nekonaru.pedeef.ui.theme.Dimens
 import com.nekonaru.pedeef.ui.theme.toolIcon
@@ -249,7 +250,7 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
                   all.firstOrNull { it.name == name && (size == null || it.length() == size) }
                     ?: roots.asSequence().flatMap { r -> r.walkTopDown().take(5_000) }.firstOrNull { it.isFile && it.name == name }
                 } ?: return@launch
-                val bytes = withContext(Dispatchers.IO) { runCatching { target.readBytes() }.getOrNull() } ?: return@launch
+                val bytes = withContext(Dispatchers.IO) { runCatching { target.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() } ?: return@launch
                 onOpenViewer(bytes, target.name)
               }
             },

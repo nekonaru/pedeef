@@ -293,7 +293,8 @@ private fun ItemOverlay(item: SignItem, boxWidth: androidx.compose.ui.unit.Dp, b
       val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
       BitmapFactory.decodeFile(f.absolutePath, bounds)
       var sample = 1
-      while (bounds.outWidth / (sample * 2) >= 1024) sample *= 2
+      val longest = maxOf(bounds.outWidth, bounds.outHeight)
+      while (longest / (sample * 2) >= 1024) sample *= 2
       BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
     }
   }

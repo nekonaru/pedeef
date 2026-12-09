@@ -20,7 +20,9 @@ object FileTags {
   }.getOrDefault(emptyMap())
 
   private fun save(context: Context, map: Map<String, List<String>>) {
-    runCatching { writeAtomic(fileOf(context), json.encodeToString(map)) }
+    // Keep the newest 500 paths so the file cannot grow forever.
+    val capped = if (map.size > 500) map.entries.toList().takeLast(500).associate { it.key to it.value } else map
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(capped)) }
   }
 
   fun tagsFor(context: Context, path: String): List<String> = load(context)[path].orEmpty()

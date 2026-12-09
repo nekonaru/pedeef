@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import com.nekonaru.pedeef.data.FilesStore
 import com.nekonaru.pedeef.engine.Output
 import com.nekonaru.pedeef.engine.UserError
+import com.nekonaru.pedeef.engine.readCapped
 import com.nekonaru.pedeef.engine.mentionsEncrypt
 import com.nekonaru.pedeef.engine.unlockBytes
 import com.nekonaru.pedeef.i18n.Id
@@ -199,7 +200,16 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
     scope.launch {
       var failedReads = 0
       val out = withContext(Dispatchers.IO) {
-        uris.mapNotNull { uri -> readUri(context, uri).also { if (it == null) failedReads++ } }
+        // Running total: stop reading once the aggregate cap is reached, so peak memory stays bounded.
+        var total = 0L
+        val acc = ArrayList<PickedFile>()
+        for (uri in uris) {
+          if (total >= 256L * 1024 * 1024) { failedReads++; break }
+          val file = readUri(context, uri) ?: run { failedReads++; continue }
+          total += file.bytes.size
+          acc.add(file)
+        }
+        acc
       }
       error = if (failedReads > 0) s.fileTooLarge else null
       // Owner-password-only files open with the empty string; try that before prompting.
@@ -218,7 +228,16 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
     scope.launch {
       var failedReads = 0
       val out = withContext(Dispatchers.IO) {
-        uris.mapNotNull { uri -> readUri(context, uri).also { if (it == null) failedReads++ } }
+        // Running total: stop reading once the aggregate cap is reached, so peak memory stays bounded.
+        var total = 0L
+        val acc = ArrayList<PickedFile>()
+        for (uri in uris) {
+          if (total >= 256L * 1024 * 1024) { failedReads++; break }
+          val file = readUri(context, uri) ?: run { failedReads++; continue }
+          total += file.bytes.size
+          acc.add(file)
+        }
+        acc
       }
       error = if (failedReads > 0) s.fileTooLarge else null
       if (out.isNotEmpty()) addFiles(out)
@@ -318,7 +337,9 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
     scope.launch {
       val file = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "share").apply { mkdirs() }
-        File(dir, FilesStore.sanitizeName(o.name) + "." + o.ext).apply { writeBytes(o.bytes) }
+        // The extension comes from a user file name, so it is normalized before the path join.
+        val ext = o.ext.lowercase().filter { it.isLetterOrDigit() }.take(8).ifEmpty { "bin" }
+        File(dir, FilesStore.sanitizeName(o.name) + "." + ext).apply { writeBytes(o.bytes) }
       }
       val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", file)
       val intent = Intent(Intent.ACTION_SEND).apply {
@@ -630,19 +651,7 @@ private fun readUri(context: android.content.Context, uri: Uri): PickedFile? {
       if (c.moveToFirst() && idx >= 0) c.getString(idx) else null
     } ?: uri.lastPathSegment ?: "file"
     // Capped read: a hostile provider must not be able to hand us a giant file.
-    val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-      val buffer = java.io.ByteArrayOutputStream()
-      val chunk = ByteArray(64 * 1024)
-      var total = 0
-      val cap = 256L * 1024 * 1024
-      while (total < cap) {
-        val read = input.read(chunk)
-        if (read < 0) break
-        buffer.write(chunk, 0, read)
-        total += read
-      }
-      if (total >= cap && input.read() != -1) null else buffer.toByteArray()
-    } ?: return null
+    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readCapped(256L * 1024 * 1024) } ?: return null
     PickedFile(name, bytes)
   } catch (_: Exception) {
     null
