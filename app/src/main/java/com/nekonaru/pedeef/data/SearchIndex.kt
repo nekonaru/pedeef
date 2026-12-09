@@ -30,7 +30,15 @@ object SearchIndex {
   }.getOrDefault(emptyList())
 
   fun save(context: Context, items: List<IndexedDocument>) {
-    runCatching { writeAtomic(fileOf(context), json.encodeToString(items.takeLast(MAX_DOCS))) }
+    // Drop documents that no longer exist: extracted text must not outlive the file.
+    val alive = items.filter { File(it.path).exists() }.takeLast(MAX_DOCS)
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(alive)) }
+  }
+
+  /** Removes index entries for deleted files. */
+  fun remove(context: Context, paths: Set<String>) {
+    if (paths.isEmpty()) return
+    save(context, load(context).filterNot { it.path in paths })
   }
 
   fun clear(context: Context) {
@@ -68,10 +76,12 @@ object SearchIndex {
     val hits = ArrayList<IndexHit>()
     for (doc in load(context)) {
       doc.pages.forEachIndexed { page, text ->
-        val at = text.lowercase().indexOf(needle)
+        // Case-insensitive search on the original text: lowercasing can change string length
+        // (for example the Turkish dotted I), which would make the offsets invalid.
+        val at = text.indexOf(needle, ignoreCase = true)
         if (at >= 0) {
-          val start = (at - 40).coerceAtLeast(0)
-          val end = (at + needle.length + 80).coerceAtMost(text.length)
+          val start = (at - 40).coerceIn(0, text.length)
+          val end = (at + needle.length + 80).coerceIn(start, text.length)
           hits.add(IndexHit(doc.path, page + 1, text.substring(start, end).replace(Regex("\\s+"), " ").trim()))
           if (hits.size >= limit) return hits
         }

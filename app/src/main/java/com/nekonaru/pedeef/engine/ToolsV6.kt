@@ -75,14 +75,22 @@ fun removeFormFields(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
   doc.bytes()
 }
 
+/** One CSV cell: no line breaks, quoted, and never a spreadsheet formula. */
+private fun csvCell(value: String): String {
+  val clean = value.replace("\r", " ").replace("\n", " ")
+  val guarded = if (clean.isNotEmpty() && clean.first() in listOf('=', '+', '-', '@')) "'$clean" else clean
+  return "\"" + guarded.replace("\"", "\"\"") + "\""
+}
+
 fun exportAnnotations(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
   val rows = ArrayList<String>()
   rows.add("page,type,author,contents")
   for (i in 0 until doc.numberOfPages) {
     doc.getPage(i).annotations?.toList().orEmpty().forEach { a ->
-      val contents = (a.contents ?: "").replace("\"", "\"\"").replace("\n", " ")
+      val contents = a.contents ?: ""
       val author = runCatching { a.cosObject.getString(com.tom_roush.pdfbox.cos.COSName.T) }.getOrNull().orEmpty()
-      rows.add("${i + 1},${a.subtype},\"$author\",\"$contents\"")
+      // Every text field is escaped: a hostile PDF must not inject a formula or a new row.
+      rows.add("${i + 1},${csvCell(a.subtype ?: "")},${csvCell(author)},${csvCell(contents)}")
     }
   }
   if (rows.size == 1) fail("This PDF has no annotations.")

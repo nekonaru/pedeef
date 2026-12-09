@@ -24,7 +24,8 @@ object Signatures {
 
   fun add(context: Context, name: String, png: ByteArray): List<SavedSignature> {
     if (name.isBlank()) return load(context)
-    val id = "sig-${System.currentTimeMillis()}"
+    // A UUID: two saves in the same millisecond must not overwrite each other's PNG.
+    val id = "sig-${java.util.UUID.randomUUID()}"
     val file = File(dir(context), "$id.png")
     runCatching { file.writeBytes(png) }
     val next = (load(context) + SavedSignature(id, name.trim().take(30), file.absolutePath)).takeLast(MAX)

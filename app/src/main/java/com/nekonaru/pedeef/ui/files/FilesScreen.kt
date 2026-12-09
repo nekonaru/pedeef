@@ -359,6 +359,8 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
                     com.nekonaru.pedeef.data.RecycleBin.trashTo(context, root, source)?.let { it to parent }
                   }
                   val next = com.nekonaru.pedeef.data.Starred.remove(context, removed)
+          runCatching { com.nekonaru.pedeef.data.SearchIndex.remove(context, removed) }
+                  runCatching { com.nekonaru.pedeef.data.SearchIndex.remove(context, removed) }
                   withContext(Dispatchers.Main) {
                     starred = next.toSet(); selectionMode = false; selected = emptySet(); refreshTick++
                     if (trashed.isNotEmpty()) {
@@ -995,6 +997,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
           val trashed = com.nekonaru.pedeef.data.RecycleBin.trashTo(context, root, entry.file)
           com.nekonaru.pedeef.data.ActivityLog.add(context, "trash", entry.name)
           val next = com.nekonaru.pedeef.data.Starred.remove(context, removed)
+          runCatching { com.nekonaru.pedeef.data.SearchIndex.remove(context, removed) }
           withContext(Dispatchers.Main) {
             starred = next.toSet(); deleteTarget = null; refreshTick++
             if (trashed != null) {
