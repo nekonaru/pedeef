@@ -175,7 +175,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   val tagMap by androidx.compose.runtime.produceState<Map<String, List<String>>>(emptyMap(), com.nekonaru.pedeef.data.FileTags.version) {
     value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.FileTags.load(context) }
   }
-  val tagColors by androidx.compose.runtime.produceState<Map<String, String>>(emptyMap()) {
+  val tagColors by androidx.compose.runtime.produceState<Map<String, String>>(emptyMap(), com.nekonaru.pedeef.data.TagColors.version) {
     value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.TagColors.load(context) }
   }
   var selectionMode by remember { mutableStateOf(false) }

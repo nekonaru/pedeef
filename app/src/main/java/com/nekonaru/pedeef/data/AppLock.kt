@@ -21,7 +21,7 @@ object AppLock {
     if (pin.length !in 4..8 || !pin.all { it.isDigit() }) return false
     val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
     return runCatching {
-      fileOf(context).writeText("$salt\n${hash(pin, salt)}")
+      writeAtomic(fileOf(context), "$salt\n${hash(pin, salt)}")
       true
     }.getOrDefault(false)
   }

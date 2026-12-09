@@ -15,7 +15,7 @@ object Starred {
     val current = load(context)
     val next = if (path in current) current - path else current + path
     val capped = next.takeLast(MAX)
-    runCatching { fileOf(context).writeText(capped.joinToString("\n")) }
+    runCatching { writeAtomic(fileOf(context), capped.joinToString("\n")) }
     return capped
   }
 
@@ -23,13 +23,13 @@ object Starred {
   fun remove(context: android.content.Context, paths: Set<String>): List<String> {
     if (paths.isEmpty()) return load(context)
     val next = load(context).filterNot { it in paths }
-    runCatching { fileOf(context).writeText(next.joinToString("\n")) }
+    runCatching { writeAtomic(fileOf(context), next.joinToString("\n")) }
     return next
   }
 
   fun prune(context: android.content.Context, existing: Set<String>): List<String> {
     val next = load(context).filter { it in existing }
-    runCatching { fileOf(context).writeText(next.joinToString("\n")) }
+    runCatching { writeAtomic(fileOf(context), next.joinToString("\n")) }
     return next
   }
 }

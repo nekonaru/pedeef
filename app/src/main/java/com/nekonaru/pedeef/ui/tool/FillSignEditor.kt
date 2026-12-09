@@ -149,8 +149,10 @@ fun FillSignEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
       FilledTonalButton(onClick = { showSignaturePad = true }) { Icon(Icons.Default.Draw, contentDescription = null, modifier = Modifier.size(16.dp)); Text(if (indonesian) " TTD" else " Sign") }
       if (savedSignature.exists()) {
         FilledTonalButton(onClick = {
-          val b = BitmapFactory.decodeFile(savedSignature.absolutePath)
-          if (b != null) { pendingImage = b; pendingUri = savedSignature.absolutePath; pendingKind = "signature" }
+          pickerScope.launch {
+            val b = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { BitmapFactory.decodeFile(savedSignature.absolutePath) }
+            if (b != null) { pendingImage = b; pendingUri = savedSignature.absolutePath; pendingKind = "signature" }
+          }
         }) { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)); Text(if (indonesian) " TTD tersimpan" else " My signature") }
       }
       FilledTonalButton(onClick = { picturePicker.launch("image/*") }) { Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(16.dp)); Text(if (indonesian) " Gambar" else " Picture") }
@@ -286,7 +288,13 @@ private fun ItemOverlay(item: SignItem, boxWidth: androidx.compose.ui.unit.Dp, b
     value = null
     value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
       val f = File(uri)
-      if (f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
+      if (!f.exists()) return@withContext null
+      // Sampled decode: overlays are small on screen, full camera resolution is not needed.
+      val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      BitmapFactory.decodeFile(f.absolutePath, bounds)
+      var sample = 1
+      while (bounds.outWidth / (sample * 2) >= 1024) sample *= 2
+      BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
     }
   }
   val bmp = bitmap

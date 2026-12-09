@@ -22,10 +22,10 @@ object ActivityLog {
   fun add(context: Context, action: String, target: String) {
     val entry = ActivityEntry("${System.currentTimeMillis()}", action, target.take(160), System.currentTimeMillis())
     val next = (listOf(entry) + load(context)).take(MAX)
-    runCatching { fileOf(context).writeText(json.encodeToString(next)) }
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }
   }
 
   fun clear(context: Context) {
-    runCatching { fileOf(context).writeText("[]") }
+    runCatching { writeAtomic(fileOf(context), "[]") }
   }
 }

@@ -238,7 +238,8 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
           Surface(
             onClick = {
               scope.launch {
-                val entry = recent.firstOrNull { it.name == name } ?: return@launch
+                val size = key.substringAfterLast("#").toLongOrNull()
+                val entry = recent.firstOrNull { it.name == name && (size == null || it.size == size) } ?: return@launch
                 val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.readBytes() }.getOrNull() } ?: return@launch
                 onOpenViewer(bytes, entry.name)
               }

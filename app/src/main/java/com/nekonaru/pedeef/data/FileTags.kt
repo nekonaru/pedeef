@@ -20,7 +20,7 @@ object FileTags {
   }.getOrDefault(emptyMap())
 
   private fun save(context: Context, map: Map<String, List<String>>) {
-    runCatching { fileOf(context).writeText(json.encodeToString(map)) }
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(map)) }
   }
 
   fun tagsFor(context: Context, path: String): List<String> = load(context)[path].orEmpty()

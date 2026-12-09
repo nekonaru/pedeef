@@ -19,10 +19,10 @@ object BatchState {
   }.getOrDefault(BatchStateData())
 
   fun save(context: Context, state: BatchStateData) {
-    runCatching { fileOf(context).writeText(json.encodeToString(state)) }
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(state)) }
   }
 
   fun clear(context: Context) {
-    runCatching { fileOf(context).writeText(json.encodeToString(BatchStateData())) }
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(BatchStateData())) }
   }
 }

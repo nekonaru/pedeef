@@ -15,11 +15,11 @@ object SearchHistory {
     val q = query.trim()
     if (q.isEmpty()) return load(context)
     val next = (listOf(q) + load(context).filterNot { it.equals(q, true) }).distinct().take(MAX)
-    runCatching { fileOf(context).writeText(next.joinToString("\n")) }
+    runCatching { writeAtomic(fileOf(context), next.joinToString("\n")) }
     return next
   }
 
   fun clear(context: android.content.Context) {
-    runCatching { fileOf(context).writeText("") }
+    runCatching { writeAtomic(fileOf(context), "") }
   }
 }

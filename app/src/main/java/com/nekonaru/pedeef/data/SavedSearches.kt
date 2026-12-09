@@ -21,13 +21,13 @@ object SavedSearches {
 
   fun add(context: Context, item: SavedSearch): List<SavedSearch> {
     val next = (load(context).filterNot { it.id == item.id } + item).takeLast(MAX)
-    runCatching { fileOf(context).writeText(json.encodeToString(next)) }
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }
     return next
   }
 
   fun remove(context: Context, id: String): List<SavedSearch> {
     val next = load(context).filterNot { it.id == id }
-    runCatching { fileOf(context).writeText(json.encodeToString(next)) }
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }
     return next
   }
 }
