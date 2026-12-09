@@ -47,6 +47,7 @@ import com.nekonaru.pedeef.i18n.Strings
 import com.nekonaru.pedeef.ui.files.FilesScreen
 import com.nekonaru.pedeef.ui.home.HomeScreen
 import com.nekonaru.pedeef.ui.kit.LocalSnackbar
+import com.nekonaru.pedeef.ui.kit.LocalSnackbarAction
 import com.nekonaru.pedeef.ui.scan.ScannerScreen
 import com.nekonaru.pedeef.ui.settings.SettingsScreen
 import com.nekonaru.pedeef.ui.tool.ToolScreen
@@ -176,6 +177,13 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
   val showMessage: (String) -> Unit = { message ->
     scope.launch { snackbarHostState.currentSnackbarData?.dismiss(); snackbarHostState.showSnackbar(message) }
   }
+  val showAction: (String, String, () -> Unit) -> Unit = { message, label, action ->
+    scope.launch {
+      snackbarHostState.currentSnackbarData?.dismiss()
+      val result = snackbarHostState.showSnackbar(message, actionLabel = label, duration = androidx.compose.material3.SnackbarDuration.Short)
+      if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) action()
+    }
+  }
   fun openViewer(bytes: ByteArray, name: String, persisted: Boolean = true) {
     ViewerPayload.set(bytes, name, persisted)
     nav.navigate("viewer")
@@ -195,7 +203,7 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
       nav.navigate(target)
     }
   }
-  CompositionLocalProvider(LocalSnackbar provides showMessage) {
+  CompositionLocalProvider(LocalSnackbar provides showMessage, LocalSnackbarAction provides showAction) {
   androidx.compose.material3.Scaffold(
     modifier = Modifier.safeDrawingPadding(),
     snackbarHost = { SnackbarHost(snackbarHostState) },

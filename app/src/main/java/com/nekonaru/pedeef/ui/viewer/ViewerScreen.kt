@@ -192,7 +192,10 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   var pagesSeen by remember(payloadVersion) { mutableStateOf(setOf<Int>()) }
   var rotations by remember(payloadVersion) { mutableStateOf(mapOf<Int, Int>()) }
   val firstVisible by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex } }
-  LaunchedEffect(firstVisible) { pagesSeen = pagesSeen + (firstVisible + 1) }
+  LaunchedEffect(firstVisible, spread) {
+    // In spread mode both pages of the pair are on screen.
+    pagesSeen = pagesSeen + (firstVisible * (if (spread) 2 else 1) + 1) + if (spread) setOf(firstVisible * 2 + 2) else emptySet()
+  }
 
   val bytes = payload
   if (bytes == null) {
@@ -251,7 +254,8 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   var nightOverride by remember { mutableStateOf<Boolean?>(null) }
   val effectiveNight = nightOverride ?: (nightMode || scheduledNight)
 
-  val session = rememberPdfSession(working, ToolContext.cacheDir, "viewer")
+  var sessionFailed by remember(working) { mutableStateOf(false) }
+  val session = rememberPdfSession(working, ToolContext.cacheDir, "viewer") { sessionFailed = true }
   val density = LocalDensity.current.density
   val sizesState = produceState<PageSizes?>(initialValue = null, session) {
     value = null
@@ -289,6 +293,17 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     kotlinx.coroutines.delay(600)
     val page = if (spread) firstVisible * 2 + 1 else firstVisible + 1
     if (page >= 1) withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingPositions.save(context, resumeKey, page) }
+  }
+  val spreadNow by androidx.compose.runtime.rememberUpdatedState(spread)
+  val resumedNow by androidx.compose.runtime.rememberUpdatedState(resumed)
+  androidx.compose.runtime.DisposableEffect(Unit) {
+    onDispose {
+      // Leaving quickly beats the 600 ms debounce, so the last page is saved here too.
+      if (resumedNow) {
+        val page = if (spreadNow) listState.firstVisibleItemIndex * 2 + 1 else listState.firstVisibleItemIndex + 1
+        com.nekonaru.pedeef.data.ReadingPositions.save(context, resumeKey, page)
+      }
+    }
   }
 
   LaunchedEffect(matches) {
@@ -595,7 +610,9 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
         .background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
       val viewport = maxWidth
-      val pageWidthPx = com.nekonaru.pedeef.ui.kit.RenderMath.targetPageWidth(viewport.value, zoomFactor, density)
+      // Two pages share the width in spread mode.
+      val pageViewport = if (spread) viewport / 2 else viewport
+      val pageWidthPx = com.nekonaru.pedeef.ui.kit.RenderMath.targetPageWidth(pageViewport.value, zoomFactor, density)
       // Warm the cache for the pages just outside the viewport so scrolling does not wait on a render.
       LaunchedEffect(firstVisible, session, pageWidthPx, spread, n, listState.isScrollInProgress) {
         val s = session ?: return@LaunchedEffect
@@ -610,7 +627,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
         s.prefetch(around.filter { it in 0 until n }, pageWidthPx)
       }
       if (sizes == null) {
-        if (sizesFailed) {
+        if (sizesFailed || sessionFailed) {
           Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.Center) {
             Text(s.cannotOpenPdf)
             TextButton(onClick = onBack) { Text(s.back) }
@@ -657,12 +674,12 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
           if (spread) {
             items((sizes.size + 1) / 2) { pair ->
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PageItem(session, pair * 2, sizes[pair * 2], viewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2) == true, highlights?.get(pair * 2) ?: emptyList(), effectiveNight, rotations[pair * 2] ?: 0)
-                if (pair * 2 + 1 < sizes.size) PageItem(session, pair * 2 + 1, sizes[pair * 2 + 1], viewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2 + 1) == true, highlights?.get(pair * 2 + 1) ?: emptyList(), effectiveNight, rotations[pair * 2 + 1] ?: 0)
+                PageItem(session, pair * 2, sizes[pair * 2], pageViewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2) == true, highlights?.get(pair * 2) ?: emptyList(), effectiveNight, rotations[pair * 2] ?: 0)
+                if (pair * 2 + 1 < sizes.size) PageItem(session, pair * 2 + 1, sizes[pair * 2 + 1], pageViewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2 + 1) == true, highlights?.get(pair * 2 + 1) ?: emptyList(), effectiveNight, rotations[pair * 2 + 1] ?: 0)
               }
             }
           } else {
-            items(sizes.size) { i -> PageItem(session, i, sizes[i], viewport, zoomFactor, pageWidthPx, matches?.contains(i) == true, highlights?.get(i) ?: emptyList(), effectiveNight, rotations[i] ?: 0) }
+            items(sizes.size) { i -> PageItem(session, i, sizes[i], pageViewport, zoomFactor, pageWidthPx, matches?.contains(i) == true, highlights?.get(i) ?: emptyList(), effectiveNight, rotations[i] ?: 0) }
           }
         }
       }

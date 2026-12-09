@@ -202,7 +202,8 @@ fun splitByTextRegex(name: String, bytes: ByteArray, pattern: String): List<Outp
   val text = extractText(bytes)
   val parts = regex.split(text).filter { it.isNotBlank() }
   if (parts.size < 2) fail("That pattern did not split the document.")
-  return parts.mapIndexed { i, part -> Output("$name-part-${i + 1}", textToPdf(part.take(8000), "A4", 11)) }
+  // The whole part goes in: textToPdf already paginates, so nothing is silently dropped.
+  return parts.mapIndexed { i, part -> Output("$name-part-${i + 1}", textToPdf(part, "A4", 11)) }
 }
 
 fun removePagesByPhrase(bytes: ByteArray, phrase: String, cacheDir: File): ByteArray {
@@ -259,10 +260,16 @@ fun zipToPdf(zipBytes: ByteArray): ByteArray {
         if (!tooLarge) runCatching { decodeScaled(buffer.toByteArray()) }.getOrNull()?.let { images.add(entry.name to it) }
       }
       entry = zip.nextEntry
+      if (images.size >= 50) break
     }
   }
   if (images.isEmpty()) fail("No images were found in that ZIP.")
-  return imagesToPdf(images)
+  try {
+    return imagesToPdf(images)
+  } finally {
+    // The PDF owns its own copies, so the decoded bitmaps can go immediately.
+    images.forEach { it.second.recycle() }
+  }
 }
 
 fun exportAttachmentsZip(name: String, bytes: ByteArray): ByteArray {

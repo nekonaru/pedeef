@@ -80,6 +80,7 @@ import com.nekonaru.pedeef.data.FileEntry
 import com.nekonaru.pedeef.data.PublicFiles
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.ui.kit.LocalSnackbar
+import com.nekonaru.pedeef.ui.kit.LocalSnackbarAction
 import com.nekonaru.pedeef.tools.ToolContext
 import com.nekonaru.pedeef.ui.kit.rememberPageImage
 import androidx.compose.material3.ModalBottomSheet
@@ -115,6 +116,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val showMessage = LocalSnackbar.current ?: { _: String -> Unit }
+  val showAction = LocalSnackbarAction.current
   val privateRoot = remember { FilesStore.root(context) }
   var granted by remember { mutableStateOf(PublicFiles.hasAccess(context)) }
   var usePrivate by remember { mutableStateOf(false) }
@@ -335,14 +337,27 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
             if (selectionMode) {
               IconButton(onClick = { selected = if (selected.size == items?.size) emptySet() else (items ?: emptyList()).map { it.file.absolutePath }.toSet() }) { Icon(Icons.Default.SelectAll, contentDescription = s.selectAll) }
               IconButton(onClick = {
+                val chosen = selected
                 scope.launch(Dispatchers.IO) {
-                  val removed = selected.flatMap { path ->
+                  val removed = chosen.flatMap { path ->
                     val target = java.io.File(path)
                     if (target.isDirectory) target.walkTopDown().filter { it.isFile }.map { it.absolutePath }.toList() else listOf(path)
                   }.toSet()
-                  selected.forEach { path -> runCatching { java.io.File(path) }.getOrNull()?.let { com.nekonaru.pedeef.data.RecycleBin.trash(context, root, it) } }
+                  val trashed = chosen.mapNotNull { path ->
+                    runCatching { java.io.File(path) }.getOrNull()?.let { com.nekonaru.pedeef.data.RecycleBin.trashTo(context, root, it) }
+                  }
                   val next = com.nekonaru.pedeef.data.Starred.remove(context, removed)
-                  withContext(Dispatchers.Main) { starred = next.toSet(); selectionMode = false; selected = emptySet(); refreshTick++ }
+                  withContext(Dispatchers.Main) {
+                    starred = next.toSet(); selectionMode = false; selected = emptySet(); refreshTick++
+                    if (trashed.isNotEmpty()) {
+                      showAction?.invoke(s.recycleBin, s.restore) {
+                        scope.launch(Dispatchers.IO) {
+                          trashed.forEach { com.nekonaru.pedeef.data.RecycleBin.restore(context, root, it) }
+                          withContext(Dispatchers.Main) { refreshTick++ }
+                        }
+                      }
+                    }
+                  }
                 }
               }) { Icon(Icons.Default.Delete, contentDescription = s.delete) }
             }
@@ -502,7 +517,13 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
               }
             }
             if (!entry.isDir) {
-              IconButton(onClick = { starredTouched = true; starred = com.nekonaru.pedeef.data.Starred.toggle(context, entry.file.absolutePath).toSet() }) {
+              IconButton(onClick = {
+                starredTouched = true
+                scope.launch(Dispatchers.IO) {
+                  val next = com.nekonaru.pedeef.data.Starred.toggle(context, entry.file.absolutePath).toSet()
+                  withContext(Dispatchers.Main) { starred = next }
+                }
+              }) {
                 Icon(if (entry.file.absolutePath in starred) Icons.Default.Star else Icons.Default.StarBorder, contentDescription = if (entry.file.absolutePath in starred) s.unstar else s.star)
               }
               IconButton(onClick = { shareFile(entry) }) { Icon(Icons.Default.Share, contentDescription = s.share) }
@@ -547,9 +568,12 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       text = { OutlinedTextField(value = name, onValueChange = { name = it }, placeholder = { Text(s.folderName) }, singleLine = true) },
       confirmButton = {
         TextButton(onClick = {
-          runCatching { FilesStore.createFolder(root, currentDir, name) }
+          val folderName = name
           showNewFolder = false
-          refreshTick++
+          scope.launch(Dispatchers.IO) {
+            runCatching { FilesStore.createFolder(root, currentDir, folderName) }
+            withContext(Dispatchers.Main) { refreshTick++ }
+          }
         }) { Text(s.ok) }
       },
       dismissButton = { TextButton(onClick = { showNewFolder = false }) { Text(s.cancel) } },
@@ -688,10 +712,15 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       },
       confirmButton = {
         TextButton(onClick = {
-          selected.forEach { path -> com.nekonaru.pedeef.data.FileTags.toggle(context, path, tagInput) }
+          val tag = tagInput
+          val paths = selected
           showTags = false
           tagInput = ""
-          showMessage(s.done)
+          scope.launch(Dispatchers.IO) {
+            // One load and one write for the whole selection.
+            com.nekonaru.pedeef.data.FileTags.addTo(context, paths, tag)
+            withContext(Dispatchers.Main) { showMessage(s.done) }
+          }
         }) { Text(s.addTag) }
       },
       dismissButton = { TextButton(onClick = { showTags = false }) { Text(s.cancel) } },
@@ -851,8 +880,14 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       },
       confirmButton = {
         TextButton(onClick = {
-          val err = runCatching { FilesStore.rename(root, entry, renameText) }.exceptionOrNull(); if (err == null) com.nekonaru.pedeef.data.ActivityLog.add(context, "rename", renameText)
-          if (err != null) renameError = s.genericError else { renameTarget = null; renameError = null; refreshTick++ }
+          val newName = renameText
+          scope.launch(Dispatchers.IO) {
+            val err = runCatching { FilesStore.rename(root, entry, newName) }.exceptionOrNull()
+            if (err == null) com.nekonaru.pedeef.data.ActivityLog.add(context, "rename", newName)
+            withContext(Dispatchers.Main) {
+              if (err != null) renameError = s.genericError else { renameTarget = null; renameError = null; refreshTick++ }
+            }
+          }
         }) { Text(s.ok) }
       },
       dismissButton = { TextButton(onClick = { renameTarget = null }) { Text(s.cancel) } },
@@ -874,9 +909,20 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
           } else {
             setOf(entry.file.absolutePath)
           }
-          runCatching { com.nekonaru.pedeef.data.RecycleBin.trash(context, root, entry.file) }; com.nekonaru.pedeef.data.ActivityLog.add(context, "trash", entry.name)
+          val trashed = com.nekonaru.pedeef.data.RecycleBin.trashTo(context, root, entry.file)
+          com.nekonaru.pedeef.data.ActivityLog.add(context, "trash", entry.name)
           val next = com.nekonaru.pedeef.data.Starred.remove(context, removed)
-          withContext(Dispatchers.Main) { starred = next.toSet(); deleteTarget = null; refreshTick++ }
+          withContext(Dispatchers.Main) {
+            starred = next.toSet(); deleteTarget = null; refreshTick++
+            if (trashed != null) {
+              showAction?.invoke(s.recycleBin, s.restore) {
+                scope.launch(Dispatchers.IO) {
+                  com.nekonaru.pedeef.data.RecycleBin.restore(context, root, trashed)
+                  withContext(Dispatchers.Main) { refreshTick++ }
+                }
+              }
+            }
+          }
         }
       },
       onDismiss = { deleteTarget = null },
@@ -893,8 +939,12 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
           folders.forEach { f ->
             val rel = if (f == root) s.filesTitle else relPath(root, f).ifEmpty { s.filesTitle }
             Text(rel, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable {
-              val err = runCatching { FilesStore.moveTo(root, entry, f) }.exceptionOrNull()
-              if (err != null) moveError = s.genericError else { moveTarget = null; refreshTick++ }
+              scope.launch(Dispatchers.IO) {
+                val err = runCatching { FilesStore.moveTo(root, entry, f) }.exceptionOrNull()
+                withContext(Dispatchers.Main) {
+                  if (err != null) moveError = s.genericError else { moveTarget = null; refreshTick++ }
+                }
+              }
             }.padding(10.dp))
           }
           moveError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }

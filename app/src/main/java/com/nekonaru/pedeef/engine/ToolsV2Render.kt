@@ -71,11 +71,16 @@ fun pdfToLongImage(bytes: ByteArray, cacheDir: java.io.File, width: Int = 1000):
   try {
     android.os.ParcelFileDescriptor.open(tmp, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
       PdfRenderer(fd).use { r ->
+        if (r.pageCount < 1) fail("This document has no pages.")
+        var plannedHeight = 0L
         for (i in 0 until r.pageCount) {
           r.openPage(i).use { page ->
             val scale = minOf(width.toFloat() / maxOf(1, page.width), 3f)
             val w = maxOf(1, (page.width * scale).toInt())
             val h = maxOf(1, (page.height * scale).toInt())
+            // Check before allocating: a long document must fail early, not after an OOM.
+            plannedHeight += h
+            if (plannedHeight > 16000 || w > 16000) fail("Document is too tall or wide for one image. Lower the resolution or split it.")
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
             bmp.eraseColor(Color.WHITE)
             page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -86,7 +91,6 @@ fun pdfToLongImage(bytes: ByteArray, cacheDir: java.io.File, width: Int = 1000):
     }
     val w = parts.maxOf { it.width }
     val h = parts.sumOf { it.height }
-    if (h > 16000 || w > 16000) fail("Document is too tall or wide for one image. Lower the resolution or split it.")
     val result = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
     val canvas = Canvas(result)
     var y = 0
@@ -104,19 +108,29 @@ fun pdfToLongImage(bytes: ByteArray, cacheDir: java.io.File, width: Int = 1000):
 fun imagesToLongImage(images: List<Named>, width: Int = 1000): ByteArray {
   val parts = ArrayList<Bitmap>()
   try {
+    var plannedHeight = 0L
     for (f in images) {
-      val raw = runCatching { BitmapFactory.decodeByteArray(f.bytes, 0, f.bytes.size) }.getOrNull() ?: continue
+      // Sampled decode: a 50 MP photo must not be held at full size.
+      val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      runCatching { BitmapFactory.decodeByteArray(f.bytes, 0, f.bytes.size, bounds) }
+      if (bounds.outWidth <= 0 || bounds.outHeight <= 0) continue
+      var sample = 1
+      while (bounds.outWidth / (sample * 2) >= width) sample *= 2
+      val raw = runCatching {
+        BitmapFactory.decodeByteArray(f.bytes, 0, f.bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+      }.getOrNull() ?: continue
       val scale = minOf(width.toFloat() / raw.width, 3f)
       val bmp = Bitmap.createBitmap(maxOf(1, (raw.width * scale).toInt()), maxOf(1, (raw.height * scale).toInt()), Bitmap.Config.RGB_565)
       val c = Canvas(bmp)
       c.drawBitmap(raw, null, android.graphics.RectF(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat()), null)
       raw.recycle()
+      plannedHeight += bmp.height
+      if (plannedHeight > 16000) { bmp.recycle(); fail("Images are too large for one canvas.") }
       parts.add(bmp)
     }
     if (parts.isEmpty()) fail("No readable images found.")
     val w = parts.maxOf { it.width }
     val h = parts.sumOf { it.height }
-    if (h > 16000 || w > 16000) fail("Images are too large for one canvas.")
     val result = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
     val canvas = Canvas(result)
     var y = 0

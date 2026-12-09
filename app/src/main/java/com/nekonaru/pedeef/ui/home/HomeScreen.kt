@@ -385,7 +385,7 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
 
 @Composable
 private fun RecentCard(entry: com.nekonaru.pedeef.data.FileEntry, onClick: () -> Unit) {
-  val date = remember { java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault()).format(java.util.Date(entry.modified)) }
+  val date = remember(entry.modified) { java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault()).format(java.util.Date(entry.modified)) }
   Surface(
     onClick = onClick,
     shape = RoundedCornerShape(Dimens.CardRadiusSm),

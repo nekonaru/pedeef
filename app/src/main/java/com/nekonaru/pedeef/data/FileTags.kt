@@ -35,6 +35,21 @@ object FileTags {
     return map[path]!!
   }
 
+  /** Applies one tag to many paths with a single load and write. */
+  fun addTo(context: Context, paths: Collection<String>, tag: String): Map<String, List<String>> {
+    val clean = tag.trim().take(24)
+    if (clean.isEmpty() || paths.isEmpty()) return load(context)
+    val map = load(context).toMutableMap()
+    paths.forEach { path ->
+      val next = map[path].orEmpty().toMutableList()
+      if (clean !in next) next.add(clean)
+      map[path] = next.take(8)
+    }
+    save(context, map)
+    versionState.intValue++
+    return map
+  }
+
   fun allTags(context: Context): List<String> =
     load(context).values.flatten().distinct().sorted()
 

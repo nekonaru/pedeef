@@ -101,7 +101,7 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
   val context = LocalContext.current
   val tool = toolById(toolId)
   if (tool == null) {
-    onBack()
+    LaunchedEffect(toolId) { onBack() }
     return
   }
   val scope = rememberCoroutineScope()
@@ -185,6 +185,11 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
     val next = when {
       append || merge -> picked + new
       else -> new.take(1)
+    }
+    // Reject here, before the bytes are held, not later in run().
+    if (next.sumOf { it.bytes.size.toLong() } > 256L * 1024 * 1024) {
+      error = s.fileTooLarge
+      return
     }
     picked = next
     results = null
@@ -348,7 +353,15 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
         when {
         picked.isEmpty() -> OutlinedButton(onClick = { pick() }, modifier = Modifier.fillMaxWidth()) {
           Icon(if (tool.input == Input.Images) Icons.Default.Image else Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
-          Text(if (tool.input == Input.Images) s.pickImages else s.pickFiles, Modifier.padding(start = 8.dp))
+          Text(
+            when (tool.input) {
+              Input.Images -> s.pickImages
+              Input.Pdfs, Input.Pdf -> s.pickFiles
+              Input.Any -> if (indonesian) "Pilih file" else "Pick files"
+              Input.None -> s.pickFiles
+            },
+            Modifier.padding(start = 8.dp),
+          )
         }
         else -> {
           Row(verticalAlignment = Alignment.CenterVertically) {
@@ -608,7 +621,20 @@ private fun readUri(context: android.content.Context, uri: Uri): PickedFile? {
       val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
       if (c.moveToFirst() && idx >= 0) c.getString(idx) else null
     } ?: uri.lastPathSegment ?: "file"
-    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+    // Capped read: a hostile provider must not be able to hand us a giant file.
+    val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+      val buffer = java.io.ByteArrayOutputStream()
+      val chunk = ByteArray(64 * 1024)
+      var total = 0
+      val cap = 256L * 1024 * 1024
+      while (total < cap) {
+        val read = input.read(chunk)
+        if (read < 0) break
+        buffer.write(chunk, 0, read)
+        total += read
+      }
+      if (total >= cap && input.read() != -1) null else buffer.toByteArray()
+    } ?: return null
     PickedFile(name, bytes)
   } catch (_: Exception) {
     null

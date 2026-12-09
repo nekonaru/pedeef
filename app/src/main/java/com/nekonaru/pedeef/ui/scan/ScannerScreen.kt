@@ -175,8 +175,10 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
       error = null
       try {
         val images = withContext(Dispatchers.IO) {
-          uris.mapNotNull { uri ->
-            context.contentResolver.openInputStream(uri)?.use { i ->
+          val out = ArrayList<Pair<String, Bitmap>>()
+          var held = 0L
+          for (uri in uris.take(20)) {
+            val pair = context.contentResolver.openInputStream(uri)?.use { i ->
               val b = i.readBytes()
               val name = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
                 val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
@@ -184,7 +186,14 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
               } ?: "image"
               name to com.nekonaru.pedeef.engine.decodeScaled(b)
             }
+            if (pair != null) {
+              // Cap total decoded memory: 20 full photos would be hundreds of MB.
+              if (held + pair.second.byteCount > 128L * 1024 * 1024) { pair.second.recycle(); break }
+              held += pair.second.byteCount
+              out.add(pair)
+            }
           }
+          out
         }
         if (images.isEmpty()) error = s.scanFailed else pendingImages = images
         withContext(Dispatchers.Main) { busy = false }

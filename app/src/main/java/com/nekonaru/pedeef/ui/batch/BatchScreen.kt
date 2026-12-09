@@ -103,8 +103,10 @@ fun BatchScreen(onBack: () -> Unit) {
       OutlinedButton(onClick = { showSaveRecipe = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(s.saveRecipe) }
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
         OutlinedButton(onClick = {
-          batchState = com.nekonaru.pedeef.data.BatchState.load(context)
-          resumeRequested = true
+          scope.launch {
+            batchState = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.BatchState.load(context) }
+            resumeRequested = true
+          }
         }, modifier = Modifier.weight(1f)) { Text(s.resumeBatch, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         OutlinedButton(onClick = {
           scope.launch {
@@ -152,18 +154,24 @@ fun BatchScreen(onBack: () -> Unit) {
                     }
                   },
                   onState = { folder, index ->
+                    // Disk stays on IO; only the in-memory state is published on Main.
+                    com.nekonaru.pedeef.data.BatchState.save(context, com.nekonaru.pedeef.data.BatchStateData(folder, index))
                     withContext(Dispatchers.Main) {
                       batchState = com.nekonaru.pedeef.data.BatchStateData(folder, index)
-                      com.nekonaru.pedeef.data.BatchState.save(context, batchState)
                     }
                   },
                   isCancelled = { cancelled },
                 )
               }
               progress = result
-              done = true
-              com.nekonaru.pedeef.data.BatchState.clear(context)
-              batchState = com.nekonaru.pedeef.data.BatchStateData()
+              if (cancelled) {
+                // Keep the resume point after a stop, so Resume can continue where it ended.
+                done = false
+              } else {
+                done = true
+                com.nekonaru.pedeef.data.BatchState.clear(context)
+                batchState = com.nekonaru.pedeef.data.BatchStateData()
+              }
             } catch (_: Throwable) {
               progress = s.genericError
               done = false

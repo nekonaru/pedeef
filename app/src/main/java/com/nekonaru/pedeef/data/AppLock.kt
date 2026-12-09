@@ -56,5 +56,7 @@ object AppLock {
 
   fun clear(context: Context) {
     runCatching { fileOf(context).delete() }
+    // The failed-attempt lockout must not survive a PIN reset.
+    runCatching { attemptsFile(context).delete() }
   }
 }
