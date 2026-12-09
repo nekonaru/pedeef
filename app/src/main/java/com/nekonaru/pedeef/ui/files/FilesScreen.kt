@@ -164,6 +164,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   var copyTarget by remember { mutableStateOf<java.io.File?>(null) }
   var previewTarget by remember { mutableStateOf<FileEntry?>(null) }
   var previewBytes by remember { mutableStateOf<ByteArray?>(null) }
+  var previewFailed by remember { mutableStateOf(false) }
   var copyFolders by remember { mutableStateOf<List<java.io.File>>(emptyList()) }
   LaunchedEffect(copyTarget) {
     if (copyTarget == null) return@LaunchedEffect
@@ -343,17 +344,20 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
                     val target = java.io.File(path)
                     if (target.isDirectory) target.walkTopDown().filter { it.isFile }.map { it.absolutePath }.toList() else listOf(path)
                   }.toSet()
+                  // Remember where each file came from, so Undo restores it to the same folder.
                   val trashed = chosen.mapNotNull { path ->
-                    runCatching { java.io.File(path) }.getOrNull()?.let { com.nekonaru.pedeef.data.RecycleBin.trashTo(context, root, it) }
+                    val source = runCatching { java.io.File(path) }.getOrNull() ?: return@mapNotNull null
+                    val parent = source.parentFile ?: return@mapNotNull null
+                    com.nekonaru.pedeef.data.RecycleBin.trashTo(context, root, source)?.let { it to parent }
                   }
                   val next = com.nekonaru.pedeef.data.Starred.remove(context, removed)
                   withContext(Dispatchers.Main) {
                     starred = next.toSet(); selectionMode = false; selected = emptySet(); refreshTick++
                     if (trashed.isNotEmpty()) {
                       showAction?.invoke(s.recycleBin, s.restore) {
-                        scope.launch(Dispatchers.IO) {
-                          trashed.forEach { com.nekonaru.pedeef.data.RecycleBin.restore(context, root, it) }
-                          withContext(Dispatchers.Main) { refreshTick++ }
+                        // App scope: the action must work even after leaving this screen.
+                        com.nekonaru.pedeef.ui.kit.AppScope.launch {
+                          trashed.forEach { (copy, parent) -> com.nekonaru.pedeef.data.RecycleBin.restore(context, parent, copy) }
                         }
                       }
                     }
@@ -542,9 +546,13 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
                       menu = false
                       previewTarget = entry
                       previewBytes = null
+                      previewFailed = false
                       scope.launch {
                         val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.readBytes() }.getOrNull() }
-                        previewBytes = bytes
+                        // Ignore a late read when another file is being previewed now.
+                        if (previewTarget == entry) {
+                          if (bytes == null) previewFailed = true else previewBytes = bytes
+                        }
                       }
                     })
                   }
@@ -667,7 +675,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
         if (bytes == null) {
           Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else {
-          val image = rememberPageImage(bytes, 0, 900, ToolContext.cacheDir)
+          val image = rememberPageImage(bytes, 0, 900, ToolContext.cacheDir) { previewFailed = true }
           if (image != null) {
             androidx.compose.foundation.Image(
               image,
@@ -675,6 +683,8 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
               contentScale = androidx.compose.ui.layout.ContentScale.Fit,
               modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(420.dp),
             )
+          } else if (previewFailed) {
+            Text(s.cannotOpenPdf, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 12.dp))
           } else {
             Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
           }
@@ -915,10 +925,10 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
           withContext(Dispatchers.Main) {
             starred = next.toSet(); deleteTarget = null; refreshTick++
             if (trashed != null) {
+              val parent = entry.file.parentFile ?: root
               showAction?.invoke(s.recycleBin, s.restore) {
-                scope.launch(Dispatchers.IO) {
-                  com.nekonaru.pedeef.data.RecycleBin.restore(context, root, trashed)
-                  withContext(Dispatchers.Main) { refreshTick++ }
+                com.nekonaru.pedeef.ui.kit.AppScope.launch {
+                  com.nekonaru.pedeef.data.RecycleBin.restore(context, parent, trashed)
                 }
               }
             }

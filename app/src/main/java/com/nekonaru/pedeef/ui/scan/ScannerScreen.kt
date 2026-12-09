@@ -67,6 +67,11 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val root = remember { FilesStore.root(context) }
+  val showMessage = com.nekonaru.pedeef.ui.kit.LocalSnackbar.current ?: { _: String -> Unit }
+  val memoryCap = remember {
+    val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+    com.nekonaru.pedeef.ui.kit.cacheBytesFor(am?.memoryClass ?: 128).toLong()
+  }
 
   var busy by remember { mutableStateOf(false) }
   var busyLabel by remember { mutableStateOf("") }
@@ -174,6 +179,7 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
       busyLabel = s.buildingPdf
       error = null
       try {
+        var skipped = false
         val images = withContext(Dispatchers.IO) {
           val out = ArrayList<Pair<String, Bitmap>>()
           var held = 0L
@@ -188,7 +194,7 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
             }
             if (pair != null) {
               // Cap total decoded memory: 20 full photos would be hundreds of MB.
-              if (held + pair.second.byteCount > 128L * 1024 * 1024) { pair.second.recycle(); break }
+              if (held + pair.second.byteCount > memoryCap) { pair.second.recycle(); skipped = true; break }
               held += pair.second.byteCount
               out.add(pair)
             }
@@ -196,6 +202,7 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
           out
         }
         if (images.isEmpty()) error = s.scanFailed else pendingImages = images
+        if (skipped) showMessage(s.fileTooLarge)
         withContext(Dispatchers.Main) { busy = false }
       } catch (_: Exception) {
         error = s.scanFailed
@@ -286,7 +293,11 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
           }
           Button(onClick = {
             scope.launch {
-              val built = withContext(Dispatchers.Default) { runCatching { imagesToPdf(pendingImages) }.getOrNull() }
+              val images = pendingImages
+              val built = withContext(Dispatchers.Default) { runCatching { imagesToPdf(images) }.getOrNull() }
+              // The PDF owns its copies: free the decoded bitmaps right away.
+              images.forEach { it.second.recycle() }
+              pendingImages = emptyList()
               if (built == null) error = s.genericError
               else finish(built, nextScanName())
             }

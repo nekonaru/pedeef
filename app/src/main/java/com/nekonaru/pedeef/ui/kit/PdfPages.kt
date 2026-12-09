@@ -31,8 +31,8 @@ fun rememberPageSizes(bytes: ByteArray?, cacheDir: File): List<Pair<Int, Int>>? 
 }
 
 @Composable
-fun rememberPageImage(bytes: ByteArray?, index: Int, widthPx: Int, cacheDir: File): ImageBitmap? {
-  val session = rememberPdfSession(bytes, cacheDir, "editor")
+fun rememberPageImage(bytes: ByteArray?, index: Int, widthPx: Int, cacheDir: File, onFailure: (() -> Unit)? = null): ImageBitmap? {
+  val session = rememberPdfSession(bytes, cacheDir, "editor", onFailure)
   val state = produceState<ImageBitmap?>(initialValue = null, session, index, widthPx) {
     value = null
     val s = session ?: return@produceState

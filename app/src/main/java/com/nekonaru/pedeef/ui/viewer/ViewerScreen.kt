@@ -192,10 +192,6 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   var pagesSeen by remember(payloadVersion) { mutableStateOf(setOf<Int>()) }
   var rotations by remember(payloadVersion) { mutableStateOf(mapOf<Int, Int>()) }
   val firstVisible by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex } }
-  LaunchedEffect(firstVisible, spread) {
-    // In spread mode both pages of the pair are on screen.
-    pagesSeen = pagesSeen + (firstVisible * (if (spread) 2 else 1) + 1) + if (spread) setOf(firstVisible * 2 + 2) else emptySet()
-  }
 
   val bytes = payload
   if (bytes == null) {
@@ -265,8 +261,9 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   val sizes = (sizesState.value as? PageSizes.Ok)?.list
   val sizesFailed = sizesState.value == PageSizes.Failed
 
-  // Resume reading: reopen at the page the user left off on (keyed by name + size).
-  val resumeKey = remember(working, name) { name + "#" + working.size }
+  // Resume reading: reopen at the page the user left off on, keyed by name and the on-disk size
+  // (the original payload, not the decrypted copy, so password PDFs still match).
+  val resumeKey = remember(name, initialBytes) { name + "#" + (initialBytes?.size ?: working.size) }
   var readerBookmarks by remember(resumeKey) { mutableStateOf(emptyList<Int>()) }
   LaunchedEffect(resumeKey) {
     readerBookmarks = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.UserBookmarks.pages(context, resumeKey) }
@@ -289,19 +286,22 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   }
   LaunchedEffect(firstVisible, resumed) {
     // Do not save page 1 over the stored position before the resume scroll has landed.
-    if (!resumed) return@LaunchedEffect
+    // Only documents in the file tree are remembered: an unsaved tool result cannot be reopened.
+    if (!resumed || !persisted) return@LaunchedEffect
     kotlinx.coroutines.delay(600)
     val page = if (spread) firstVisible * 2 + 1 else firstVisible + 1
     if (page >= 1) withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingPositions.save(context, resumeKey, page) }
   }
   val spreadNow by androidx.compose.runtime.rememberUpdatedState(spread)
   val resumedNow by androidx.compose.runtime.rememberUpdatedState(resumed)
-  androidx.compose.runtime.DisposableEffect(Unit) {
+  val persistedNow by androidx.compose.runtime.rememberUpdatedState(persisted)
+  androidx.compose.runtime.DisposableEffect(resumeKey) {
     onDispose {
-      // Leaving quickly beats the 600 ms debounce, so the last page is saved here too.
-      if (resumedNow) {
+      // Leaving quickly beats the 600 ms debounce, so the last page is saved here too,
+      // off the main thread through a writer that survives this screen.
+      if (resumedNow && persistedNow) {
         val page = if (spreadNow) listState.firstVisibleItemIndex * 2 + 1 else listState.firstVisibleItemIndex + 1
-        com.nekonaru.pedeef.data.ReadingPositions.save(context, resumeKey, page)
+        com.nekonaru.pedeef.data.ReadingPositions.saveAsync(context, resumeKey, page)
       }
     }
   }
@@ -448,6 +448,12 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
 
   val n = sizes?.size ?: 0
   val currentPage = if (n > 0) (if (spread) firstVisible * 2 + 1 else firstVisible + 1).coerceIn(1, n) else 0
+  LaunchedEffect(firstVisible, spread, n) {
+    // Both pages of a pair are on screen, but never past the last page.
+    val first = firstVisible * (if (spread) 2 else 1) + 1
+    val second = first + 1
+    pagesSeen = pagesSeen + first + if (spread && second <= n) setOf(second) else emptySet()
+  }
   LaunchedEffect(showSelect, currentPage) {
     if (!showSelect) return@LaunchedEffect
     selectText = ""
@@ -611,7 +617,8 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     ) {
       val viewport = maxWidth
       // Two pages share the width in spread mode.
-      val pageViewport = if (spread) viewport / 2 else viewport
+      // Two pages share the width in spread mode, minus the gap between them.
+      val pageViewport = if (spread) (viewport - 8.dp) / 2 else viewport
       val pageWidthPx = com.nekonaru.pedeef.ui.kit.RenderMath.targetPageWidth(pageViewport.value, zoomFactor, density)
       // Warm the cache for the pages just outside the viewport so scrolling does not wait on a render.
       LaunchedEffect(firstVisible, session, pageWidthPx, spread, n, listState.isScrollInProgress) {

@@ -43,6 +43,15 @@ object ReadingPositions {
   fun latest(appContext: android.content.Context): Pair<String, Int>? =
     mapOf(appContext).entries.lastOrNull()?.let { it.key to it.value }
 
+  // One background writer for saves that must outlive the screen, for example on viewer dispose.
+  private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+  fun saveAsync(appContext: android.content.Context, key: String, page: Int) {
+    if (page < 1) return
+    val app = appContext.applicationContext
+    runCatching { writer.execute { runCatching { save(app, key, page) } } }
+  }
+
   @Synchronized
   fun save(appContext: android.content.Context, key: String, page: Int) {
     if (page < 1) return

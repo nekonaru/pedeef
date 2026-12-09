@@ -239,9 +239,18 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
             onClick = {
               scope.launch {
                 val size = key.substringAfterLast("#").toLongOrNull()
-                val entry = recent.firstOrNull { it.name == name && (size == null || it.size == size) } ?: return@launch
-                val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.readBytes() }.getOrNull() } ?: return@launch
-                onOpenViewer(bytes, entry.name)
+                // Resolve the file directly: it may not be among the five recent cards.
+                val target = withContext(Dispatchers.IO) {
+                  val roots = listOfNotNull(
+                    com.nekonaru.pedeef.data.PublicFiles.root(context),
+                    com.nekonaru.pedeef.data.FilesStore.root(context),
+                  )
+                  val all = roots.asSequence().flatMap { r -> r.walkTopDown().take(5_000) }.filter { it.isFile }
+                  all.firstOrNull { it.name == name && (size == null || it.length() == size) }
+                    ?: roots.asSequence().flatMap { r -> r.walkTopDown().take(5_000) }.firstOrNull { it.isFile && it.name == name }
+                } ?: return@launch
+                val bytes = withContext(Dispatchers.IO) { runCatching { target.readBytes() }.getOrNull() } ?: return@launch
+                onOpenViewer(bytes, target.name)
               }
             },
             shape = RoundedCornerShape(Dimens.CardRadius),

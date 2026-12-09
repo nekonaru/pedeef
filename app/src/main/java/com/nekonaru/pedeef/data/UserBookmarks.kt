@@ -31,6 +31,8 @@ object UserBookmarks {
     val next = (map[key].orEmpty()).toMutableList()
     if (page in next) next.remove(page) else if (page > 0) next.add(page)
     next.sort()
+    // Re-insert so the most recently used document is the last one kept by the cap.
+    map.remove(key)
     map[key] = next.take(200)
     save(context, map)
     return map[key]!!

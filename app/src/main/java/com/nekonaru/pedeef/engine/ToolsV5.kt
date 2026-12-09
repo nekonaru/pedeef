@@ -258,7 +258,8 @@ fun splitByFileNamePattern(files: List<Named>, pattern: String): List<Output> {
   return files.flatMap { f ->
     // Keep the source extension: a matched image must not be saved as a PDF.
     val ext = f.name.substringAfterLast('.', "pdf").lowercase()
-    if (regex.containsMatchIn(f.name)) listOf(Output(f.baseName, f.bytes, ext = ext)) else emptyList()
+    val base = f.name.substringBeforeLast('.', f.name)
+    if (regex.containsMatchIn(f.name)) listOf(Output(base, f.bytes, ext = ext)) else emptyList()
   }.ifEmpty { fail("No file name matched that pattern.") }
 }
 

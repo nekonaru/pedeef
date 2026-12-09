@@ -114,13 +114,18 @@ fun imagesToLongImage(images: List<Named>, width: Int = 1000): ByteArray {
       val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
       runCatching { BitmapFactory.decodeByteArray(f.bytes, 0, f.bytes.size, bounds) }
       if (bounds.outWidth <= 0 || bounds.outHeight <= 0) continue
+      // Sample by the longest side: a narrow but very tall image must not decode at full height.
+      val longest = maxOf(bounds.outWidth, bounds.outHeight)
       var sample = 1
-      while (bounds.outWidth / (sample * 2) >= width) sample *= 2
+      while (longest / (sample * 2) >= width) sample *= 2
       val raw = runCatching {
         BitmapFactory.decodeByteArray(f.bytes, 0, f.bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
       }.getOrNull() ?: continue
       val scale = minOf(width.toFloat() / raw.width, 3f)
-      val bmp = Bitmap.createBitmap(maxOf(1, (raw.width * scale).toInt()), maxOf(1, (raw.height * scale).toInt()), Bitmap.Config.RGB_565)
+      val planned = maxOf(1, (raw.height * scale).toInt())
+      // Check the height before allocating the strip bitmap.
+      if (plannedHeight + planned > 16000) { raw.recycle(); fail("Images are too large for one canvas.") }
+      val bmp = Bitmap.createBitmap(maxOf(1, (raw.width * scale).toInt()), planned, Bitmap.Config.RGB_565)
       val c = Canvas(bmp)
       c.drawBitmap(raw, null, android.graphics.RectF(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat()), null)
       raw.recycle()

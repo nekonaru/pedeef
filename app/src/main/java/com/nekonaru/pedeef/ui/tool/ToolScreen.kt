@@ -197,7 +197,11 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
 
   val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
     scope.launch {
-      val out = withContext(Dispatchers.IO) { uris.mapNotNull { readUri(context, it) } }
+      var failedReads = 0
+      val out = withContext(Dispatchers.IO) {
+        uris.mapNotNull { uri -> readUri(context, uri).also { if (it == null) failedReads++ } }
+      }
+      error = if (failedReads > 0) s.fileTooLarge else null
       // Owner-password-only files open with the empty string; try that before prompting.
       val plain = ArrayList<PickedFile>()
       val secret = ArrayList<Pair<String, ByteArray>>()
@@ -212,7 +216,11 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
   }
   val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
     scope.launch {
-      val out = withContext(Dispatchers.IO) { uris.mapNotNull { readUri(context, it) } }
+      var failedReads = 0
+      val out = withContext(Dispatchers.IO) {
+        uris.mapNotNull { uri -> readUri(context, uri).also { if (it == null) failedReads++ } }
+      }
+      error = if (failedReads > 0) s.fileTooLarge else null
       if (out.isNotEmpty()) addFiles(out)
     }
   }
@@ -498,7 +506,7 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
           if (v.isBlank()) return@mapNotNull null
           when {
             def.key.equals("pattern", true) && runCatching { Regex(v) }.isFailure -> s.invalidPattern
-            def.strip?.pattern == "[^0-9.]" && v.toFloatOrNull() == null -> s.invalidNumber
+            def.strip != null && def.strip.pattern.contains("0-9") && v.toFloatOrNull()?.isFinite() != true -> s.invalidNumber
             else -> null
           }
         }.distinct()

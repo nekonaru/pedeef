@@ -29,7 +29,7 @@ object FileTags {
     val map = load(context).toMutableMap()
     val next = map[path].orEmpty().toMutableList()
     if (tag in next) next.remove(tag) else next.add(tag)
-    map[path] = next.take(8)
+    map[path] = next.takeLast(8)
     save(context, map)
     versionState.intValue++
     return map[path]!!
@@ -43,7 +43,7 @@ object FileTags {
     paths.forEach { path ->
       val next = map[path].orEmpty().toMutableList()
       if (clean !in next) next.add(clean)
-      map[path] = next.take(8)
+      map[path] = next.takeLast(8)
     }
     save(context, map)
     versionState.intValue++
