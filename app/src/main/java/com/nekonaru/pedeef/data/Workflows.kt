@@ -26,7 +26,7 @@ object Workflows {
 
   fun save(context: Context, items: List<Workflow>): List<Workflow> {
     val capped = items.takeLast(MAX)
-    runCatching { fileOf(context).writeText(json.encodeToString(capped)) }
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(capped)) }
     return capped
   }
 

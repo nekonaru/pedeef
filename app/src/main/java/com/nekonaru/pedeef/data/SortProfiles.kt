@@ -20,7 +20,7 @@ object SortProfiles {
 
   fun add(context: Context, item: SortProfile): List<SortProfile> {
     val next = load(context).filterNot { it.id == item.id } + item
-    runCatching { fileOf(context).writeText(json.encodeToString(next)) }
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }
     return next
   }
 }

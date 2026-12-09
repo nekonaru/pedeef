@@ -124,7 +124,7 @@ class PdfRenderSession(bytes: ByteArray, cacheDir: File, tag: String, cacheBytes
 
 /** Remembers one render session for the given bytes, built off the main thread and closed on dispose. */
 @Composable
-fun rememberPdfSession(bytes: ByteArray?, cacheDir: File, tag: String): PdfRenderSession? {
+fun rememberPdfSession(bytes: ByteArray?, cacheDir: File, tag: String, onFailure: (() -> Unit)? = null): PdfRenderSession? {
   var session by remember { mutableStateOf<PdfRenderSession?>(null) }
   val scope = remember { CoroutineScope(Dispatchers.IO + SupervisorJob()) }
   val context = androidx.compose.ui.platform.LocalContext.current
@@ -143,7 +143,11 @@ fun rememberPdfSession(bytes: ByteArray?, cacheDir: File, tag: String): PdfRende
         return@launch
       }
       try {
-        withContext(Dispatchers.Main) { session = created }
+        withContext(Dispatchers.Main) {
+          session = created
+          // A corrupt PDF or a disk error must surface as an error, not an endless spinner.
+          if (created == null && bytes != null) onFailure?.invoke()
+        }
       } catch (t: Throwable) {
         created?.close()
         createdRef = null

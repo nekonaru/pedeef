@@ -156,11 +156,13 @@ fun makePoster(bytes: ByteArray, cols: Int, rows: Int, overlapPt: Float = 12f): 
 fun insertBlankPages(bytes: ByteArray, after: Int, count: Int): ByteArray {
   if (count !in 1..50) fail("Choose between 1 and 50 blank pages.")
   return loadPdf(bytes).use { src ->
+    // Clamp so a page number past the end still inserts at the end instead of silently doing nothing.
+    val at = after.coerceIn(0, src.numberOfPages)
     PDDocument().use { out ->
-      if (after <= 0) repeat(count) { out.addPage(PDPage(PDRectangle(src.getPage(0).cropBox.width, src.getPage(0).cropBox.height))) }
+      if (at <= 0) repeat(count) { out.addPage(PDPage(PDRectangle(src.getPage(0).cropBox.width, src.getPage(0).cropBox.height))) }
       for (i in 0 until src.numberOfPages) {
         out.adopt(src.getPage(i))
-        if (i + 1 == after) repeat(count) { out.addPage(PDPage(PDRectangle(src.getPage(i).cropBox.width, src.getPage(i).cropBox.height))) }
+        if (i + 1 == at) repeat(count) { out.addPage(PDPage(PDRectangle(src.getPage(i).cropBox.width, src.getPage(i).cropBox.height))) }
       }
       out.bytes()
     }

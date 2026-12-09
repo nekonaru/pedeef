@@ -141,10 +141,26 @@ fun pdfToXml(name: String, bytes: ByteArray): ByteArray {
 
 private fun escapeXml(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
+private fun jsonEscape(value: String): String {
+  val out = StringBuilder()
+  for (ch in value) {
+    when {
+      ch == '\\' -> out.append("\\\\")
+      ch == '"' -> out.append("\\\"")
+      ch == '\n' -> out.append("\\n")
+      ch == '\r' -> out.append("\\r")
+      ch == '\t' -> out.append("\\t")
+      ch.code < 0x20 -> out.append("\\u%04x".format(ch.code))
+      else -> out.append(ch)
+    }
+  }
+  return out.toString()
+}
+
 fun pdfToJson(name: String, bytes: ByteArray): ByteArray {
   val text = extractText(bytes)
-  val cleanName = name.replace("\\", "\\\\").replace("\"", "\\\"")
-  val lines = text.lines().map { it.replace("\\", "\\\\").replace("\"", "\\\"") }
+  val cleanName = jsonEscape(name)
+  val lines = text.lines().map { jsonEscape(it) }
   val json = lines.joinToString(",\n", prefix = "[\n", postfix = "\n]") { "\"$it\"" }
   return ("{\"title\":\"$cleanName\",\"lines\":$json}").toByteArray(Charsets.UTF_8)
 }
@@ -240,7 +256,11 @@ fun splitByFileNamePattern(files: List<Named>, pattern: String): List<Output> {
   if (pattern.isBlank()) fail("Enter a pattern first.")
   val regex = runCatching { Regex(pattern) }.getOrNull() ?: fail("That pattern is not valid.")
   return files.flatMap { f ->
-    if (regex.containsMatchIn(f.name)) listOf(Output(f.baseName, f.bytes)) else emptyList()
+    // Keep the source extension, normalized: it ends up in file paths downstream.
+    val ext = f.name.substringAfterLast('.', "pdf").lowercase()
+      .filter { it.isLetterOrDigit() }.take(8).ifEmpty { "bin" }
+    val base = f.name.substringBeforeLast('.', f.name)
+    if (regex.containsMatchIn(f.name)) listOf(Output(base, f.bytes, ext = ext)) else emptyList()
   }.ifEmpty { fail("No file name matched that pattern.") }
 }
 

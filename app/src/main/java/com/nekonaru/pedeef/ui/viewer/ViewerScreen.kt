@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.SaveAlt
@@ -191,7 +192,6 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   var pagesSeen by remember(payloadVersion) { mutableStateOf(setOf<Int>()) }
   var rotations by remember(payloadVersion) { mutableStateOf(mapOf<Int, Int>()) }
   val firstVisible by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex } }
-  LaunchedEffect(firstVisible) { pagesSeen = pagesSeen + (firstVisible + 1) }
 
   val bytes = payload
   if (bytes == null) {
@@ -250,7 +250,8 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   var nightOverride by remember { mutableStateOf<Boolean?>(null) }
   val effectiveNight = nightOverride ?: (nightMode || scheduledNight)
 
-  val session = rememberPdfSession(working, ToolContext.cacheDir, "viewer")
+  var sessionFailed by remember(working) { mutableStateOf(false) }
+  val session = rememberPdfSession(working, ToolContext.cacheDir, "viewer") { sessionFailed = true }
   val density = LocalDensity.current.density
   val sizesState = produceState<PageSizes?>(initialValue = null, session) {
     value = null
@@ -260,8 +261,9 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   val sizes = (sizesState.value as? PageSizes.Ok)?.list
   val sizesFailed = sizesState.value == PageSizes.Failed
 
-  // Resume reading: reopen at the page the user left off on (keyed by name + size).
-  val resumeKey = remember(working, name) { name + "#" + working.size }
+  // Resume reading: reopen at the page the user left off on, keyed by name and the on-disk size
+  // (the original payload, not the decrypted copy, so password PDFs still match).
+  val resumeKey = remember(name, initialBytes) { name + "#" + (initialBytes?.size ?: working.size) }
   var readerBookmarks by remember(resumeKey) { mutableStateOf(emptyList<Int>()) }
   LaunchedEffect(resumeKey) {
     readerBookmarks = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.UserBookmarks.pages(context, resumeKey) }
@@ -271,6 +273,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   var showSelect by remember(payloadVersion) { mutableStateOf(false) }
   var selectText by remember(payloadVersion) { mutableStateOf("") }
   var snippet by remember { mutableStateOf("") }
+  var showMatchList by remember { mutableStateOf(false) }
   var showText by remember(payloadVersion) { mutableStateOf(false) }
   var reflowText by remember(payloadVersion) { mutableStateOf("") }
   var showReaderBookmarks by remember { mutableStateOf(false) }
@@ -283,10 +286,24 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   }
   LaunchedEffect(firstVisible, resumed) {
     // Do not save page 1 over the stored position before the resume scroll has landed.
-    if (!resumed) return@LaunchedEffect
+    // Only documents in the file tree are remembered: an unsaved tool result cannot be reopened.
+    if (!resumed || !persisted) return@LaunchedEffect
     kotlinx.coroutines.delay(600)
     val page = if (spread) firstVisible * 2 + 1 else firstVisible + 1
     if (page >= 1) withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingPositions.save(context, resumeKey, page) }
+  }
+  val spreadNow by androidx.compose.runtime.rememberUpdatedState(spread)
+  val resumedNow by androidx.compose.runtime.rememberUpdatedState(resumed)
+  val persistedNow by androidx.compose.runtime.rememberUpdatedState(persisted)
+  androidx.compose.runtime.DisposableEffect(resumeKey) {
+    onDispose {
+      // Leaving quickly beats the 600 ms debounce, so the last page is saved here too,
+      // off the main thread through a writer that survives this screen.
+      if (resumedNow && persistedNow) {
+        val page = if (spreadNow) listState.firstVisibleItemIndex * 2 + 1 else listState.firstVisibleItemIndex + 1
+        com.nekonaru.pedeef.data.ReadingPositions.saveAsync(context, resumeKey, page)
+      }
+    }
   }
 
   LaunchedEffect(matches) {
@@ -431,6 +448,13 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
 
   val n = sizes?.size ?: 0
   val currentPage = if (n > 0) (if (spread) firstVisible * 2 + 1 else firstVisible + 1).coerceIn(1, n) else 0
+  LaunchedEffect(firstVisible, spread, n) {
+    if (n <= 0) return@LaunchedEffect
+    // Both pages of a pair are on screen, but never past the last page.
+    val first = firstVisible * (if (spread) 2 else 1) + 1
+    val second = first + 1
+    pagesSeen = pagesSeen + first + if (spread && second <= n) setOf(second) else emptySet()
+  }
   LaunchedEffect(showSelect, currentPage) {
     if (!showSelect) return@LaunchedEffect
     selectText = ""
@@ -561,6 +585,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
               modifier = Modifier.weight(1f),
             )
             if (m.isNotEmpty()) {
+              IconButton(onClick = { showMatchList = true }) { Icon(Icons.Default.List, contentDescription = s.searchResults) }
               IconButton(onClick = { matchIndex = (matchIndex - 1 + m.size) % m.size; scrollToPage(m[matchIndex]) }) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = s.prevMatch) }
               IconButton(onClick = { matchIndex = (matchIndex + 1) % m.size; scrollToPage(m[matchIndex]) }) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = s.nextMatch) }
               IconButton(onClick = { matches = null; highlights = null; query = "" }) { Icon(Icons.Outlined.Close, contentDescription = s.cancel) }
@@ -592,7 +617,10 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
         .background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
       val viewport = maxWidth
-      val pageWidthPx = com.nekonaru.pedeef.ui.kit.RenderMath.targetPageWidth(viewport.value, zoomFactor, density)
+      // Two pages share the width in spread mode.
+      // Two pages share the width in spread mode, minus the gap between them.
+      val pageViewport = if (spread) (viewport - 8.dp) / 2 else viewport
+      val pageWidthPx = com.nekonaru.pedeef.ui.kit.RenderMath.targetPageWidth(pageViewport.value, zoomFactor, density)
       // Warm the cache for the pages just outside the viewport so scrolling does not wait on a render.
       LaunchedEffect(firstVisible, session, pageWidthPx, spread, n, listState.isScrollInProgress) {
         val s = session ?: return@LaunchedEffect
@@ -607,7 +635,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
         s.prefetch(around.filter { it in 0 until n }, pageWidthPx)
       }
       if (sizes == null) {
-        if (sizesFailed) {
+        if (sizesFailed || sessionFailed) {
           Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.Center) {
             Text(s.cannotOpenPdf)
             TextButton(onClick = onBack) { Text(s.back) }
@@ -654,12 +682,12 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
           if (spread) {
             items((sizes.size + 1) / 2) { pair ->
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PageItem(session, pair * 2, sizes[pair * 2], viewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2) == true, highlights?.get(pair * 2) ?: emptyList(), effectiveNight, rotations[pair * 2] ?: 0)
-                if (pair * 2 + 1 < sizes.size) PageItem(session, pair * 2 + 1, sizes[pair * 2 + 1], viewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2 + 1) == true, highlights?.get(pair * 2 + 1) ?: emptyList(), effectiveNight, rotations[pair * 2 + 1] ?: 0)
+                PageItem(session, pair * 2, sizes[pair * 2], pageViewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2) == true, highlights?.get(pair * 2) ?: emptyList(), effectiveNight, rotations[pair * 2] ?: 0)
+                if (pair * 2 + 1 < sizes.size) PageItem(session, pair * 2 + 1, sizes[pair * 2 + 1], pageViewport, zoomFactor, pageWidthPx, matches?.contains(pair * 2 + 1) == true, highlights?.get(pair * 2 + 1) ?: emptyList(), effectiveNight, rotations[pair * 2 + 1] ?: 0)
               }
             }
           } else {
-            items(sizes.size) { i -> PageItem(session, i, sizes[i], viewport, zoomFactor, pageWidthPx, matches?.contains(i) == true, highlights?.get(i) ?: emptyList(), effectiveNight, rotations[i] ?: 0) }
+            items(sizes.size) { i -> PageItem(session, i, sizes[i], pageViewport, zoomFactor, pageWidthPx, matches?.contains(i) == true, highlights?.get(i) ?: emptyList(), effectiveNight, rotations[i] ?: 0) }
           }
         }
       }
@@ -711,6 +739,22 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
                 } else withContext(Dispatchers.Main) { showMessage(s.genericError) }
               }
             }, modifier = Modifier.padding(horizontal = 16.dp)) { Text(s.outlineReorder) }
+          }
+        }
+      }
+      if (showMatchList) {
+        val m = matches.orEmpty()
+        ModalBottomSheet(onDismissRequest = { showMatchList = false }) {
+          Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.Xl, vertical = Dimens.Md)) {
+            Text(s.searchResults, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            m.forEachIndexed { i, page ->
+              TextButton(onClick = {
+                matchIndex = i
+                scrollToPage(page)
+                showMatchList = false
+                poke()
+              }) { Text("${s.pageName} ${page + 1}", color = if (i == matchIndex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) }
+            }
           }
         }
       }

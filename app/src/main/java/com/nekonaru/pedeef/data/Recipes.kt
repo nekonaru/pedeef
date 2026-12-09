@@ -30,7 +30,7 @@ object Recipes {
 
   fun save(context: Context, items: List<Recipe>): List<Recipe> {
     val capped = items.takeLast(MAX)
-    runCatching { fileOf(context).writeText(json.encodeToString(capped)) }
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(capped)) }
     return capped
   }
 

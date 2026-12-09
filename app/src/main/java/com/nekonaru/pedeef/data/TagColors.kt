@@ -8,6 +8,10 @@ import java.io.File
 
 /** Optional color assigned to a tag name. Stored as hex strings. */
 object TagColors {
+  /** Bumped on every change so the Files list repaints its dots. */
+  private val versionState = androidx.compose.runtime.mutableIntStateOf(0)
+  val version: Int get() = versionState.intValue
+
   private val json = Json { ignoreUnknownKeys = true }
   private fun fileOf(context: Context) = File(context.filesDir, "tag-colors.json")
 
@@ -18,7 +22,8 @@ object TagColors {
   fun set(context: Context, tag: String, color: String): Map<String, String> {
     val next = load(context).toMutableMap()
     next[tag] = color
-    runCatching { fileOf(context).writeText(json.encodeToString(next)) }
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }
+    versionState.intValue++
     return next
   }
 }

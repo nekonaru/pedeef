@@ -32,13 +32,13 @@ object OperationHistory {
 
   fun add(context: Context, operation: Operation): List<Operation> {
     val next = (listOf(operation) + load(context)).take(MAX)
-    runCatching { fileOf(context).writeText(json.encodeToString(next)) }
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }
     versionState.intValue++
     return next
   }
 
   fun clear(context: Context) {
-    runCatching { fileOf(context).writeText("[]") }
+    runCatching { writeAtomic(fileOf(context), "[]") }
     versionState.intValue++
   }
 }

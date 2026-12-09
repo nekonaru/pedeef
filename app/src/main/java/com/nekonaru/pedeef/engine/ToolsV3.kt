@@ -72,9 +72,10 @@ fun splitByOrientation(bytes: ByteArray): List<Output> = loadPdf(bytes).use { sr
       val target = if (h >= w) portrait else landscape
       target.adopt(page)
     }
-    listOf(
-      Output("portrait", portrait.bytes()),
-      Output("landscape", landscape.bytes()),
+    // An empty part is a valid 0-page PDF, which is useless to the user, so it is omitted.
+    listOfNotNull(
+      if (portrait.numberOfPages > 0) Output("portrait", portrait.bytes()) else null,
+      if (landscape.numberOfPages > 0) Output("landscape", landscape.bytes()) else null,
     )
   } finally {
     portrait.close()

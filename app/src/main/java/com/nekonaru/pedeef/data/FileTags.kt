@@ -20,7 +20,9 @@ object FileTags {
   }.getOrDefault(emptyMap())
 
   private fun save(context: Context, map: Map<String, List<String>>) {
-    runCatching { fileOf(context).writeText(json.encodeToString(map)) }
+    // Keep the newest 500 paths so the file cannot grow forever.
+    val capped = if (map.size > 500) map.entries.toList().takeLast(500).associate { it.key to it.value } else map
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(capped)) }
   }
 
   fun tagsFor(context: Context, path: String): List<String> = load(context)[path].orEmpty()
@@ -29,10 +31,25 @@ object FileTags {
     val map = load(context).toMutableMap()
     val next = map[path].orEmpty().toMutableList()
     if (tag in next) next.remove(tag) else next.add(tag)
-    map[path] = next.take(8)
+    map[path] = next.takeLast(8)
     save(context, map)
     versionState.intValue++
     return map[path]!!
+  }
+
+  /** Applies one tag to many paths with a single load and write. */
+  fun addTo(context: Context, paths: Collection<String>, tag: String): Map<String, List<String>> {
+    val clean = tag.trim().take(24)
+    if (clean.isEmpty() || paths.isEmpty()) return load(context)
+    val map = load(context).toMutableMap()
+    paths.forEach { path ->
+      val next = map[path].orEmpty().toMutableList()
+      if (clean !in next) next.add(clean)
+      map[path] = next.takeLast(8)
+    }
+    save(context, map)
+    versionState.intValue++
+    return map
   }
 
   fun allTags(context: Context): List<String> =

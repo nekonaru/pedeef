@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -79,7 +80,12 @@ import com.nekonaru.pedeef.data.FileEntry
 import com.nekonaru.pedeef.data.PublicFiles
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.ui.kit.LocalSnackbar
+import com.nekonaru.pedeef.ui.kit.LocalSnackbarAction
 import com.nekonaru.pedeef.tools.ToolContext
+import com.nekonaru.pedeef.engine.readCapped
+import com.nekonaru.pedeef.ui.kit.rememberPageImage
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Button
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -111,6 +117,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val showMessage = LocalSnackbar.current ?: { _: String -> Unit }
+  val showAction = LocalSnackbarAction.current
   val privateRoot = remember { FilesStore.root(context) }
   var granted by remember { mutableStateOf(PublicFiles.hasAccess(context)) }
   var usePrivate by remember { mutableStateOf(false) }
@@ -156,6 +163,9 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   var profileName by remember { mutableStateOf("") }
   var showActivity by remember { mutableStateOf(false) }
   var copyTarget by remember { mutableStateOf<java.io.File?>(null) }
+  var previewTarget by remember { mutableStateOf<FileEntry?>(null) }
+  var previewBytes by remember { mutableStateOf<ByteArray?>(null) }
+  var previewFailed by remember { mutableStateOf(false) }
   var copyFolders by remember { mutableStateOf<List<java.io.File>>(emptyList()) }
   LaunchedEffect(copyTarget) {
     if (copyTarget == null) return@LaunchedEffect
@@ -167,7 +177,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   val tagMap by androidx.compose.runtime.produceState<Map<String, List<String>>>(emptyMap(), com.nekonaru.pedeef.data.FileTags.version) {
     value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.FileTags.load(context) }
   }
-  val tagColors by androidx.compose.runtime.produceState<Map<String, String>>(emptyMap()) {
+  val tagColors by androidx.compose.runtime.produceState<Map<String, String>>(emptyMap(), com.nekonaru.pedeef.data.TagColors.version) {
     value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.TagColors.load(context) }
   }
   var selectionMode by remember { mutableStateOf(false) }
@@ -263,7 +273,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
     if (entry.name.endsWith(".pdf", true)) {
       busy = true
       scope.launch {
-        val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.readBytes() }.getOrNull() }
+        val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() }
         busy = false
         if (bytes != null) onOpenViewer(bytes, entry.name)
       }
@@ -329,14 +339,30 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
             if (selectionMode) {
               IconButton(onClick = { selected = if (selected.size == items?.size) emptySet() else (items ?: emptyList()).map { it.file.absolutePath }.toSet() }) { Icon(Icons.Default.SelectAll, contentDescription = s.selectAll) }
               IconButton(onClick = {
+                val chosen = selected
                 scope.launch(Dispatchers.IO) {
-                  val removed = selected.flatMap { path ->
+                  val removed = chosen.flatMap { path ->
                     val target = java.io.File(path)
                     if (target.isDirectory) target.walkTopDown().filter { it.isFile }.map { it.absolutePath }.toList() else listOf(path)
                   }.toSet()
-                  selected.forEach { path -> runCatching { java.io.File(path) }.getOrNull()?.let { com.nekonaru.pedeef.data.RecycleBin.trash(context, root, it) } }
+                  // Remember where each file came from, so Undo restores it to the same folder.
+                  val trashed = chosen.mapNotNull { path ->
+                    val source = runCatching { java.io.File(path) }.getOrNull() ?: return@mapNotNull null
+                    val parent = source.parentFile ?: return@mapNotNull null
+                    com.nekonaru.pedeef.data.RecycleBin.trashTo(context, root, source)?.let { it to parent }
+                  }
                   val next = com.nekonaru.pedeef.data.Starred.remove(context, removed)
-                  withContext(Dispatchers.Main) { starred = next.toSet(); selectionMode = false; selected = emptySet(); refreshTick++ }
+                  withContext(Dispatchers.Main) {
+                    starred = next.toSet(); selectionMode = false; selected = emptySet(); refreshTick++
+                    if (trashed.isNotEmpty()) {
+                      showAction?.invoke(s.recycleBin, s.restore) {
+                        // App scope: the action must work even after leaving this screen.
+                        com.nekonaru.pedeef.ui.kit.AppScope.launch {
+                          trashed.forEach { (copy, parent) -> com.nekonaru.pedeef.data.RecycleBin.restore(context, parent, copy) }
+                        }
+                      }
+                    }
+                  }
                 }
               }) { Icon(Icons.Default.Delete, contentDescription = s.delete) }
             }
@@ -496,7 +522,13 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
               }
             }
             if (!entry.isDir) {
-              IconButton(onClick = { starredTouched = true; starred = com.nekonaru.pedeef.data.Starred.toggle(context, entry.file.absolutePath).toSet() }) {
+              IconButton(onClick = {
+                starredTouched = true
+                scope.launch(Dispatchers.IO) {
+                  val next = com.nekonaru.pedeef.data.Starred.toggle(context, entry.file.absolutePath).toSet()
+                  withContext(Dispatchers.Main) { starred = next }
+                }
+              }) {
                 Icon(if (entry.file.absolutePath in starred) Icons.Default.Star else Icons.Default.StarBorder, contentDescription = if (entry.file.absolutePath in starred) s.unstar else s.star)
               }
               IconButton(onClick = { shareFile(entry) }) { Icon(Icons.Default.Share, contentDescription = s.share) }
@@ -510,6 +542,21 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
                 DropdownMenuItem(text = { Text(s.rename) }, leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }, onClick = { menu = false; renameTarget = entry; renameText = entry.name })
                 DropdownMenuItem(text = { Text(s.moveTo) }, leadingIcon = { Icon(Icons.Default.DriveFileMove, contentDescription = null) }, onClick = { menu = false; moveTarget = entry })
                 if (!entry.isDir) {
+                  if (entry.name.endsWith(".pdf", true)) {
+                    DropdownMenuItem(text = { Text(s.preview) }, leadingIcon = { Icon(Icons.Default.Article, contentDescription = null) }, onClick = {
+                      menu = false
+                      previewTarget = entry
+                      previewBytes = null
+                      previewFailed = false
+                      scope.launch {
+                        val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() }
+                        // Ignore a late read when another file is being previewed now.
+                        if (previewTarget == entry) {
+                          if (bytes == null) previewFailed = true else previewBytes = bytes
+                        }
+                      }
+                    })
+                  }
                   DropdownMenuItem(text = { Text(s.exportTo) }, leadingIcon = { Icon(Icons.Default.SaveAlt, contentDescription = null) }, onClick = { menu = false; exportTargetHolder = entry; exportLauncher.launch(entry.name) })
                 }
                 DropdownMenuItem(text = { Text(s.delete) }, leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) }, onClick = { menu = false; deleteTarget = entry })
@@ -530,9 +577,12 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       text = { OutlinedTextField(value = name, onValueChange = { name = it }, placeholder = { Text(s.folderName) }, singleLine = true) },
       confirmButton = {
         TextButton(onClick = {
-          runCatching { FilesStore.createFolder(root, currentDir, name) }
+          val folderName = name
           showNewFolder = false
-          refreshTick++
+          scope.launch(Dispatchers.IO) {
+            runCatching { FilesStore.createFolder(root, currentDir, folderName) }
+            withContext(Dispatchers.Main) { refreshTick++ }
+          }
         }) { Text(s.ok) }
       },
       dismissButton = { TextButton(onClick = { showNewFolder = false }) { Text(s.cancel) } },
@@ -616,6 +666,37 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
     )
   }
 
+  // Quick preview: first page rendered from the same session machinery as the viewer.
+  previewTarget?.let { entry ->
+    ModalBottomSheet(onDismissRequest = { previewTarget = null; previewBytes = null }) {
+      Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).padding(bottom = 24.dp)) {
+        Text(entry.name, style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(com.nekonaru.pedeef.ui.kit.fmtSize(entry.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val bytes = previewBytes
+        if (bytes == null) {
+          Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else {
+          val image = rememberPageImage(bytes, 0, 900, ToolContext.cacheDir) { previewFailed = true }
+          if (image != null) {
+            androidx.compose.foundation.Image(
+              image,
+              contentDescription = entry.name,
+              contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+              modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(420.dp),
+            )
+          } else if (previewFailed) {
+            Text(s.cannotOpenPdf, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 12.dp))
+          } else {
+            Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+          }
+          Button(onClick = { previewTarget = null; previewBytes = null; onOpenViewer(bytes, entry.name) }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            Text(s.open)
+          }
+        }
+      }
+    }
+  }
+
   // Tags
   if (showTags) {
     AlertDialog(
@@ -642,10 +723,15 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       },
       confirmButton = {
         TextButton(onClick = {
-          selected.forEach { path -> com.nekonaru.pedeef.data.FileTags.toggle(context, path, tagInput) }
+          val tag = tagInput
+          val paths = selected
           showTags = false
           tagInput = ""
-          showMessage(s.done)
+          scope.launch(Dispatchers.IO) {
+            // One load and one write for the whole selection.
+            com.nekonaru.pedeef.data.FileTags.addTo(context, paths, tag)
+            withContext(Dispatchers.Main) { showMessage(s.done) }
+          }
         }) { Text(s.addTag) }
       },
       dismissButton = { TextButton(onClick = { showTags = false }) { Text(s.cancel) } },
@@ -805,8 +891,14 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       },
       confirmButton = {
         TextButton(onClick = {
-          val err = runCatching { FilesStore.rename(root, entry, renameText) }.exceptionOrNull(); if (err == null) com.nekonaru.pedeef.data.ActivityLog.add(context, "rename", renameText)
-          if (err != null) renameError = s.genericError else { renameTarget = null; renameError = null; refreshTick++ }
+          val newName = renameText
+          scope.launch(Dispatchers.IO) {
+            val err = runCatching { FilesStore.rename(root, entry, newName) }.exceptionOrNull()
+            if (err == null) com.nekonaru.pedeef.data.ActivityLog.add(context, "rename", newName)
+            withContext(Dispatchers.Main) {
+              if (err != null) renameError = s.genericError else { renameTarget = null; renameError = null; refreshTick++ }
+            }
+          }
         }) { Text(s.ok) }
       },
       dismissButton = { TextButton(onClick = { renameTarget = null }) { Text(s.cancel) } },
@@ -828,9 +920,20 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
           } else {
             setOf(entry.file.absolutePath)
           }
-          runCatching { com.nekonaru.pedeef.data.RecycleBin.trash(context, root, entry.file) }; com.nekonaru.pedeef.data.ActivityLog.add(context, "trash", entry.name)
+          val trashed = com.nekonaru.pedeef.data.RecycleBin.trashTo(context, root, entry.file)
+          com.nekonaru.pedeef.data.ActivityLog.add(context, "trash", entry.name)
           val next = com.nekonaru.pedeef.data.Starred.remove(context, removed)
-          withContext(Dispatchers.Main) { starred = next.toSet(); deleteTarget = null; refreshTick++ }
+          withContext(Dispatchers.Main) {
+            starred = next.toSet(); deleteTarget = null; refreshTick++
+            if (trashed != null) {
+              val parent = entry.file.parentFile ?: root
+              showAction?.invoke(s.recycleBin, s.restore) {
+                com.nekonaru.pedeef.ui.kit.AppScope.launch {
+                  com.nekonaru.pedeef.data.RecycleBin.restore(context, parent, trashed)
+                }
+              }
+            }
+          }
         }
       },
       onDismiss = { deleteTarget = null },
@@ -847,8 +950,12 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
           folders.forEach { f ->
             val rel = if (f == root) s.filesTitle else relPath(root, f).ifEmpty { s.filesTitle }
             Text(rel, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable {
-              val err = runCatching { FilesStore.moveTo(root, entry, f) }.exceptionOrNull()
-              if (err != null) moveError = s.genericError else { moveTarget = null; refreshTick++ }
+              scope.launch(Dispatchers.IO) {
+                val err = runCatching { FilesStore.moveTo(root, entry, f) }.exceptionOrNull()
+                withContext(Dispatchers.Main) {
+                  if (err != null) moveError = s.genericError else { moveTarget = null; refreshTick++ }
+                }
+              }
             }.padding(10.dp))
           }
           moveError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }

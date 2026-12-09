@@ -7,6 +7,21 @@ class UserError(message: String) : Exception(message)
 
 fun fail(message: String): Nothing = throw UserError(message)
 
+/** Reads at most [cap] bytes. Returns null when the stream is larger, instead of truncating. */
+fun java.io.InputStream.readCapped(cap: Long): ByteArray? {
+  val buffer = java.io.ByteArrayOutputStream()
+  val chunk = ByteArray(64 * 1024)
+  var total = 0L
+  while (total < cap) {
+    val read = read(chunk)
+    if (read < 0) break
+    buffer.write(chunk, 0, read)
+    total += read
+  }
+  if (total >= cap && read() != -1) return null
+  return buffer.toByteArray()
+}
+
 /** A picked or produced file, held in memory. */
 class Named(val name: String, val bytes: ByteArray) {
   val baseName: String get() = name.replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "")

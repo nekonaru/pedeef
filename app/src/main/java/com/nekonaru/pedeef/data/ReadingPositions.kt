@@ -38,12 +38,28 @@ object ReadingPositions {
   @Synchronized
   fun pageFor(appContext: android.content.Context, key: String): Int? = mapOf(appContext)[key]
 
+  /** The document read most recently, as its key and page. */
+  @Synchronized
+  fun latest(appContext: android.content.Context): Pair<String, Int>? =
+    mapOf(appContext).entries.lastOrNull()?.let { it.key to it.value }
+
+  // One background writer for saves that must outlive the screen, for example on viewer dispose.
+  private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+  fun saveAsync(appContext: android.content.Context, key: String, page: Int) {
+    if (page < 1) return
+    val app = appContext.applicationContext
+    runCatching { writer.execute { runCatching { save(app, key, page) } } }
+  }
+
   @Synchronized
   fun save(appContext: android.content.Context, key: String, page: Int) {
     if (page < 1) return
     val map = mapOf(appContext)
-    if (map[key] == page) return
-    map.remove(key) // re-insert to mark it as most recent
+    // Same page and already the newest entry: nothing to do. Otherwise re-insert to mark recency,
+    // so reopening a document at the same page still counts as the latest read.
+    if (map[key] == page && map.keys.lastOrNull() == key) return
+    map.remove(key)
     map[key] = page
     while (map.size > MAX) map.remove(map.keys.first())
     // Atomic write: never leave a half-written JSON behind on a kill.

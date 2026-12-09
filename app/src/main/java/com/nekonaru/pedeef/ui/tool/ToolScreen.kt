@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import com.nekonaru.pedeef.data.FilesStore
 import com.nekonaru.pedeef.engine.Output
 import com.nekonaru.pedeef.engine.UserError
+import com.nekonaru.pedeef.engine.readCapped
 import com.nekonaru.pedeef.engine.mentionsEncrypt
 import com.nekonaru.pedeef.engine.unlockBytes
 import com.nekonaru.pedeef.i18n.Id
@@ -101,7 +102,7 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
   val context = LocalContext.current
   val tool = toolById(toolId)
   if (tool == null) {
-    onBack()
+    LaunchedEffect(toolId) { onBack() }
     return
   }
   val scope = rememberCoroutineScope()
@@ -186,13 +187,31 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
       append || merge -> picked + new
       else -> new.take(1)
     }
+    // Reject here, before the bytes are held, not later in run().
+    if (next.sumOf { it.bytes.size.toLong() } > 256L * 1024 * 1024) {
+      error = s.fileTooLarge
+      return
+    }
     picked = next
     results = null
   }
 
   val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
     scope.launch {
-      val out = withContext(Dispatchers.IO) { uris.mapNotNull { readUri(context, it) } }
+      var failedReads = 0
+      val out = withContext(Dispatchers.IO) {
+        // Running total: stop reading once the aggregate cap is reached, so peak memory stays bounded.
+        var total = 0L
+        val acc = ArrayList<PickedFile>()
+        for (uri in uris) {
+          if (total >= 256L * 1024 * 1024) { failedReads++; break }
+          val file = readUri(context, uri) ?: run { failedReads++; continue }
+          total += file.bytes.size
+          acc.add(file)
+        }
+        acc
+      }
+      error = if (failedReads > 0) s.fileTooLarge else null
       // Owner-password-only files open with the empty string; try that before prompting.
       val plain = ArrayList<PickedFile>()
       val secret = ArrayList<Pair<String, ByteArray>>()
@@ -207,7 +226,20 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
   }
   val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
     scope.launch {
-      val out = withContext(Dispatchers.IO) { uris.mapNotNull { readUri(context, it) } }
+      var failedReads = 0
+      val out = withContext(Dispatchers.IO) {
+        // Running total: stop reading once the aggregate cap is reached, so peak memory stays bounded.
+        var total = 0L
+        val acc = ArrayList<PickedFile>()
+        for (uri in uris) {
+          if (total >= 256L * 1024 * 1024) { failedReads++; break }
+          val file = readUri(context, uri) ?: run { failedReads++; continue }
+          total += file.bytes.size
+          acc.add(file)
+        }
+        acc
+      }
+      error = if (failedReads > 0) s.fileTooLarge else null
       if (out.isNotEmpty()) addFiles(out)
     }
   }
@@ -305,7 +337,9 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
     scope.launch {
       val file = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "share").apply { mkdirs() }
-        File(dir, FilesStore.sanitizeName(o.name) + "." + o.ext).apply { writeBytes(o.bytes) }
+        // The extension comes from a user file name, so it is normalized before the path join.
+        val ext = o.ext.lowercase().filter { it.isLetterOrDigit() }.take(8).ifEmpty { "bin" }
+        File(dir, FilesStore.sanitizeName(o.name) + "." + ext).apply { writeBytes(o.bytes) }
       }
       val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", file)
       val intent = Intent(Intent.ACTION_SEND).apply {
@@ -348,7 +382,15 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
         when {
         picked.isEmpty() -> OutlinedButton(onClick = { pick() }, modifier = Modifier.fillMaxWidth()) {
           Icon(if (tool.input == Input.Images) Icons.Default.Image else Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
-          Text(if (tool.input == Input.Images) s.pickImages else s.pickFiles, Modifier.padding(start = 8.dp))
+          Text(
+            when (tool.input) {
+              Input.Images -> s.pickImages
+              Input.Pdfs, Input.Pdf -> s.pickFiles
+              Input.Any -> if (indonesian) "Pilih file" else "Pick files"
+              Input.None -> s.pickFiles
+            },
+            Modifier.padding(start = 8.dp),
+          )
         }
         else -> {
           Row(verticalAlignment = Alignment.CenterVertically) {
@@ -477,11 +519,28 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
         if (previewText.isNotEmpty()) Text(previewText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
 
+      // Inline validation: flag bad numbers and patterns before the run, not after.
+      val issues = remember(opts, tool) {
+        tool.opts.mapNotNull { def ->
+          if (def !is com.nekonaru.pedeef.tools.OptDef.Text) return@mapNotNull null
+          val v = opts.str(def.key)
+          if (v.isBlank()) return@mapNotNull null
+          when {
+            def.key.equals("pattern", true) && runCatching { Regex(v) }.isFailure -> s.invalidPattern
+            def.strip != null && def.strip.pattern.contains("0-9") && v.toFloatOrNull()?.isFinite() != true -> s.invalidNumber
+            else -> null
+          }
+        }.distinct()
+      }
+      issues.forEach {
+        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+      }
+
       // CTA
       Btn(
         text = tool.cta(indonesian),
         onClick = { run() },
-        enabled = picked.size >= tool.min || tool.input == Input.None,
+        enabled = (picked.size >= tool.min || tool.input == Input.None) && issues.isEmpty(),
         busy = busy,
         modifier = Modifier.fillMaxWidth(),
       )
@@ -518,7 +577,22 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
       androidx.compose.material3.AlertDialog(
         onDismissRequest = { showInfo = false },
         title = { Text(tool.title(indonesian)) },
-        text = { Text(tool.desc(indonesian)) },
+        text = {
+          Column {
+            Text(tool.desc(indonesian))
+            val accepted = when (tool.input) {
+              Input.Pdf -> "PDF"
+              Input.Pdfs -> "PDF (1+)"
+              Input.Images -> if (indonesian) "Gambar" else "Images"
+              Input.Any -> "PDF / Images"
+              Input.None -> "-"
+            }
+            Text("${s.acceptsFiles}: $accepted", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = Dimens.Sm))
+            if (tool.input != Input.None) {
+              Text("${s.minimumFiles}: ${tool.min}", style = MaterialTheme.typography.labelMedium)
+            }
+          }
+        },
         confirmButton = { androidx.compose.material3.TextButton(onClick = { showInfo = false }) { Text(s.ok) } },
       )
     }
@@ -576,7 +650,8 @@ private fun readUri(context: android.content.Context, uri: Uri): PickedFile? {
       val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
       if (c.moveToFirst() && idx >= 0) c.getString(idx) else null
     } ?: uri.lastPathSegment ?: "file"
-    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+    // Capped read: a hostile provider must not be able to hand us a giant file.
+    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readCapped(256L * 1024 * 1024) } ?: return null
     PickedFile(name, bytes)
   } catch (_: Exception) {
     null

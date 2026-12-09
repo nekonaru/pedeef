@@ -13,8 +13,11 @@ object RecycleBin {
     return f == r || f.startsWith(r + File.separator)
   }
 
-  fun trash(context: Context, root: File, file: File): Boolean {
-    if (!inside(root, file) || file == root || !file.exists()) return false
+  fun trash(context: Context, root: File, file: File): Boolean = trashTo(context, root, file) != null
+
+  /** Moves the file into the bin and returns the bin copy, so the caller can offer an undo. */
+  fun trashTo(context: Context, root: File, file: File): File? {
+    if (!inside(root, file) || file == root || !file.exists()) return null
     val bin = root(context)
     val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
     val unique = java.util.UUID.randomUUID().toString().take(8)
@@ -34,8 +37,8 @@ object RecycleBin {
         file.copyTo(target, overwrite = false)
         file.delete()
       }
-      true
-    }.getOrDefault(false)
+      target
+    }.getOrNull()
   }
 
   fun list(context: Context): List<File> =

@@ -71,6 +71,7 @@ import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.tools.SECTIONS
 import com.nekonaru.pedeef.tools.TOOLS
 import com.nekonaru.pedeef.tools.Tool
+import com.nekonaru.pedeef.engine.readCapped
 import com.nekonaru.pedeef.ui.theme.CaveatBrand
 import com.nekonaru.pedeef.ui.theme.Dimens
 import com.nekonaru.pedeef.ui.theme.toolIcon
@@ -111,6 +112,10 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
     }
   }
   val quickPins = TOOLS.filter { it.id in pinnedIds }.sortedByDescending { usage[it.id] ?: 0 }.take(4)
+  // The last document read, so Home can offer "continue reading" with one tap.
+  val continueReading by androidx.compose.runtime.produceState<Pair<String, Int>?>(initialValue = null, com.nekonaru.pedeef.data.FilesStore.version) {
+    value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingPositions.latest(context) }
+  }
 
   val q = query.trim().lowercase()
   fun matches(t: Tool): Boolean {
@@ -228,6 +233,41 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
           }
         }
         Box(Modifier.height(12.dp))
+        // Continue reading card: jumps straight back into the last document at its page.
+        continueReading?.let { (key, page) ->
+          val name = key.substringBeforeLast('#')
+          Surface(
+            onClick = {
+              scope.launch {
+                val size = key.substringAfterLast("#").toLongOrNull()
+                // Resolve the file directly: it may not be among the five recent cards.
+                val target = withContext(Dispatchers.IO) {
+                  val roots = listOfNotNull(
+                    com.nekonaru.pedeef.data.PublicFiles.root(context),
+                    com.nekonaru.pedeef.data.FilesStore.root(context),
+                  )
+                  val all = roots.asSequence().flatMap { r -> r.walkTopDown().take(5_000) }.filter { it.isFile }
+                  all.firstOrNull { it.name == name && (size == null || it.length() == size) }
+                    ?: roots.asSequence().flatMap { r -> r.walkTopDown().take(5_000) }.firstOrNull { it.isFile && it.name == name }
+                } ?: return@launch
+                val bytes = withContext(Dispatchers.IO) { runCatching { target.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() } ?: return@launch
+                onOpenViewer(bytes, target.name)
+              }
+            },
+            shape = RoundedCornerShape(Dimens.CardRadius),
+            tonalElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.Md),
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(Dimens.Lg)) {
+              Icon(Icons.Default.Article, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+              Column(Modifier.padding(start = Dimens.Md).weight(1f)) {
+                Text(s.continueReading, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              }
+              Text("${s.pageName} $page", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+          }
+        }
         // Recent files strip
         if (recentLoading && recent.isEmpty()) {
           Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Md), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = Dimens.Md)) {
@@ -356,7 +396,7 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
 
 @Composable
 private fun RecentCard(entry: com.nekonaru.pedeef.data.FileEntry, onClick: () -> Unit) {
-  val date = remember { java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault()).format(java.util.Date(entry.modified)) }
+  val date = remember(entry.modified) { java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault()).format(java.util.Date(entry.modified)) }
   Surface(
     onClick = onClick,
     shape = RoundedCornerShape(Dimens.CardRadiusSm),

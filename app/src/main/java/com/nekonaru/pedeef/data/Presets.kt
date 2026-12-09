@@ -21,13 +21,13 @@ object Presets {
 
   fun save(context: android.content.Context, value: Preset): List<Preset> {
     val next = (load(context).filterNot { it.id == value.id } + value).takeLast(MAX)
-    runCatching { fileOf(context).writeText(json.encodeToString(next)) }
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }
     return next
   }
 
   fun remove(context: android.content.Context, id: String): List<Preset> {
     val next = load(context).filterNot { it.id == id }
-    runCatching { fileOf(context).writeText(json.encodeToString(next)) }
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }
     return next
   }
 }

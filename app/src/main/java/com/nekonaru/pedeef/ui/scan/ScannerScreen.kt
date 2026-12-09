@@ -49,6 +49,7 @@ import com.nekonaru.pedeef.data.FilesStore
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.engine.imagesToPdf
 import com.nekonaru.pedeef.engine.merge
+import com.nekonaru.pedeef.engine.readCapped
 import com.nekonaru.pedeef.engine.Named
 import com.nekonaru.pedeef.engine.ocrPdf
 import com.nekonaru.pedeef.tools.ToolContext
@@ -67,6 +68,11 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val root = remember { FilesStore.root(context) }
+  val showMessage = com.nekonaru.pedeef.ui.kit.LocalSnackbar.current ?: { _: String -> Unit }
+  val memoryCap = remember {
+    val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+    com.nekonaru.pedeef.ui.kit.cacheBytesFor(am?.memoryClass ?: 128).toLong()
+  }
 
   var busy by remember { mutableStateOf(false) }
   var busyLabel by remember { mutableStateOf("") }
@@ -88,19 +94,7 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
     if (uri == null) return@rememberLauncherForActivityResult
     scope.launch {
       val picked = withContext(Dispatchers.IO) {
-        val data = context.contentResolver.openInputStream(uri)?.use { input ->
-          val buffer = java.io.ByteArrayOutputStream()
-          val chunk = ByteArray(64 * 1024)
-          var total = 0
-          val cap = 200L * 1024 * 1024
-          while (total < cap) {
-            val read = input.read(chunk)
-            if (read < 0) break
-            buffer.write(chunk, 0, read)
-            total += read
-          }
-          if (total >= cap && input.read() != -1) null else buffer.toByteArray()
-        } ?: return@withContext null
+        val data = context.contentResolver.openInputStream(uri)?.use { it.readCapped(200L * 1024 * 1024) } ?: return@withContext null
         val name = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
           val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
           if (c.moveToFirst() && idx >= 0) c.getString(idx) else "document.pdf"
@@ -153,7 +147,7 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
       busyLabel = s.buildingPdf
       error = null
       try {
-        val bytes = withContext(Dispatchers.IO) { pdfUri?.let { context.contentResolver.openInputStream(it)?.use { i -> i.readBytes() } } }
+        val bytes = withContext(Dispatchers.IO) { pdfUri?.let { context.contentResolver.openInputStream(it)?.use { i -> i.readCapped(200L * 1024 * 1024) } } }
         if (bytes == null) {
           error = s.scanFailed
           busy = false
@@ -174,19 +168,30 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
       busyLabel = s.buildingPdf
       error = null
       try {
+        var skipped = false
         val images = withContext(Dispatchers.IO) {
-          uris.mapNotNull { uri ->
-            context.contentResolver.openInputStream(uri)?.use { i ->
-              val b = i.readBytes()
+          val out = ArrayList<Pair<String, Bitmap>>()
+          var held = 0L
+          for (uri in uris.take(20)) {
+            val pair = context.contentResolver.openInputStream(uri)?.use { i ->
+              val b = i.readCapped(200L * 1024 * 1024) ?: return@use null
               val name = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
                 val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
                 if (c.moveToFirst() && idx >= 0) c.getString(idx) else "image"
               } ?: "image"
               name to com.nekonaru.pedeef.engine.decodeScaled(b)
             }
+            if (pair != null) {
+              // Cap total decoded memory: 20 full photos would be hundreds of MB.
+              if (held + pair.second.byteCount > memoryCap) { pair.second.recycle(); skipped = true; break }
+              held += pair.second.byteCount
+              out.add(pair)
+            }
           }
+          out
         }
         if (images.isEmpty()) error = s.scanFailed else pendingImages = images
+        if (skipped) showMessage(s.fileTooLarge)
         withContext(Dispatchers.Main) { busy = false }
       } catch (_: Exception) {
         error = s.scanFailed
@@ -277,7 +282,11 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
           }
           Button(onClick = {
             scope.launch {
-              val built = withContext(Dispatchers.Default) { runCatching { imagesToPdf(pendingImages) }.getOrNull() }
+              val images = pendingImages
+              val built = withContext(Dispatchers.Default) { runCatching { imagesToPdf(images) }.getOrNull() }
+              // The PDF owns its copies: free the decoded bitmaps right away.
+              images.forEach { it.second.recycle() }
+              pendingImages = emptyList()
               if (built == null) error = s.genericError
               else finish(built, nextScanName())
             }

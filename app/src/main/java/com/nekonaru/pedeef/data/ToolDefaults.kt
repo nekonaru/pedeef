@@ -17,14 +17,14 @@ object ToolDefaults {
   fun save(context: Context, toolId: String, opts: String): Map<String, String> {
     val next = load(context).toMutableMap()
     next[toolId] = opts
-    runCatching { fileOf(context).writeText(json.encodeToString(next)) }
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }
     return next
   }
 
   fun forget(context: Context, toolId: String): Map<String, String> {
     val next = load(context).toMutableMap()
     next.remove(toolId)
-    runCatching { fileOf(context).writeText(json.encodeToString(next)) }
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }
     return next
   }
 }
