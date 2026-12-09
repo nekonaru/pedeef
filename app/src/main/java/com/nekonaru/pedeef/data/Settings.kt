@@ -28,6 +28,8 @@ data class SettingsState(
   val nightScheduleEnabled: Boolean = false,
   val coachMarksDone: Boolean = false,
   val lastRecipeId: String = "",
+  val gridColumns: Int = 2,
+  val hiddenSections: String = "", // comma separated section indices
 )
 
 object Settings {

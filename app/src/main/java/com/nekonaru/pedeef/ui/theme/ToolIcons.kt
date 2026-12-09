@@ -8,8 +8,11 @@ import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FormatAlignLeft
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Attachment
 import androidx.compose.material.icons.filled.Book
@@ -222,6 +225,37 @@ val TOOL_ICONS: Map<String, ImageVector> = mapOf(
   "addBookmarksFromCsv" to Icons.Default.Bookmark,
   "fontReport" to Icons.Default.TextFields,
   "addFooterDate" to Icons.Default.DateRange,
+  "formFieldReport" to Icons.Default.Assessment,
+  "fillFormFromJson" to Icons.Default.Edit,
+  "flattenForms" to Icons.Default.Layers,
+  "removeFormFields" to Icons.Default.CleaningServices,
+  "exportAnnotations" to Icons.Default.Comment,
+  "importNotes" to Icons.Default.NoteAdd,
+  "flattenAnnotations" to Icons.Default.Layers,
+  "removeAnnotationsByType" to Icons.Default.CleaningServices,
+  "signatureInfo" to Icons.Default.Verified,
+  "flattenSignatures" to Icons.Default.Layers,
+  "setDocumentLanguage" to Icons.Default.Language,
+  "setViewerPreferences" to Icons.Default.Settings,
+  "setInitialView" to Icons.Default.Book,
+  "setPdfVersion" to Icons.Default.Info,
+  "removeThumbnails" to Icons.Default.PhotoLibrary,
+  "optimizeForWeb" to Icons.Default.Compress,
+  "setMediaBox" to Icons.Default.AspectRatio,
+  "setCropBox" to Icons.Default.Crop,
+  "addBleedMarks" to Icons.Default.Rectangle,
+  "mirrorMargins" to Icons.Default.SwapHoriz,
+  "pageRatioReport" to Icons.Default.Straighten,
+  "addBookmarksFromSearch" to Icons.Default.Bookmark,
+  "removeAllBookmarks" to Icons.Default.Bookmarks,
+  "exportBookmarksJson" to Icons.Default.Bookmarks,
+  "importBookmarksJson" to Icons.Default.Bookmark,
+  "csvToTablePdf" to Icons.Default.Storage,
+  "jsonToPdf" to Icons.Default.Code,
+  "markdownToPdf" to Icons.Default.Subject,
+  "wordFrequencyReport" to Icons.Default.Assessment,
+  "pageChecksumReport" to Icons.Default.Fingerprint,
+  "fontEmbedReport" to Icons.Default.TextFields,
 )
 
 fun toolIcon(id: String): ImageVector = TOOL_ICONS[id] ?: Icons.Default.Description
