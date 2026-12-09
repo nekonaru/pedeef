@@ -280,6 +280,14 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   var resumed by remember(working) { mutableStateOf(false) }
   LaunchedEffect(sizes != null) {
     if (resumed || sizes == null) return@LaunchedEffect
+    // A page requested by search or the reading list wins over the saved position.
+    val jump = com.nekonaru.pedeef.ui.ViewerPayload.startPage
+    if (jump > 0) {
+      com.nekonaru.pedeef.ui.ViewerPayload.startPage = 0
+      if (jump <= sizes.size) listState.scrollToItem(if (spread) (jump - 1) / 2 else jump - 1)
+      resumed = true
+      return@LaunchedEffect
+    }
     val pos = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingPositions.pageFor(context, resumeKey) }
     if (pos != null && pos in 2..sizes.size) listState.scrollToItem(if (spread) (pos - 1) / 2 else pos - 1)
     resumed = true

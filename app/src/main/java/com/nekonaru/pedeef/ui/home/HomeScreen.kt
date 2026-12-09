@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Article
 import androidx.compose.material.icons.outlined.PushPin
@@ -44,6 +45,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,7 +82,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit) {
+fun HomeScreen(
+  onOpenTool: (String) -> Unit,
+  onScan: () -> Unit,
+  onBatch: () -> Unit,
+  onOpenViewer: (ByteArray, String) -> Unit,
+  gridColumns: Int = 2,
+  hiddenSections: Set<Int> = emptySet(),
+  coachMarksDone: Boolean = false,
+  onCoachDone: () -> Unit = {},
+) {
   val s = LocalPedeefStrings.current
   val indonesian = s === Id
   val context = LocalContext.current
@@ -116,6 +127,16 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
   val continueReading by androidx.compose.runtime.produceState<Pair<String, Int>?>(initialValue = null, com.nekonaru.pedeef.data.FilesStore.version) {
     value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingPositions.latest(context) }
   }
+  var readingList by remember { mutableStateOf(emptyList<com.nekonaru.pedeef.data.ReadingItem>()) }
+  LaunchedEffect(Unit) {
+    readingList = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingList.load(context) }
+  }
+  val recentOps by androidx.compose.runtime.produceState<List<com.nekonaru.pedeef.data.Operation>>(emptyList(), com.nekonaru.pedeef.data.OperationHistory.version) {
+    value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.OperationHistory.load(context).take(3) }
+  }
+  var showReadingList by remember { mutableStateOf(false) }
+  var coachDone by remember(coachMarksDone) { mutableStateOf(coachMarksDone) }
+  var showSections by remember { mutableStateOf(false) }
 
   val q = query.trim().lowercase()
   fun matches(t: Tool): Boolean {
@@ -129,7 +150,7 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
   val rest = filtered.filterNot { it.id in pinnedSet }
 
   LazyVerticalGrid(
-    columns = GridCells.Fixed(2),
+    columns = GridCells.Fixed(gridColumns.coerceIn(2, 3)),
     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -268,6 +289,59 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
             }
           }
         }
+        // Reading list card.
+        if (readingList.isNotEmpty()) {
+          Surface(
+            onClick = { showReadingList = true },
+            shape = RoundedCornerShape(Dimens.CardRadius),
+            tonalElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.Md),
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(Dimens.Lg)) {
+              Icon(Icons.Default.Bookmarks, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+              Column(Modifier.padding(start = Dimens.Md).weight(1f)) {
+                Text("${s.readingList} (${readingList.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                  java.io.File(readingList.first().path).name,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+              Icon(Icons.Default.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            }
+          }
+        }
+        // Recent outputs from the local operation history.
+        if (query.isBlank() && recentOps.isNotEmpty()) {
+          Text(s.recentOutputs.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+          Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            recentOps.forEach { op ->
+              androidx.compose.material3.AssistChip(
+                onClick = { onOpenTool(op.toolId) },
+                label = { Text(op.toolName, maxLines = 1) },
+                leadingIcon = { Icon(Icons.Default.Article, contentDescription = null, modifier = Modifier.size(Dimens.IconSm)) },
+              )
+            }
+          }
+        }
+        // One-time coach tip.
+        if (!coachDone) {
+          Surface(
+            shape = RoundedCornerShape(Dimens.CardRadius),
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.Sm),
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Dimens.Lg, vertical = Dimens.Md)) {
+              Text(s.coachTip, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+              IconButton(onClick = {
+                coachDone = true
+                onCoachDone()
+              }) { Icon(Icons.Default.Close, contentDescription = s.coachMarks) }
+            }
+          }
+        }
         // Recent files strip
         if (recentLoading && recent.isEmpty()) {
           Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Md), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = Dimens.Md)) {
@@ -295,6 +369,7 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
         ) {
           FilterChip(selected = section == -1, onClick = { section = -1 }, label = { Text("${s.allTools} ${TOOLS.size}") })
           SECTIONS.forEachIndexed { i, sec ->
+            if (i in hiddenSections) return@forEachIndexed
             val count = TOOLS.count { it.section == i }
             FilterChip(selected = section == i, onClick = { section = i }, label = { Text("${if (indonesian) sec.second.second else sec.second.first} $count") })
           }
@@ -330,6 +405,46 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
     }
   }
 
+  if (showReadingList) {
+    androidx.compose.material3.AlertDialog(
+      onDismissRequest = { showReadingList = false },
+      title = { Text(s.readingList) },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          if (readingList.isEmpty()) Text(s.filesEmpty)
+          readingList.forEach { item ->
+            val file = remember(item.path) { java.io.File(item.path) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Column(Modifier.weight(1f)) {
+                Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = {
+                  scope.launch(Dispatchers.IO) {
+                    val next = when (item.status) {
+                      "todo" -> "reading"
+                      "reading" -> "done"
+                      else -> "todo"
+                    }
+                    com.nekonaru.pedeef.data.ReadingList.setStatus(context, item.path, next)
+                  }
+                }) { Text(item.status, style = MaterialTheme.typography.labelSmall) }
+              }
+              TextButton(onClick = {
+                scope.launch {
+                  val bytes = withContext(Dispatchers.IO) { runCatching { file.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() } ?: return@launch
+                  showReadingList = false
+                  onOpenViewer(bytes, file.name)
+                }
+              }) { Text(s.open) }
+              IconButton(onClick = {
+                scope.launch(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingList.remove(context, item.path) }
+              }) { Icon(Icons.Default.Close, contentDescription = s.delete) }
+            }
+          }
+        }
+      },
+      confirmButton = { androidx.compose.material3.TextButton(onClick = { showReadingList = false }) { Text(s.ok) } },
+    )
+  }
   if (showPinOrder) {
     androidx.compose.material3.AlertDialog(
       onDismissRequest = { showPinOrder = false },

@@ -61,6 +61,9 @@ object ViewerPayload {
   var bytes: ByteArray? = null
   var name: String = "document.pdf"
 
+  /** 1-based page to open at, consumed once by the viewer. 0 means continue where the user left. */
+  var startPage: Int = 0
+
   /** True when the payload is already stored in the file tree (Files tab, tools); false for incoming VIEW/SEND copies. */
   var persisted: Boolean = true
 
@@ -78,6 +81,7 @@ object ViewerPayload {
   fun clear() {
     bytes = null
     persisted = true
+    startPage = 0
     this.version = version + 1
   }
 }
@@ -265,6 +269,10 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
                 onScan = { nav.navigate("scan") },
               onBatch = { nav.navigate("batch") },
                 onOpenViewer = { bytes, name -> openViewer(bytes, name) },
+                gridColumns = settings.gridColumns,
+                hiddenSections = settings.hiddenSections.split(',').mapNotNull { it.trim().toIntOrNull() }.toSet(),
+                coachMarksDone = settings.coachMarksDone,
+                onCoachDone = { update { it.copy(coachMarksDone = true) } },
               )
               Tab.Files -> FilesScreen(onOpenViewer = { bytes, name -> openViewer(bytes, name) }, hidePreview = settings.hidePreview)
               Tab.Settings -> SettingsScreen(settings = settings, update = update)

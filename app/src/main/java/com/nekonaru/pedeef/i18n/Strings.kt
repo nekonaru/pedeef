@@ -318,9 +318,34 @@ class Strings(private val map: Map<String, String>) {
   val invalidPattern: String get() = map["invalidPattern"]!!
   val acceptsFiles: String get() = map["acceptsFiles"]!!
   val minimumFiles: String get() = map["minimumFiles"]!!
+
+  val readingList: String get() = map["readingList"]!!
+  val recentOutputs: String get() = map["recentOutputs"]!!
+  val coachTip: String get() = map["coachTip"]!!
+  val gridColumns: String get() = map["gridColumns"]!!
+  val hiddenSections: String get() = map["hiddenSections"]!!
+  val searchInside: String get() = map["searchInside"]!!
+  val rebuildIndex: String get() = map["rebuildIndex"]!!
+  val clearIndex: String get() = map["clearIndex"]!!
+  val chooseSignature: String get() = map["chooseSignature"]!!
+  val noSignatures: String get() = map["noSignatures"]!!
+  val saveSignature: String get() = map["saveSignature"]!!
+  val signatureName: String get() = map["signatureName"]!!
 }
 
 val En = Strings(mapOf(
+  "readingList" to "Reading list",
+  "recentOutputs" to "Recent results",
+  "coachTip" to "Tip: long press options to see examples, and use the overflow menu for more actions.",
+  "gridColumns" to "Grid columns",
+  "hiddenSections" to "Visible sections",
+  "searchInside" to "Search inside documents",
+  "rebuildIndex" to "Rebuild search index",
+  "clearIndex" to "Clear search index",
+  "chooseSignature" to "Choose a signature",
+  "noSignatures" to "No saved signatures yet.",
+  "saveSignature" to "Save signature",
+  "signatureName" to "Signature name",
   "continueReading" to "Continue reading",
   "invalidNumber" to "Enter a valid number",
   "invalidPattern" to "Pattern is not valid",
@@ -632,6 +657,18 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "readingList" to "Daftar bacaan",
+  "recentOutputs" to "Hasil terbaru",
+  "coachTip" to "Tip: opsi bisa diketuk untuk contoh, dan menu titik tiga berisi aksi lain.",
+  "gridColumns" to "Kolom grid",
+  "hiddenSections" to "Seksi yang tampil",
+  "searchInside" to "Cari di dalam dokumen",
+  "rebuildIndex" to "Bangun ulang indeks pencarian",
+  "clearIndex" to "Hapus indeks pencarian",
+  "chooseSignature" to "Pilih tanda tangan",
+  "noSignatures" to "Belum ada tanda tangan tersimpan.",
+  "saveSignature" to "Simpan tanda tangan",
+  "signatureName" to "Nama tanda tangan",
   "continueReading" to "Lanjut baca",
   "invalidNumber" to "Masukkan angka yang valid",
   "invalidPattern" to "Pola tidak valid",
