@@ -2,6 +2,33 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v9.0.0
+
+Rilis audit mendalam kedua: fitur yang ada diperdalam dan semua penyimpanan lokal kini aman dari crash.
+
+### Fitur baru
+
+- **Lanjut baca.** Home menampilkan dokumen terakhir dan membukanya lagi di halaman tempat kamu berhenti.
+- **Daftar hasil pencarian.** Lihat semua hasil pencarian dan lompat ke salah satunya.
+- **Pratinjau file.** Pratinjau halaman pertama PDF dari Files sebelum membukanya.
+- **Validasi inline.** Angka salah dan pola tidak valid ditandai di bawah opsi, dan tombol Jalankan tetap nonaktif sampai diperbaiki.
+- **Urungkan hapus.** Aksi Snackbar memulihkan file yang dihapus dari tempat sampah ke folder asalnya.
+- **Info alat.** Lembar info kini menampilkan jenis input yang diterima dan jumlah file minimum.
+
+### Peningkatan
+
+- **Penyimpanan aman crash.** Semua store JSON lokal (pengaturan, tag, bookmark, workflow, resep, riwayat) ditulis lewat file sementara unik lalu rename.
+- **Memori terbatas.** Alat gambar panjang mengecek tinggi sebelum alokasi dan mendekode tersampel; pemindai membatasi memori galeri sesuai kelas perangkat dan membebaskan bitmap setelah dipakai; ZIP ke PDF membatasi memori hasil dekode.
+- **Viewer.** Halaman dua kolom berbagi lebar dengan benar, statistik sesi menghitung kedua halaman, dan posisi baca disimpan saat keluar.
+- **Batch.** Lanjutkan bekerja setelah Stop, dan titik lanjut tidak lagi dihapus oleh proses yang dibatalkan.
+- **Tag dan bookmark.** Peta dibatasi, entri terbaru dipertahankan, dan warna tag langsung tampil.
+
+### Perbaikan bug
+
+- **Penulisan atomik:** rename gagal tidak lagi bisa menghapus store, dan penulisan yang tumpang tindih diserialisasi.
+- **Pratinjau dan urungkan:** pembacaan pratinjau yang terlambat tidak bisa menukar file, dan urungkan bekerja dari layar mana pun.
+- **Engine:** pemisah orientasi tidak menghasilkan bagian kosong, sisip halaman dibatasi, JSON meng-escape karakter kontrol, filter file mempertahankan ekstensi asli, halaman tambahan bertahan setelah OCR, dan mesin TTS yang gagal tidak lagi membuat tombol bicara macet.
+
 ## v8.0.0
 
 Rilis audit dan optimalisasi mendalam: fitur yang ada jadi lebih mulus, lebih benar, dan lebih terintegrasi, tanpa alat baru.
