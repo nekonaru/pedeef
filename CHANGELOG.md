@@ -2,6 +2,33 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v9.0.0
+
+Deep audit release two: existing features are deepened and every local store is now crash safe.
+
+### New features
+
+- **Continue reading.** Home shows the last document and reopens it at the page where you stopped.
+- **Viewer match list.** See every search match and jump to it.
+- **File preview.** Preview the first page of a PDF from Files before opening it.
+- **Inline validation.** Bad numbers and invalid patterns are flagged under the options, and Run stays disabled until they are fixed.
+- **Undo delete.** A Snackbar action restores the deleted files from the recycle bin into their original folders.
+- **Tool info.** The info sheet now shows accepted input types and the minimum file count.
+
+### Improvements
+
+- **Crash-safe stores.** Every local JSON store (settings, tags, bookmarks, workflows, recipes, history) writes through a unique temp file and a rename.
+- **Bounded memory.** Long image tools check the height before allocating and decode sampled; the scanner caps gallery memory by device class and frees bitmaps after use; ZIP to PDF caps decoded memory.
+- **Viewer.** Spread pages share the width correctly, session stats count both pages, and the reading position is saved when you leave.
+- **Batch.** Resume works after Stop, and the resume point is no longer cleared by a cancelled run.
+- **Tags and bookmarks.** Maps are capped, the newest entries are kept, and tag colors repaint immediately.
+
+### Bug fixes
+
+- **Atomic writes:** a failed rename can no longer wipe a store, and overlapping writes are serialized.
+- **Preview and undo:** a late preview read cannot swap files, and undo works from any screen.
+- **Engine:** orientation split omits empty parts, blank insertion clamps, JSON escapes control characters, file filters keep the real extension, inserted pages survive OCR, and a failed TTS engine no longer hangs the speak button.
+
 ## v8.0.0
 
 Deep audit and optimization release: the existing features get smoother, more correct and more integrated, with no new tools.
