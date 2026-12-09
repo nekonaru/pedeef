@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material3.AlertDialog
@@ -345,6 +347,35 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
             Switch(checked = settings.gestures, onCheckedChange = { v -> update { it.copy(gestures = v) } })
           }
           Column {
+            Text(s.gridColumns, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = Dimens.Sm)) {
+              listOf(2 to "2", 3 to "3").forEachIndexed { i, (value, label) ->
+                SegmentedButton(
+                  selected = settings.gridColumns == value,
+                  onClick = { update { it.copy(gridColumns = value) } },
+                  shape = SegmentedButtonDefaults.itemShape(i, 2),
+                  modifier = Modifier.weight(1f),
+                ) { Text(label) }
+              }
+            }
+          }
+          Column {
+            Text(s.hiddenSections, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            val hidden = settings.hiddenSections.split(',').mapNotNull { it.trim().toIntOrNull() }.toSet()
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = Dimens.Sm), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              com.nekonaru.pedeef.tools.SECTIONS.forEachIndexed { i, sec ->
+                androidx.compose.material3.FilterChip(
+                  selected = i !in hidden,
+                  onClick = {
+                    val next = if (i in hidden) hidden - i else hidden + i
+                    update { it.copy(hiddenSections = next.sorted().joinToString(",")) }
+                  },
+                  label = { Text(if (indonesian) sec.second.second else sec.second.first) },
+                )
+              }
+            }
+          }
+          Column {
             Text(s.nightSchedule, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Dimens.Sm)) {
               Switch(checked = settings.nightScheduleEnabled, onCheckedChange = { v -> update { it.copy(nightScheduleEnabled = v) } })
@@ -405,6 +436,18 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
             context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
             withContext(Dispatchers.Main) { refresh++ }
           }
+        })
+        ListRow(Icons.Default.Search, s.rebuildIndex, null, onClick = {
+          scope.launch(Dispatchers.IO) {
+            infoRoot.walkTopDown().filter { it.isFile && it.name.endsWith(".pdf", true) }.take(50).forEach {
+              runCatching { com.nekonaru.pedeef.data.SearchIndex.index(context, it) }
+            }
+            withContext(Dispatchers.Main) { showMessage(s.done) }
+          }
+        })
+        ListRow(Icons.Default.Delete, s.clearIndex, null, onClick = {
+          scope.launch(Dispatchers.IO) { com.nekonaru.pedeef.data.SearchIndex.clear(context) }
+          showMessage(s.done)
         })
         ListRow(Icons.Default.Delete, s.clearAppData, null, onClick = { showClear = true }, danger = true)
       }

@@ -62,6 +62,9 @@ import com.nekonaru.pedeef.tools.put
 
 import com.nekonaru.pedeef.ui.kit.rememberPdfSession
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.nekonaru.pedeef.ui.kit.rememberSessionPageSizes
 import com.nekonaru.pedeef.ui.kit.rememberSessionPageImage
 import java.io.File
@@ -88,6 +91,9 @@ fun FillSignEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
   var pendingUri by remember { mutableStateOf<String?>(null) }
   var pendingText by remember { mutableStateOf("") }
   var showTextDialog by remember { mutableStateOf(false) }
+  var showSignatures by remember { mutableStateOf(false) }
+  var sigName by remember { mutableStateOf("") }
+  var savedSignatures by remember { mutableStateOf(emptyList<com.nekonaru.pedeef.data.SavedSignature>()) }
   var showSignaturePad by remember { mutableStateOf(false) }
 
   val items: List<SignItem> = opts["items"]?.let { runCatching { kotlinx.serialization.json.Json.decodeFromJsonElement<List<SignItem>>(it) }.getOrNull() } ?: emptyList()
@@ -147,13 +153,9 @@ fun FillSignEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       FilledTonalButton(onClick = { showTextDialog = true }) { Icon(Icons.Default.TextFields, contentDescription = null, modifier = Modifier.size(16.dp)); Text(if (indonesian) " Teks" else " Text") }
       FilledTonalButton(onClick = { showSignaturePad = true }) { Icon(Icons.Default.Draw, contentDescription = null, modifier = Modifier.size(16.dp)); Text(if (indonesian) " TTD" else " Sign") }
-      if (savedSignature.exists()) {
-        FilledTonalButton(onClick = {
-          pickerScope.launch {
-            val b = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { BitmapFactory.decodeFile(savedSignature.absolutePath) }
-            if (b != null) { pendingImage = b; pendingUri = savedSignature.absolutePath; pendingKind = "signature" }
-          }
-        }) { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)); Text(if (indonesian) " TTD tersimpan" else " My signature") }
+      FilledTonalButton(onClick = { showSignatures = true }) {
+        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+        Text(if (indonesian) " TTD tersimpan" else " My signature")
       }
       FilledTonalButton(onClick = { picturePicker.launch("image/*") }) { Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(16.dp)); Text(if (indonesian) " Gambar" else " Picture") }
     }
@@ -261,6 +263,53 @@ fun FillSignEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
       },
       onDismiss = { showSignaturePad = false },
       indonesian = indonesian,
+    )
+  }
+
+  if (showSignatures) {
+    LaunchedEffect(showSignatures) {
+      savedSignatures = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        com.nekonaru.pedeef.data.Signatures.load(context)
+      }
+    }
+    AlertDialog(
+      onDismissRequest = { showSignatures = false },
+      title = { Text(s.chooseSignature) },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          if (savedSignatures.isEmpty()) Text(s.noSignatures)
+          savedSignatures.forEach { sig ->
+            TextButton(onClick = {
+              pickerScope.launch {
+                val b = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { BitmapFactory.decodeFile(sig.file) }
+                if (b != null) { pendingImage = b; pendingUri = sig.file; pendingKind = "signature" }
+                showSignatures = false
+              }
+            }) { Text(sig.name) }
+          }
+          val image = pendingImage
+          if (pendingKind == "signature" && image != null) {
+            Text(s.saveSignature, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
+            OutlinedTextField(value = sigName, onValueChange = { sigName = it }, singleLine = true, label = { Text(s.signatureName) })
+            TextButton(onClick = {
+              val name = sigName
+              pickerScope.launch {
+                val png = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                  java.io.ByteArrayOutputStream().use { out ->
+                    image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                    out.toByteArray()
+                  }
+                }
+                savedSignatures = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                  com.nekonaru.pedeef.data.Signatures.add(context, name.ifBlank { "Signature" }, png)
+                }
+                sigName = ""
+              }
+            }) { Text(s.saveSignature) }
+          }
+        }
+      },
+      confirmButton = { TextButton(onClick = { showSignatures = false }) { Text(s.ok) } },
     )
   }
 }

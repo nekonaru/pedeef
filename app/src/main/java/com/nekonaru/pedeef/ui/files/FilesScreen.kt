@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
@@ -95,6 +96,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+private fun fileName(path: String): String = path.substringAfterLast('/').substringAfterLast('\\')
+
 private fun relPath(root: File, dir: File): String {
   val r = root.canonicalFile.path
   val d = dir.canonicalFile.path
@@ -162,6 +165,10 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   var showSortProfile by remember { mutableStateOf(false) }
   var profileName by remember { mutableStateOf("") }
   var showActivity by remember { mutableStateOf(false) }
+  var showDeepSearch by remember { mutableStateOf(false) }
+  var deepQuery by remember { mutableStateOf("") }
+  var deepHits by remember { mutableStateOf<List<com.nekonaru.pedeef.data.IndexHit>>(emptyList()) }
+  var deepBusy by remember { mutableStateOf(false) }
   var copyTarget by remember { mutableStateOf<java.io.File?>(null) }
   var previewTarget by remember { mutableStateOf<FileEntry?>(null) }
   var previewBytes by remember { mutableStateOf<ByteArray?>(null) }
@@ -409,6 +416,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
             }
             IconButton(onClick = { showTags = true }) { Icon(Icons.Default.Label, contentDescription = s.tags) }
             if (!selectionMode) {
+              IconButton(onClick = { showDeepSearch = true }) { Icon(Icons.Default.Search, contentDescription = s.searchInside) }
               IconButton(onClick = { showActivity = true }) { Icon(Icons.Default.History, contentDescription = s.fileActivity) }
               IconButton(onClick = { showSortProfile = true }) { Icon(Icons.Default.Star, contentDescription = s.saveProfile) }
               IconButton(onClick = { showStorage = true }) { Icon(Icons.Default.Info, contentDescription = s.storageBreakdown) }
@@ -558,6 +566,13 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
                     })
                   }
                   DropdownMenuItem(text = { Text(s.exportTo) }, leadingIcon = { Icon(Icons.Default.SaveAlt, contentDescription = null) }, onClick = { menu = false; exportTargetHolder = entry; exportLauncher.launch(entry.name) })
+                  DropdownMenuItem(text = { Text(s.readingList) }, leadingIcon = { Icon(Icons.Default.Bookmarks, contentDescription = null) }, onClick = {
+                    menu = false
+                    scope.launch(Dispatchers.IO) {
+                      com.nekonaru.pedeef.data.ReadingList.add(context, entry.file.absolutePath)
+                      withContext(Dispatchers.Main) { showMessage(s.done) }
+                    }
+                  })
                 }
                 DropdownMenuItem(text = { Text(s.delete) }, leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) }, onClick = { menu = false; deleteTarget = entry })
               }
@@ -623,6 +638,63 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
         }) { Text(s.copyToFolder) }
       },
       dismissButton = { TextButton(onClick = { copyTarget = null }) { Text(s.cancel) } },
+    )
+  }
+
+  // Search inside documents, using the local text index.
+  if (showDeepSearch) {
+    AlertDialog(
+      onDismissRequest = { showDeepSearch = false },
+      title = { Text(s.searchInside) },
+      text = {
+        Column {
+          OutlinedTextField(
+            value = deepQuery,
+            onValueChange = { deepQuery = it },
+            singleLine = true,
+            placeholder = { Text(s.searchHint) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+          )
+          Button(
+            onClick = {
+              scope.launch {
+                deepBusy = true
+                val q = deepQuery
+                deepHits = withContext(Dispatchers.IO) {
+                  // Index a bounded number of documents, then search the stored text.
+                  root.walkTopDown().filter { it.isFile && it.name.endsWith(".pdf", true) }.take(50).forEach {
+                    runCatching { com.nekonaru.pedeef.data.SearchIndex.index(context, it) }
+                  }
+                  com.nekonaru.pedeef.data.SearchIndex.search(context, q)
+                }
+                deepBusy = false
+              }
+            },
+            enabled = deepQuery.trim().length >= 2 && !deepBusy,
+            modifier = Modifier.padding(top = 8.dp),
+          ) { Text(s.search) }
+          if (deepBusy) CircularProgressIndicator(Modifier.padding(top = 8.dp).size(20.dp), strokeWidth = 2.dp)
+          Column(Modifier.verticalScroll(rememberScrollState())) {
+            deepHits.forEach { hit ->
+              TextButton(onClick = {
+                scope.launch {
+                  val file = java.io.File(hit.path)
+                  val bytes = withContext(Dispatchers.IO) { runCatching { file.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() } ?: return@launch
+                  com.nekonaru.pedeef.ui.ViewerPayload.startPage = hit.page
+                  showDeepSearch = false
+                  onOpenViewer(bytes, file.name)
+                }
+              }) {
+                Column(Modifier.fillMaxWidth()) {
+                  Text(fileName(hit.path), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                  Text("${s.pageName} ${hit.page}: ${hit.snippet}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+              }
+            }
+          }
+        }
+      },
+      confirmButton = { TextButton(onClick = { showDeepSearch = false }) { Text(s.ok) } },
     )
   }
 
