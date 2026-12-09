@@ -188,6 +188,9 @@ It is an original reimplementation of the open-source PDF Tools app (MIT, (c) 20
 | **Continue Reading** | Home reopens the last document at the page where you stopped. |
 | **Undo & Preview** | Undo a delete from the Snackbar and preview a file before opening it. |
 | **Crash-Safe Stores** | Every local setting, tag and bookmark is written atomically. |
+| **v10 Tool Set** | 31 more tools for forms, annotations, structure, print and export. |
+| **Search Inside** | Find a phrase across your PDFs and jump to the page. |
+| **Reading List & Signatures** | Queue documents and reuse saved signatures. |
 
 ---
 
@@ -222,7 +225,7 @@ It is an original reimplementation of the open-source PDF Tools app (MIT, (c) 20
 ### Option A: Download the APK (easiest)
 
 1. Open the [latest release](https://github.com/nekonaru/pedeef/releases/latest).
-2. Download `pedeef-9.0.0.apk` (signed with the app's built-in debug key).
+2. Download `pedeef-10.0.0.apk` (signed with the app's built-in debug key).
 3. Tap the file to install. If Android warns about unknown sources, allow installing from your browser or file manager.
 4. Open Pedeef. On first use of the Files tab, allow the file access it asks for so your files land in Download/Pedeef.
 
@@ -312,7 +315,7 @@ pedeef/
     src/main/java/com/nekonaru/pedeef/
       MainActivity.kt       entry point
       engine/               PDF engine (PdfBox), pure ops + android ops
-      tools/                tool catalog (156 tools, EN + ID)
+      tools/                tool catalog (187 tools, EN + ID)
       ui/                   screens: home, tool, files, viewer, settings, scan
       ui/theme/             themes (Ember, Cherry, Arctic) + typography
       i18n/                 English and Bahasa Indonesia strings
@@ -361,7 +364,7 @@ pedeef/
 | Check | Requirement |
 |-------|-------------|
 | Kotlin compile | Zero errors |
-| Unit tests | All pass (77 tests) |
+| Unit tests | All pass (88 tests) |
 | Debug APK | Builds successfully |
 | Lint | Zero errors |
 | Secret scan | gitleaks reports zero findings |

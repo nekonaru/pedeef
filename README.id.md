@@ -188,6 +188,9 @@ Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, 
 | **Lanjut Baca** | Home membuka lagi dokumen terakhir di halaman tempat kamu berhenti. |
 | **Urungkan & Pratinjau** | Urungkan hapus dari Snackbar dan pratinjau file sebelum dibuka. |
 | **Penyimpanan Aman** | Semua pengaturan, tag, dan bookmark lokal ditulis secara atomik. |
+| **Alat v10** | 31 alat tambahan untuk form, anotasi, struktur, cetak, dan ekspor. |
+| **Cari di Dalam** | Temukan frasa di seluruh PDF dan langsung ke halamannya. |
+| **Daftar Bacaan & Tanda Tangan** | Antre dokumen dan pakai ulang tanda tangan tersimpan. |
 
 ---
 
@@ -222,7 +225,7 @@ Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, 
 ### Opsi A: Unduh APK (paling mudah)
 
 1. Buka [rilis terbaru](https://github.com/nekonaru/pedeef/releases/latest).
-2. Unduh `pedeef-9.0.0.apk` (ditandatangani dengan key debug bawaan aplikasi).
+2. Unduh `pedeef-10.0.0.apk` (ditandatangani dengan key debug bawaan aplikasi).
 3. Ketuk file untuk memasang. Jika Android memperingatkan sumber tidak dikenal, izinkan pemasangan dari browser atau file manager.
 4. Buka Pedeef. Pada pemakaian pertama tab Files, izinkan akses file yang diminta supaya file-mu masuk ke Download/Pedeef.
 
@@ -312,7 +315,7 @@ pedeef/
     src/main/java/com/nekonaru/pedeef/
       MainActivity.kt       titik masuk
       engine/               mesin PDF (PdfBox), operasi murni + operasi android
-      tools/                katalog alat (156 alat, EN + ID)
+      tools/                katalog alat (187 alat, EN + ID)
       ui/                   layar: home, tool, files, viewer, settings, scan
       ui/theme/             tema (Ember, Cherry, Arctic) + tipografi
       i18n/                 string English dan Bahasa Indonesia
@@ -361,7 +364,7 @@ pedeef/
 | Pengecekan | Persyaratan |
 |------------|-------------|
 | Kompilasi Kotlin | Nol error |
-| Unit test | Semua lulus (77 test) |
+| Unit test | Semua lulus (88 test) |
 | APK debug | Berhasil dibangun |
 | Lint | Nol error |
 | Pemindaian rahasia | gitleaks melaporkan nol temuan |

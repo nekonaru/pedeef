@@ -2,6 +2,36 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v10.0.0
+
+Major release: 31 more PDF tools, search inside documents, a reading list and a signature manager.
+
+### New features
+
+- **31 new tools.** Form field report, fill from JSON, flatten and remove forms, annotation export, import, flatten and remove by type, signature info and flatten, document language, viewer preferences, initial view, PDF version, thumbnail removal, share optimization, media and crop box, bleed marks, mirrored margins, page ratio report, bookmarks from search, bookmark JSON export and import, CSV, JSON and Markdown to PDF, word frequency, page checksums and font embed report. The catalog now has 187 tools.
+- **Search inside documents.** A local text index lets Files find a phrase across your PDFs and jump to the page.
+- **Reading list.** Queue documents from Files and continue them from Home.
+- **Signature manager.** Save several named signatures and pick one in Fill and Sign.
+- **Recent results.** Home shows the last tool results and reopens them.
+- **Home personalization.** Choose two or three grid columns and hide sections you do not use.
+- **Coach tip.** A one-time hint that can be dismissed.
+
+### Improvements
+
+- **Viewer:** opens at a requested page and saves the position when you leave.
+- **Rendering:** page text and search reuse the open render session, and adjacent pages are prefetched.
+- **Memory:** the render cache follows the device memory class.
+- **Stores:** every local JSON store writes atomically.
+
+### Bug Fixes
+
+- **Flatten:** annotations that cannot be drawn are kept, not silently deleted.
+- **Bleed marks:** marks grow outward from the trim and the page boxes stay consistent.
+- **Bookmarks import:** malformed rows are skipped instead of failing the whole import.
+- **Reading list:** the newest items are kept when the list is full.
+- **CSV tables:** rendered with a monospaced font so columns stay aligned.
+- **Forms:** checkbox values such as Yes are honored, and only fields that were really set count as applied.
+
 ## v9.0.0
 
 Deep audit release two: existing features are deepened and every local store is now crash safe.
