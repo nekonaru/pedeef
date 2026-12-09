@@ -41,11 +41,11 @@ fun fillFormFromJson(bytes: ByteArray, raw: String): ByteArray = loadPdf(bytes).
     runCatching {
       when (field) {
         is PDTextField -> field.value = value
-        is PDCheckBox -> if (value.equals("true", true) || value == "1") field.check() else field.unCheck()
+        is PDCheckBox -> if (value.lowercase() in setOf("true", "1", "yes", "on", "checked")) field.check() else field.unCheck()
         is PDRadioButton -> field.setValue(value)
         is PDComboBox -> field.setValue(value)
         is PDListBox -> field.setValue(value)
-        else -> Unit
+        else -> return@runCatching
       }
       applied++
     }
@@ -56,6 +56,9 @@ fun fillFormFromJson(bytes: ByteArray, raw: String): ByteArray = loadPdf(bytes).
 
 fun flattenForms(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
   val acroForm = doc.documentCatalog.acroForm ?: fail("This PDF has no form fields.")
+  // Forms with /NeedAppearances have no appearance streams yet: generate them first,
+  // otherwise flattening would drop the values without drawing them.
+  runCatching { acroForm.refreshAppearances() }
   acroForm.flatten()
   doc.bytes()
 }
@@ -122,6 +125,8 @@ private fun bakeAnnotations(doc: PDDocument, keep: (com.tom_roush.pdfbox.pdmodel
     val page = doc.getPage(i)
     val annotations = page.annotations?.toList().orEmpty().filter(keep)
     if (annotations.isEmpty()) continue
+    // Only annotations whose appearance was really drawn may be removed.
+    val drawn = ArrayList<com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation>()
     PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->
       for (a in annotations) {
         // The normal appearance stream is already a form XObject.
@@ -137,12 +142,15 @@ private fun bakeAnnotations(doc: PDDocument, keep: (com.tom_roush.pdfbox.pdmodel
           cs.transform(matrix)
           cs.drawForm(form)
           cs.restoreGraphicsState()
+          drawn.add(a)
           baked++
         }
       }
     }
-    val kept = page.annotations?.toList().orEmpty().filterNot { it in annotations }
-    page.setAnnotations(kept)
+    if (drawn.isNotEmpty()) {
+      val kept = page.annotations?.toList().orEmpty().filterNot { it in drawn }
+      page.setAnnotations(kept)
+    }
   }
   return baked
 }
@@ -169,11 +177,18 @@ fun flattenSignatures(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
 
 fun removeAnnotationsByType(bytes: ByteArray, kind: String): ByteArray = loadPdf(bytes).use { doc ->
   if (kind.isBlank()) fail("Choose an annotation type.")
+  // Exact subtypes: "Text" must not also delete FreeText.
+  val wanted = when (kind) {
+    "Highlight" -> setOf("Highlight")
+    "Link" -> setOf("Link")
+    "Text" -> setOf("Text")
+    else -> setOf(kind)
+  }
   var removed = 0
   for (i in 0 until doc.numberOfPages) {
     val page = doc.getPage(i)
     val annotations = page.annotations?.toList().orEmpty()
-    val kept = annotations.filterNot { (it.subtype ?: "").contains(kind, ignoreCase = true) }
+    val kept = annotations.filterNot { (it.subtype ?: "") in wanted }
     removed += annotations.size - kept.size
     if (kept.size != annotations.size) page.setAnnotations(kept)
   }

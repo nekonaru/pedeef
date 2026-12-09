@@ -271,6 +271,8 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
                 onOpenViewer = { bytes, name -> openViewer(bytes, name) },
                 gridColumns = settings.gridColumns,
                 hiddenSections = settings.hiddenSections.split(',').mapNotNull { it.trim().toIntOrNull() }.toSet(),
+                coachMarksDone = settings.coachMarksDone,
+                onCoachDone = { update { it.copy(coachMarksDone = true) } },
               )
               Tab.Files -> FilesScreen(onOpenViewer = { bytes, name -> openViewer(bytes, name) }, hidePreview = settings.hidePreview)
               Tab.Settings -> SettingsScreen(settings = settings, update = update)

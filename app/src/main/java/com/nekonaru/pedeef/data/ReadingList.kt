@@ -21,7 +21,8 @@ object ReadingList {
   }.getOrDefault(emptyList())
 
   fun save(context: Context, items: List<ReadingItem>) {
-    runCatching { writeAtomic(fileOf(context), json.encodeToString(items.take(MAX))) }
+    // Keep the newest entries: add() appends, so the first 100 would drop the new item.
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(items.takeLast(MAX))) }
   }
 
   fun add(context: Context, path: String): List<ReadingItem> {

@@ -269,7 +269,15 @@ fun FillSignEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
   if (showSignatures) {
     LaunchedEffect(showSignatures) {
       savedSignatures = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        com.nekonaru.pedeef.data.Signatures.load(context)
+        val current = com.nekonaru.pedeef.data.Signatures.load(context)
+        // Migrate the old single signature so existing users keep it.
+        if (current.isEmpty()) {
+          val legacy = File(context.filesDir, "signature.png")
+          if (legacy.exists()) {
+            runCatching { com.nekonaru.pedeef.data.Signatures.add(context, "Signature", legacy.readBytes()) }
+              .getOrDefault(emptyList())
+          } else current
+        } else current
       }
     }
     AlertDialog(

@@ -25,7 +25,9 @@ fun setDocumentLanguage(bytes: ByteArray, language: String): ByteArray = loadPdf
 
 fun setViewerPreferences(bytes: ByteArray, layout: String): ByteArray = loadPdf(bytes).use { doc ->
   val catalog = doc.documentCatalog
-  catalog.viewerPreferences = PDViewerPreferences(catalog.cosObject).apply {
+  // Never point /ViewerPreferences at the catalog itself: start from the existing dict or a new one.
+  val existing = catalog.viewerPreferences?.cosObject ?: com.tom_roush.pdfbox.cos.COSDictionary()
+  catalog.viewerPreferences = PDViewerPreferences(existing).apply {
     setDisplayDocTitle(true)
     setReadingDirection(PDViewerPreferences.READING_DIRECTION_L2R)
   }
@@ -73,13 +75,23 @@ fun optimizeForWeb(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
 
 fun setMediaBox(bytes: ByteArray, width: Int, height: Int): ByteArray = loadPdf(bytes).use { doc ->
   if (width !in 50..20_000 || height !in 50..20_000) fail("Use a size between 50 and 20000 points.")
-  for (page in doc.pages) page.mediaBox = PDRectangle(width.toFloat(), height.toFloat())
+  val rect = PDRectangle(width.toFloat(), height.toFloat())
+  for (page in doc.pages) {
+    // Both boxes: an existing CropBox would otherwise keep the old visible size.
+    page.mediaBox = rect
+    page.cropBox = rect
+  }
   doc.bytes()
 }
 
 fun setCropBox(bytes: ByteArray, width: Int, height: Int): ByteArray = loadPdf(bytes).use { doc ->
   if (width !in 50..20_000 || height !in 50..20_000) fail("Use a size between 50 and 20000 points.")
-  for (page in doc.pages) page.cropBox = PDRectangle(width.toFloat(), height.toFloat())
+  val rect = PDRectangle(width.toFloat(), height.toFloat())
+  for (page in doc.pages) {
+    page.cropBox = rect
+    // A crop larger than the media box is invalid, so the media box follows.
+    if (page.mediaBox.width < width || page.mediaBox.height < height) page.mediaBox = rect
+  }
   doc.bytes()
 }
 
@@ -88,15 +100,18 @@ fun addBleedMarks(bytes: ByteArray, bleedPt: Int): ByteArray = loadPdf(bytes).us
   for (page in doc.pages) {
     val trim = page.cropBox
     val bleed = bleedPt.toFloat()
-    page.mediaBox = PDRectangle(trim.lowerLeftX - bleed, trim.lowerLeftY - bleed, trim.width + 2 * bleed, trim.height + 2 * bleed)
+    val grown = PDRectangle(trim.lowerLeftX - bleed, trim.lowerLeftY - bleed, trim.width + 2 * bleed, trim.height + 2 * bleed)
+    page.mediaBox = grown
+    page.cropBox = grown
     PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->
       cs.setStrokingColor(0f, 0f, 0f)
       cs.setLineWidth(0.4f)
       val length = bleed * 0.7f
-      val corners = listOf(trim.lowerLeftX to trim.lowerLeftY, trim.upperRightX to trim.upperRightY)
-      for ((x, y) in corners) {
-        cs.moveTo(x, y - bleed); cs.lineTo(x, y - bleed + length)
-        cs.moveTo(x - bleed, y); cs.lineTo(x - bleed + length, y)
+      // Marks grow away from the trim, so the corner direction flips.
+      val corners = listOf(Triple(trim.lowerLeftX, trim.lowerLeftY, -1f), Triple(trim.upperRightX, trim.upperRightY, 1f))
+      for ((x, y, dir) in corners) {
+        cs.moveTo(x, y + dir * bleed); cs.lineTo(x, y + dir * (bleed - length))
+        cs.moveTo(x + dir * bleed, y); cs.lineTo(x + dir * (bleed - length), y)
       }
       cs.stroke()
     }
@@ -133,7 +148,8 @@ fun addBookmarksFromSearch(bytes: ByteArray, phrase: String, cacheDir: java.io.F
   if (phrase.isBlank()) fail("Enter a phrase first.")
   val found = searchPdf(bytes, phrase, cacheDir)
   if (found.pages.isEmpty()) fail("That phrase was not found.")
-  val spec = found.pages.joinToString("\n") { page -> "${page + 1}=${phrase.take(60)} (p${page + 1})" }
+  val clean = phrase.replace(Regex("[,;\\n\\r]"), " ").take(60)
+  val spec = found.pages.joinToString("\n") { page -> "${page + 1}=$clean (p${page + 1})" }
   return setBookmarks(bytes, spec)
 }
 
@@ -167,10 +183,13 @@ private fun jsonString(value: String): String {
 fun importBookmarksJson(bytes: ByteArray, raw: String): ByteArray {
   val array = runCatching { Json.parseToJsonElement(raw) as JsonArray }.getOrNull() ?: fail("Use a JSON array of title and page.")
   val spec = array.mapNotNull { element ->
-    val obj = runCatching { element.jsonObject }.getOrNull() ?: return@mapNotNull null
-    val title = obj["title"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-    val page = obj["page"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
-    "$page=${title.replace(Regex("[,;\\n\\r]"), " ")}"
+    // One guard for the whole element: a non-primitive title or page must not throw.
+    runCatching {
+      val obj = element.jsonObject
+      val title = obj["title"]?.jsonPrimitive?.contentOrNull ?: return@runCatching null
+      val page = obj["page"]?.jsonPrimitive?.intOrNull ?: return@runCatching null
+      "$page=${title.replace(Regex("[,;\\n\\r]"), " ")}"
+    }.getOrNull()
   }.joinToString("\n")
   if (spec.isBlank()) fail("No valid bookmark rows were found.")
   return setBookmarks(bytes, spec)
@@ -181,10 +200,36 @@ fun csvToTablePdf(csv: String, size: String): ByteArray {
   if (rows.isEmpty()) fail("Paste CSV first.")
   val columns = rows.maxOf { it.size }
   val widths = (0 until columns).map { col -> rows.maxOf { it.getOrNull(col)?.length ?: 0 }.coerceAtMost(40) }
-  val text = rows.joinToString("\n") { row ->
-    (0 until columns).joinToString("  ") { col -> (row.getOrNull(col) ?: "").padEnd(widths[col]) }
+  val (pageW, pageH) = SIZES[size] ?: SIZES.getValue("A4")
+  val font = com.tom_roush.pdfbox.pdmodel.font.PDType1Font.COURIER
+  val fontPt = 8f
+  val lineHeight = 11f
+  val margin = 36f
+  PDDocument().use { doc ->
+    var page: com.tom_roush.pdfbox.pdmodel.PDPage? = null
+    var cs: PDPageContentStream? = null
+    var y = 0f
+    var first = true
+    fun startPage() {
+      cs?.close()
+      page = com.tom_roush.pdfbox.pdmodel.PDPage(PDRectangle(pageW, pageH)).also { doc.addPage(it) }
+      cs = PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true).also {
+        it.beginText(); it.setFont(font, fontPt)
+      }
+      y = pageH - margin
+      first = true
+    }
+    for (row in rows) {
+      if (page == null || y < margin) startPage()
+      val line = (0 until columns).joinToString("  ") { col -> (row.getOrNull(col) ?: "").take(widths[col]).padEnd(widths[col]) }
+      // Monospaced font and preserved spacing keep the columns aligned.
+      if (first) { cs!!.newLineAtOffset(margin, y); first = false } else cs!!.newLineAtOffset(0f, -lineHeight)
+      cs!!.showText(winAnsi(line))
+      y -= lineHeight
+    }
+    cs?.close()
+    return java.io.ByteArrayOutputStream().use { doc.save(it); it.toByteArray() }
   }
-  return textToPdf(text, size, 8)
 }
 
 fun jsonToPdf(raw: String, size: String): ByteArray {

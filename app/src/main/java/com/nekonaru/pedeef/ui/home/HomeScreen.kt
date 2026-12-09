@@ -82,7 +82,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit, gridColumns: Int = 2, hiddenSections: Set<Int> = emptySet()) {
+fun HomeScreen(
+  onOpenTool: (String) -> Unit,
+  onScan: () -> Unit,
+  onBatch: () -> Unit,
+  onOpenViewer: (ByteArray, String) -> Unit,
+  gridColumns: Int = 2,
+  hiddenSections: Set<Int> = emptySet(),
+  coachMarksDone: Boolean = false,
+  onCoachDone: () -> Unit = {},
+) {
   val s = LocalPedeefStrings.current
   val indonesian = s === Id
   val context = LocalContext.current
@@ -118,14 +127,15 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
   val continueReading by androidx.compose.runtime.produceState<Pair<String, Int>?>(initialValue = null, com.nekonaru.pedeef.data.FilesStore.version) {
     value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingPositions.latest(context) }
   }
-  val readingList by androidx.compose.runtime.produceState<List<com.nekonaru.pedeef.data.ReadingItem>>(emptyList(), com.nekonaru.pedeef.data.FilesStore.version) {
-    value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingList.load(context) }
+  var readingList by remember { mutableStateOf(emptyList<com.nekonaru.pedeef.data.ReadingItem>()) }
+  LaunchedEffect(Unit) {
+    readingList = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingList.load(context) }
   }
   val recentOps by androidx.compose.runtime.produceState<List<com.nekonaru.pedeef.data.Operation>>(emptyList(), com.nekonaru.pedeef.data.OperationHistory.version) {
     value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.OperationHistory.load(context).take(3) }
   }
   var showReadingList by remember { mutableStateOf(false) }
-  var coachDone by remember { mutableStateOf(com.nekonaru.pedeef.data.Settings.load(context).coachMarksDone) }
+  var coachDone by remember(coachMarksDone) { mutableStateOf(coachMarksDone) }
   var showSections by remember { mutableStateOf(false) }
 
   val q = query.trim().lowercase()
@@ -327,10 +337,7 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
               Text(s.coachTip, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
               IconButton(onClick = {
                 coachDone = true
-                scope.launch(Dispatchers.IO) {
-                  val current = com.nekonaru.pedeef.data.Settings.load(context)
-                  com.nekonaru.pedeef.data.Settings.save(context, current.copy(coachMarksDone = true))
-                }
+                onCoachDone()
               }) { Icon(Icons.Default.Close, contentDescription = s.coachMarks) }
             }
           }
