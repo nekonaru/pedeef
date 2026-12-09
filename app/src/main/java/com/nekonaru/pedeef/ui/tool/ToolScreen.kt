@@ -477,11 +477,28 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
         if (previewText.isNotEmpty()) Text(previewText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
 
+      // Inline validation: flag bad numbers and patterns before the run, not after.
+      val issues = remember(opts, tool) {
+        tool.opts.mapNotNull { def ->
+          if (def !is com.nekonaru.pedeef.tools.OptDef.Text) return@mapNotNull null
+          val v = opts.str(def.key)
+          if (v.isBlank()) return@mapNotNull null
+          when {
+            def.key.equals("pattern", true) && runCatching { Regex(v) }.isFailure -> s.invalidPattern
+            def.strip?.pattern == "[^0-9.]" && v.toFloatOrNull() == null -> s.invalidNumber
+            else -> null
+          }
+        }.distinct()
+      }
+      issues.forEach {
+        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+      }
+
       // CTA
       Btn(
         text = tool.cta(indonesian),
         onClick = { run() },
-        enabled = picked.size >= tool.min || tool.input == Input.None,
+        enabled = (picked.size >= tool.min || tool.input == Input.None) && issues.isEmpty(),
         busy = busy,
         modifier = Modifier.fillMaxWidth(),
       )
@@ -518,7 +535,22 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
       androidx.compose.material3.AlertDialog(
         onDismissRequest = { showInfo = false },
         title = { Text(tool.title(indonesian)) },
-        text = { Text(tool.desc(indonesian)) },
+        text = {
+          Column {
+            Text(tool.desc(indonesian))
+            val accepted = when (tool.input) {
+              Input.Pdf -> "PDF"
+              Input.Pdfs -> "PDF (1+)"
+              Input.Images -> if (indonesian) "Gambar" else "Images"
+              Input.Any -> "PDF / Images"
+              Input.None -> "-"
+            }
+            Text("${s.acceptsFiles}: $accepted", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = Dimens.Sm))
+            if (tool.input != Input.None) {
+              Text("${s.minimumFiles}: ${tool.min}", style = MaterialTheme.typography.labelMedium)
+            }
+          }
+        },
         confirmButton = { androidx.compose.material3.TextButton(onClick = { showInfo = false }) { Text(s.ok) } },
       )
     }

@@ -38,6 +38,11 @@ object ReadingPositions {
   @Synchronized
   fun pageFor(appContext: android.content.Context, key: String): Int? = mapOf(appContext)[key]
 
+  /** The document read most recently, as its key and page. */
+  @Synchronized
+  fun latest(appContext: android.content.Context): Pair<String, Int>? =
+    mapOf(appContext).entries.lastOrNull()?.let { it.key to it.value }
+
   @Synchronized
   fun save(appContext: android.content.Context, key: String, page: Int) {
     if (page < 1) return

@@ -312,9 +312,20 @@ class Strings(private val map: Map<String, String>) {
 
   val moveUp: String get() = map["moveUp"]!!
   val moveDown: String get() = map["moveDown"]!!
+
+  val continueReading: String get() = map["continueReading"]!!
+  val invalidNumber: String get() = map["invalidNumber"]!!
+  val invalidPattern: String get() = map["invalidPattern"]!!
+  val acceptsFiles: String get() = map["acceptsFiles"]!!
+  val minimumFiles: String get() = map["minimumFiles"]!!
 }
 
 val En = Strings(mapOf(
+  "continueReading" to "Continue reading",
+  "invalidNumber" to "Enter a valid number",
+  "invalidPattern" to "Pattern is not valid",
+  "acceptsFiles" to "Accepts",
+  "minimumFiles" to "Minimum files",
   "moveUp" to "Move up",
   "moveDown" to "Move down",
   "dryRun" to "Dry run",
@@ -621,6 +632,11 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "continueReading" to "Lanjut baca",
+  "invalidNumber" to "Masukkan angka yang valid",
+  "invalidPattern" to "Pola tidak valid",
+  "acceptsFiles" to "Menerima",
+  "minimumFiles" to "Minimum file",
   "moveUp" to "Naikkan",
   "moveDown" to "Turunkan",
   "dryRun" to "Uji coba",

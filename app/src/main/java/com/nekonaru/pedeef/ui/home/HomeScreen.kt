@@ -111,6 +111,10 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
     }
   }
   val quickPins = TOOLS.filter { it.id in pinnedIds }.sortedByDescending { usage[it.id] ?: 0 }.take(4)
+  // The last document read, so Home can offer "continue reading" with one tap.
+  val continueReading by androidx.compose.runtime.produceState<Pair<String, Int>?>(initialValue = null, com.nekonaru.pedeef.data.FilesStore.version) {
+    value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingPositions.latest(context) }
+  }
 
   val q = query.trim().lowercase()
   fun matches(t: Tool): Boolean {
@@ -228,6 +232,31 @@ fun HomeScreen(onOpenTool: (String) -> Unit, onScan: () -> Unit, onBatch: () -> 
           }
         }
         Box(Modifier.height(12.dp))
+        // Continue reading card: jumps straight back into the last document at its page.
+        continueReading?.let { (key, page) ->
+          val name = key.substringBeforeLast('#')
+          Surface(
+            onClick = {
+              scope.launch {
+                val entry = recent.firstOrNull { it.name == name } ?: return@launch
+                val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.readBytes() }.getOrNull() } ?: return@launch
+                onOpenViewer(bytes, entry.name)
+              }
+            },
+            shape = RoundedCornerShape(Dimens.CardRadius),
+            tonalElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.Md),
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(Dimens.Lg)) {
+              Icon(Icons.Default.Article, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+              Column(Modifier.padding(start = Dimens.Md).weight(1f)) {
+                Text(s.continueReading, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              }
+              Text("${s.pageName} $page", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+          }
+        }
         // Recent files strip
         if (recentLoading && recent.isEmpty()) {
           Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Md), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = Dimens.Md)) {

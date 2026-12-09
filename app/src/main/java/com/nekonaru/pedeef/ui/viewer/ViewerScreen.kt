@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.SaveAlt
@@ -271,6 +272,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   var showSelect by remember(payloadVersion) { mutableStateOf(false) }
   var selectText by remember(payloadVersion) { mutableStateOf("") }
   var snippet by remember { mutableStateOf("") }
+  var showMatchList by remember { mutableStateOf(false) }
   var showText by remember(payloadVersion) { mutableStateOf(false) }
   var reflowText by remember(payloadVersion) { mutableStateOf("") }
   var showReaderBookmarks by remember { mutableStateOf(false) }
@@ -561,6 +563,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
               modifier = Modifier.weight(1f),
             )
             if (m.isNotEmpty()) {
+              IconButton(onClick = { showMatchList = true }) { Icon(Icons.Default.List, contentDescription = s.searchResults) }
               IconButton(onClick = { matchIndex = (matchIndex - 1 + m.size) % m.size; scrollToPage(m[matchIndex]) }) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = s.prevMatch) }
               IconButton(onClick = { matchIndex = (matchIndex + 1) % m.size; scrollToPage(m[matchIndex]) }) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = s.nextMatch) }
               IconButton(onClick = { matches = null; highlights = null; query = "" }) { Icon(Icons.Outlined.Close, contentDescription = s.cancel) }
@@ -711,6 +714,22 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
                 } else withContext(Dispatchers.Main) { showMessage(s.genericError) }
               }
             }, modifier = Modifier.padding(horizontal = 16.dp)) { Text(s.outlineReorder) }
+          }
+        }
+      }
+      if (showMatchList) {
+        val m = matches.orEmpty()
+        ModalBottomSheet(onDismissRequest = { showMatchList = false }) {
+          Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.Xl, vertical = Dimens.Md)) {
+            Text(s.searchResults, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            m.forEachIndexed { i, page ->
+              TextButton(onClick = {
+                matchIndex = i
+                scrollToPage(page)
+                showMatchList = false
+                poke()
+              }) { Text("${s.pageName} ${page + 1}", color = if (i == matchIndex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) }
+            }
           }
         }
       }

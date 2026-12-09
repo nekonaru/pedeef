@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -80,6 +81,9 @@ import com.nekonaru.pedeef.data.PublicFiles
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.ui.kit.LocalSnackbar
 import com.nekonaru.pedeef.tools.ToolContext
+import com.nekonaru.pedeef.ui.kit.rememberPageImage
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Button
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -156,6 +160,8 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   var profileName by remember { mutableStateOf("") }
   var showActivity by remember { mutableStateOf(false) }
   var copyTarget by remember { mutableStateOf<java.io.File?>(null) }
+  var previewTarget by remember { mutableStateOf<FileEntry?>(null) }
+  var previewBytes by remember { mutableStateOf<ByteArray?>(null) }
   var copyFolders by remember { mutableStateOf<List<java.io.File>>(emptyList()) }
   LaunchedEffect(copyTarget) {
     if (copyTarget == null) return@LaunchedEffect
@@ -510,6 +516,17 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
                 DropdownMenuItem(text = { Text(s.rename) }, leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }, onClick = { menu = false; renameTarget = entry; renameText = entry.name })
                 DropdownMenuItem(text = { Text(s.moveTo) }, leadingIcon = { Icon(Icons.Default.DriveFileMove, contentDescription = null) }, onClick = { menu = false; moveTarget = entry })
                 if (!entry.isDir) {
+                  if (entry.name.endsWith(".pdf", true)) {
+                    DropdownMenuItem(text = { Text(s.preview) }, leadingIcon = { Icon(Icons.Default.Article, contentDescription = null) }, onClick = {
+                      menu = false
+                      previewTarget = entry
+                      previewBytes = null
+                      scope.launch {
+                        val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.readBytes() }.getOrNull() }
+                        previewBytes = bytes
+                      }
+                    })
+                  }
                   DropdownMenuItem(text = { Text(s.exportTo) }, leadingIcon = { Icon(Icons.Default.SaveAlt, contentDescription = null) }, onClick = { menu = false; exportTargetHolder = entry; exportLauncher.launch(entry.name) })
                 }
                 DropdownMenuItem(text = { Text(s.delete) }, leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) }, onClick = { menu = false; deleteTarget = entry })
@@ -614,6 +631,35 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       },
       dismissButton = { TextButton(onClick = { showSortProfile = false }) { Text(s.cancel) } },
     )
+  }
+
+  // Quick preview: first page rendered from the same session machinery as the viewer.
+  previewTarget?.let { entry ->
+    ModalBottomSheet(onDismissRequest = { previewTarget = null; previewBytes = null }) {
+      Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).padding(bottom = 24.dp)) {
+        Text(entry.name, style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(com.nekonaru.pedeef.ui.kit.fmtSize(entry.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val bytes = previewBytes
+        if (bytes == null) {
+          Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else {
+          val image = rememberPageImage(bytes, 0, 900, ToolContext.cacheDir)
+          if (image != null) {
+            androidx.compose.foundation.Image(
+              image,
+              contentDescription = entry.name,
+              contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+              modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(420.dp),
+            )
+          } else {
+            Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+          }
+          Button(onClick = { previewTarget = null; previewBytes = null; onOpenViewer(bytes, entry.name) }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            Text(s.open)
+          }
+        }
+      }
+    }
   }
 
   // Tags
