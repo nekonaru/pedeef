@@ -8,6 +8,10 @@ import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOut
 // so a title like "Chapter 1, Part 2" is not cut in half.
 private val BOOKMARK_SEPARATOR = Regex("[,;\\n]\\s*(?=\\d+\\s*=)")
 
+/** Titles go into a page=title spec, so separators and a leading page number are removed. */
+internal fun sanitizeBookmarkTitle(title: String): String =
+  title.replace(Regex("[,;\\n\\r]"), " ").trim().replace(Regex("^\\d+\\s*=\\s*"), "").take(80)
+
 private fun writeBookmarks(bytes: ByteArray, spec: String, append: Boolean): ByteArray = loadPdf(bytes).use { doc ->
   val outline = if (append) doc.documentCatalog.documentOutline ?: PDDocumentOutline() else PDDocumentOutline()
   var added = 0

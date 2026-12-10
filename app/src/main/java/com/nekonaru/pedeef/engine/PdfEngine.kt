@@ -582,6 +582,12 @@ internal fun displayedToStored(rot: Int, W: Float, H: Float): Matrix = when (((r
   else -> Matrix()
 }
 
+/** Applies the displayed page frame to a content stream, including a non-zero crop origin. */
+internal fun PDPageContentStream.displayedFrame(rot: Int, cb: PDRectangle) {
+  transform(displayedToStored(rot, cb.width, cb.height))
+  transform(Matrix.getTranslateInstance(cb.lowerLeftX, cb.lowerLeftY))
+}
+
 fun pageNumbers(bytes: ByteArray, position: String, format: String): ByteArray = loadPdf(bytes).use { doc ->
   val font = PDType1Font.HELVETICA
   val n = doc.numberOfPages

@@ -30,6 +30,7 @@ data class SettingsState(
   val lastRecipeId: String = "",
   val gridColumns: Int = 2,
   val hiddenSections: String = "", // comma separated section indices
+  val readerTheme: String = "white", // white | paper | dark
 )
 
 object Settings {

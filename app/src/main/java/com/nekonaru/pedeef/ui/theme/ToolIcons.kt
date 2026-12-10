@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FormatAlignLeft
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VolumeUp
@@ -256,6 +257,36 @@ val TOOL_ICONS: Map<String, ImageVector> = mapOf(
   "wordFrequencyReport" to Icons.Default.Assessment,
   "pageChecksumReport" to Icons.Default.Fingerprint,
   "fontEmbedReport" to Icons.Default.TextFields,
+  "addPageText" to Icons.Default.TextFields,
+  "addPageImageStamp" to Icons.Default.Image,
+  "setAnnotationAuthor" to Icons.Default.Edit,
+  "moveAnnotations" to Icons.Default.SwapHoriz,
+  "accessibilityCheck" to Icons.Default.Verified,
+  "pageToImage" to Icons.Default.Image,
+  "rotateToPortrait" to Icons.Default.Rotate90DegreesCw,
+  "stripHeadersFooters" to Icons.Default.CleaningServices,
+  "pageColorReport" to Icons.Default.FormatColorFill,
+  "thumbnailZip" to Icons.Default.FolderZip,
+  "mergeWithBookmarks" to Icons.Default.Bookmarks,
+  "extractBookmarkSection" to Icons.Default.Bookmark,
+  "bookmarkDepthReport" to Icons.Default.Assessment,
+  "flattenBookmarks" to Icons.Default.Layers,
+  "searchBookmarks" to Icons.Default.Search,
+  "metadataReportJson" to Icons.Default.Description,
+  "metadataFromJson" to Icons.Default.Description,
+  "setTitleFromFilename" to Icons.Default.Edit,
+  "compareMetadata" to Icons.Default.Compare,
+  "setDocumentDate" to Icons.Default.DateRange,
+  "imageGridPdf" to Icons.Default.GridView,
+  "imagesToSinglePagePdf" to Icons.Default.Image,
+  "combineImagesHorizontally" to Icons.Default.GridOn,
+  "imageToA4" to Icons.Default.AspectRatio,
+  "zipImagesToChapters" to Icons.Default.FolderZip,
+  "printPreparation" to Icons.Default.Print,
+  "addRegistrationMarks" to Icons.Default.Crop,
+  "setTrimBox" to Icons.Default.Crop,
+  "cardImposition" to Icons.Default.GridOn,
+  "imageWatermark" to Icons.Default.FormatColorText,
 )
 
 fun toolIcon(id: String): ImageVector = TOOL_ICONS[id] ?: Icons.Default.Description
