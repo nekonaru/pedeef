@@ -129,28 +129,25 @@ private fun drawPhraseLines(bytes: ByteArray, phrase: String, cacheDir: File, st
         val p = doc.getPage(page)
         val cb = p.cropBox
         val rot = ((p.rotation % 360) + 360) % 360
+        // Search boxes are in displayed space. Draw inside the displayed frame instead of
+        // converting each box by hand, so every rotation is handled exactly.
+        val dw = if (rot % 180 != 0) cb.height else cb.width
+        val dh = if (rot % 180 != 0) cb.width else cb.height
         val stream = PDPageContentStream(doc, p, PDPageContentStream.AppendMode.APPEND, true)
         if (strike) stream.setStrokingColor(1f, 0f, 0f) else stream.setStrokingColor(0f, 0f, 1f)
         stream.setLineWidth(1.2f)
+        stream.saveGraphicsState()
+        stream.transform(displayedToStored(rot, cb.width, cb.height))
         for (r in rects) {
-          // Search boxes are in displayed space; drawing happens in stored page space.
-          val displayed = listOf(r.left, r.top, r.right - r.left, r.bottom - r.top)
-          val stored = if (rot == 0) displayed else {
-            // unrotate is its own inverse for 90, 180 and 270, so applying it again
-            // exactly undoes the Search mapping.
-            val f2 = unrotate(displayed, rot)
-            listOf(f2[0], 1 - f2[1] - f2[3], f2[2], f2[3])
-          }
-          val x1 = cb.lowerLeftX + stored[0] * cb.width
-          val x2 = cb.lowerLeftX + (stored[0] + stored[2]) * cb.width
-          val top = cb.height * (1 - stored[1])
-          val bottom = cb.height * (1 - stored[1] - stored[3])
-          val y = cb.lowerLeftY + if (strike) (top + bottom) / 2 else bottom
+          val x1 = r.left * dw
+          val x2 = r.right * dw
+          val y = dh * (if (strike) 1 - (r.top + r.bottom) / 2 else 1 - r.bottom)
           stream.moveTo(x1, y)
           stream.lineTo(x2, y)
           drawn++
         }
         stream.stroke()
+        stream.restoreGraphicsState()
         stream.close()
       }
       doc.bytes()

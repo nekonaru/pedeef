@@ -192,7 +192,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
 
   var pagesSeen by remember(payloadVersion) { mutableStateOf(setOf<Int>()) }
   var rotations by remember(payloadVersion) { mutableStateOf(mapOf<Int, Int>()) }
-  val firstVisible by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex } }
+  val firstVisible by remember(listState) { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex } }
 
   val bytes = payload
   if (bytes == null) {
@@ -226,7 +226,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
           scope.launch(Dispatchers.Default) {
             val unlockedWithPw = unlockBytes(bytes, pw)
             withContext(Dispatchers.Main) {
-              if (unlockedWithPw == null) passwordError = s.passwordWrong else { payload = unlockedWithPw; com.nekonaru.pedeef.ui.ViewerPayload.set(unlockedWithPw, name, com.nekonaru.pedeef.ui.ViewerPayload.persisted) }
+              if (unlockedWithPw == null) passwordError = s.passwordWrong else { payload = unlockedWithPw; com.nekonaru.pedeef.ui.ViewerPayload.set(unlockedWithPw, name, com.nekonaru.pedeef.ui.ViewerPayload.persisted, keepSize = true) }
             }
           }
         },
@@ -267,8 +267,9 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   // Resume reading: reopen at the page the user left off on, keyed by name and the on-disk size
   // (the original payload, not the decrypted copy, so password PDFs still match).
   // Size of the file as opened, kept across the unlock so password PDFs resume too.
-  val originalSize = remember { initialBytes?.size ?: working.size }
-  val resumeKey = remember(name, originalSize) { name + "#" + originalSize }
+  val resumeKey = remember(name, payloadVersion) {
+    name + "#" + (com.nekonaru.pedeef.ui.ViewerPayload.originalSize.takeIf { it > 0 } ?: working.size)
+  }
   var readerBookmarks by remember(resumeKey) { mutableStateOf(emptyList<Int>()) }
   LaunchedEffect(resumeKey) {
     readerBookmarks = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.UserBookmarks.pages(context, resumeKey) }

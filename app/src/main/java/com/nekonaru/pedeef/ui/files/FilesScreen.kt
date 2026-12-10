@@ -459,7 +459,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
           },
         )
         OutlinedTextField(
-          value = query,
+          value = queryInput,
           onValueChange = { queryInput = it },
           placeholder = { Text(s.searchInFolder) },
           leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },

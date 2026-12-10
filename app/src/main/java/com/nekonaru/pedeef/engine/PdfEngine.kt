@@ -571,6 +571,17 @@ fun placeOnPage(rect: Box, rot: Int, W: Float, H: Float): Placement {
   }
 }
 
+/**
+ * Matrix mapping coordinates of the page as displayed (origin at its lower-left) to stored page
+ * coordinates. Drawing inside this transform makes rotation handling exact for any /Rotate.
+ */
+internal fun displayedToStored(rot: Int, W: Float, H: Float): Matrix = when (((rot % 360) + 360) % 360) {
+  90 -> Matrix(0f, 1f, -1f, 0f, W, 0f)
+  180 -> Matrix(-1f, 0f, 0f, -1f, W, H)
+  270 -> Matrix(0f, -1f, 1f, 0f, 0f, H)
+  else -> Matrix()
+}
+
 fun pageNumbers(bytes: ByteArray, position: String, format: String): ByteArray = loadPdf(bytes).use { doc ->
   val font = PDType1Font.HELVETICA
   val n = doc.numberOfPages

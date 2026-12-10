@@ -70,12 +70,24 @@ class RangesTest {
 
   @Test
   fun unrotate_oneEighty() {
-    assertEquals(listOf(0.6f, 0.1f, 0.3f, 0.4f), unrotate(listOf(0.1f, 0.5f, 0.3f, 0.4f), 180).let { listOf(round2(it[0]), round2(it[1]), it[2], it[3]) })
+    // y is kept: the callers already flipped it into top-down display space.
+    assertEquals(listOf(0.6f, 0.5f, 0.3f, 0.4f), unrotate(listOf(0.1f, 0.5f, 0.3f, 0.4f), 180).let { listOf(round2(it[0]), round2(it[1]), it[2], it[3]) })
   }
 
   @Test
   fun unrotate_twoSeventy() {
     assertEquals(listOf(0.1f, 0.6f, 0.4f, 0.3f), unrotate(listOf(0.1f, 0.5f, 0.3f, 0.4f), 270).let { listOf(round2(it[0]), round2(it[1]), it[2], it[3]) })
+  }
+
+  @Test
+  fun searchMapping_oneEightyFlipsBothAxes() {
+    // Same composition Search.kt uses: flip y, then unrotate by the page rotation.
+    val stored = listOf(0.1f, 0.1f, 0.3f, 0.2f)
+    val flipped = listOf(stored[0], 1 - stored[1] - stored[3], stored[2], stored[3])
+    val displayed = unrotate(flipped, 180)
+    // A box at the stored top-left shows at the displayed bottom-right on a 180 page.
+    assertEquals(0.6f, displayed[0], 0.0001f)
+    assertEquals(0.7f, displayed[1], 0.0001f)
   }
 
   @Test

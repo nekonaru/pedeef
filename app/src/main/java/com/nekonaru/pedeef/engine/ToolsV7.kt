@@ -195,7 +195,7 @@ fun importBookmarksJson(bytes: ByteArray, raw: String): ByteArray {
     }.getOrNull()
   }.joinToString("\n")
   if (spec.isBlank()) fail("No valid bookmark rows were found.")
-  return addBookmarks(bytes, spec)
+  return setBookmarks(bytes, spec)
 }
 
 fun csvToTablePdf(csv: String, size: String): ByteArray {

@@ -42,10 +42,11 @@ fun extractAttachments(bytes: ByteArray): List<Output> {
             buffer.write(chunk, 0, n)
             read += n
           }
-          if (read >= remaining && input.read() != -1) null else buffer.toByteArray()
+          if (read >= remaining && input.read() != -1) { capped = true; null } else buffer.toByteArray()
         }
       }.getOrNull()
-      if (data == null) { capped = true; return@forEach }
+      // An unreadable attachment is skipped; only the size limit stops the walk.
+      if (data == null) return@forEach
       total += data.size
       // Prefer the file's own displayed name; the name-tree key is often just a number.
       val display = runCatching { spec.filename }.getOrNull()?.ifBlank { null } ?: key
