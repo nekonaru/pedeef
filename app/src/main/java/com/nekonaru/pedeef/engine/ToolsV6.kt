@@ -76,7 +76,7 @@ fun removeFormFields(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
 }
 
 /** One CSV cell: no line breaks, quoted, and never a spreadsheet formula. */
-private fun csvCell(value: String): String {
+internal fun csvCell(value: String): String {
   val clean = value.replace("\r", " ").replace("\n", " ")
   val guarded = if (clean.isNotEmpty() && clean.first() in listOf('=', '+', '-', '@')) "'$clean" else clean
   return "\"" + guarded.replace("\"", "\"\"") + "\""

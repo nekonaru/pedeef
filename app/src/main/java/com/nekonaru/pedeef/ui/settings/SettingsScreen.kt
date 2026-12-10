@@ -575,7 +575,12 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
       confirmButton = {
         TextButton(onClick = {
           scope.launch {
-            val ok = withContext(Dispatchers.Default) { AppLock.configure(context, pinInput) }
+            var ok = withContext(Dispatchers.Default) { AppLock.configure(context, pinInput) }
+            // A concurrent "turn lock off" clear could have deleted the PIN right after it was
+            // written; re-check and write it again instead of starting with no PIN.
+            if (ok) ok = withContext(Dispatchers.Default) {
+              AppLock.isConfigured(context) || AppLock.configure(context, pinInput)
+            }
             withContext(Dispatchers.Main) {
               if (!ok) pinError = s.pinDigits
               else {
