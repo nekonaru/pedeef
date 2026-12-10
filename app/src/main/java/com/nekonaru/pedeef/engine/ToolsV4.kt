@@ -148,6 +148,22 @@ fun hyperlinksOf(bytes: ByteArray): List<Pair<Int, String>> = loadPdf(bytes).use
   out
 }
 
+/** Internal links as 1-based from page and 1-based target page. */
+fun internalLinksOf(bytes: ByteArray): List<Pair<Int, Int>> = loadPdf(bytes).use { doc ->
+  val out = ArrayList<Pair<Int, Int>>()
+  for (i in 0 until doc.numberOfPages) {
+    doc.getPage(i).annotations?.toList().orEmpty().forEach { a ->
+      val action = runCatching { (a as? com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink)?.action }.getOrNull()
+      val target = runCatching {
+        (action as? com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionGoTo)?.destination
+          ?.let { (it as? com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination)?.retrievePageNumber() }
+      }.getOrNull()
+      if (target != null && target >= 0) out.add((i + 1) to (target + 1))
+    }
+  }
+  out
+}
+
 fun extractHyperlinks(bytes: ByteArray): ByteArray {
   val links = hyperlinksOf(bytes)
   if (links.isEmpty()) fail("This PDF has no web links.")

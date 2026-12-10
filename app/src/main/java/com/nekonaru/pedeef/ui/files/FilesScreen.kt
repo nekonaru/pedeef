@@ -664,9 +664,8 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
                 val q = deepQuery
                 deepHits = withContext(Dispatchers.IO) {
                   // Index a bounded number of documents, then search the stored text.
-                  root.walkTopDown().filter { it.isFile && it.name.endsWith(".pdf", true) }.take(50).forEach {
-                    runCatching { com.nekonaru.pedeef.data.SearchIndex.index(context, it) }
-                  }
+                  val candidates = root.walkTopDown().filter { it.isFile && it.name.endsWith(".pdf", true) }.take(50).toList()
+                  runCatching { com.nekonaru.pedeef.data.SearchIndex.indexAll(context, candidates) }
                   com.nekonaru.pedeef.data.SearchIndex.search(context, q)
                 }
                 deepBusy = false

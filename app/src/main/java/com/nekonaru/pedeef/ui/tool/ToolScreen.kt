@@ -406,8 +406,8 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
               if (picked.size > 1 && tool.input != Input.Pdf) {
                 // Reorder controls for multi-file tools (merge, mix, zip, workflow).
-                IconButton(onClick = { picked = picked.swap(i, i - 1) }, enabled = i > 0) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = null) }
-                IconButton(onClick = { picked = picked.swap(i, i + 1) }, enabled = i < picked.size - 1) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null) }
+                IconButton(onClick = { picked = picked.swap(i, i - 1) }, enabled = i > 0) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = s.moveUp) }
+                IconButton(onClick = { picked = picked.swap(i, i + 1) }, enabled = i < picked.size - 1) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = s.moveDown) }
               }
               if (mentionsEncrypt(f.bytes)) Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
               Text(f.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))

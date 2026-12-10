@@ -439,9 +439,8 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
         })
         ListRow(Icons.Default.Search, s.rebuildIndex, null, onClick = {
           scope.launch(Dispatchers.IO) {
-            infoRoot.walkTopDown().filter { it.isFile && it.name.endsWith(".pdf", true) }.take(50).forEach {
-              runCatching { com.nekonaru.pedeef.data.SearchIndex.index(context, it) }
-            }
+            val candidates = infoRoot.walkTopDown().filter { it.isFile && it.name.endsWith(".pdf", true) }.take(50).toList()
+            runCatching { com.nekonaru.pedeef.data.SearchIndex.indexAll(context, candidates) }
             withContext(Dispatchers.Main) { showMessage(s.done) }
           }
         })

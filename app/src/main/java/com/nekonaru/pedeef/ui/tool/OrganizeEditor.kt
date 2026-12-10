@@ -85,10 +85,10 @@ fun OrganizeEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
             }
             Text("${page.i + 1}", style = MaterialTheme.typography.labelLarge)
             Row {
-              IconButton(onClick = { apply(order.swap(index, index - 1)) }, enabled = index > 0) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, modifier = Modifier.size(18.dp)) }
-              IconButton(onClick = { apply(order.swap(index, index + 1)) }, enabled = index < order.size - 1) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp)) }
-              IconButton(onClick = { apply(order.mapIndexed { i, p -> if (i == index) p.copy(rot = (p.rot + 90) % 360) else p }) }) { Icon(Icons.Default.Rotate90DegreesCw, contentDescription = null, modifier = Modifier.size(18.dp)) }
-              IconButton(onClick = { apply(order.mapIndexed { i, p -> if (i == index) p.copy(del = !p.del) else p }) }) { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp)) }
+              IconButton(onClick = { apply(order.swap(index, index - 1)) }, enabled = index > 0) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = s.moveUp, modifier = Modifier.size(18.dp)) }
+              IconButton(onClick = { apply(order.swap(index, index + 1)) }, enabled = index < order.size - 1) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = s.moveDown, modifier = Modifier.size(18.dp)) }
+              IconButton(onClick = { apply(order.mapIndexed { i, p -> if (i == index) p.copy(rot = (p.rot + 90) % 360) else p }) }) { Icon(Icons.Default.Rotate90DegreesCw, contentDescription = s.rotateAll, modifier = Modifier.size(18.dp)) }
+              IconButton(onClick = { apply(order.mapIndexed { i, p -> if (i == index) p.copy(del = !p.del) else p }) }) { Icon(Icons.Default.Close, contentDescription = s.delete, modifier = Modifier.size(18.dp)) }
             }
           }
         }

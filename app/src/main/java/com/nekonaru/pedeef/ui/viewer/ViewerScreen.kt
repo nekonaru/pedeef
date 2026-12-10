@@ -270,6 +270,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   }
   var showLinks by remember(payloadVersion) { mutableStateOf(false) }
   var webLinks by remember { mutableStateOf(emptyList<Pair<Int, String>>()) }
+  var internalLinks by remember { mutableStateOf(emptyList<Pair<Int, Int>>()) }
   var showSelect by remember(payloadVersion) { mutableStateOf(false) }
   var selectText by remember(payloadVersion) { mutableStateOf("") }
   var snippet by remember { mutableStateOf("") }
@@ -322,7 +323,11 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   LaunchedEffect(showLinks, payloadVersion) {
     if (!showLinks) return@LaunchedEffect
     webLinks = emptyList()
-    webLinks = withContext(Dispatchers.Default) { runCatching { com.nekonaru.pedeef.engine.hyperlinksOf(working) }.getOrDefault(emptyList()) }
+    internalLinks = emptyList()
+    withContext(Dispatchers.Default) {
+      webLinks = runCatching { com.nekonaru.pedeef.engine.hyperlinksOf(working) }.getOrDefault(emptyList())
+      internalLinks = runCatching { com.nekonaru.pedeef.engine.internalLinksOf(working) }.getOrDefault(emptyList())
+    }
   }
   LaunchedEffect(matches, matchIndex, session, query) {
     val m = matches ?: return@LaunchedEffect
@@ -576,7 +581,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
             onValueChange = { query = it; poke() },
             placeholder = { Text(s.viewerSearchHint) },
             singleLine = true,
-            trailingIcon = { IconButton(onClick = { runSearch() }) { Icon(Icons.Default.Search, contentDescription = null) } },
+            trailingIcon = { IconButton(onClick = { runSearch() }) { Icon(Icons.Default.Search, contentDescription = s.search) } },
             modifier = Modifier.weight(1f).padding(bottom = 6.dp),
           )
         }
@@ -770,7 +775,12 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
         ModalBottomSheet(onDismissRequest = { showLinks = false }) {
           Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.Xl, vertical = Dimens.Md)) {
             Text(s.tapLinks, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            if (webLinks.isEmpty()) Text(s.textNotFound, modifier = Modifier.padding(top = Dimens.Md))
+            if (webLinks.isEmpty() && internalLinks.isEmpty()) Text(s.textNotFound, modifier = Modifier.padding(top = Dimens.Md))
+            internalLinks.forEach { (from, to) ->
+              TextButton(onClick = { scrollToPage(to - 1); showLinks = false; poke() }) {
+                Text("${s.pageName} $from  ->  ${s.pageName} $to")
+              }
+            }
             webLinks.forEach { (page, url) ->
               val isWeb = url.startsWith("http://", true) || url.startsWith("https://", true)
               TextButton(onClick = {

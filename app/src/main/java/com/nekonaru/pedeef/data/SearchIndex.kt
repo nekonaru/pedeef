@@ -46,28 +46,37 @@ object SearchIndex {
   }
 
   /** Indexes one document if it is new or changed. Returns true when the index was updated. */
-  fun index(context: Context, file: File): Boolean {
-    if (!file.isFile || !file.name.endsWith(".pdf", true) || file.length() > 100L * 1024 * 1024) return false
-    val current = load(context)
-    val existing = current.firstOrNull { it.path == file.absolutePath }
-    if (existing != null && existing.size == file.length() && existing.modified == file.lastModified()) return false
-    val pages = runCatching {
-      val bytes = file.inputStream().use { it.readCapped(100L * 1024 * 1024) } ?: return false
-      val extracted = com.tom_roush.pdfbox.pdmodel.PDDocument.load(bytes).use { doc ->
-        val stripper = com.tom_roush.pdfbox.text.PDFTextStripper()
-        (1..minOf(doc.numberOfPages, MAX_PAGES)).map { page ->
-          stripper.startPage = page
-          stripper.endPage = page
-          runCatching { stripper.getText(doc) }.getOrDefault("").take(MAX_CHARS_PER_PAGE)
+  fun index(context: Context, file: File): Boolean = indexAll(context, listOf(file)) > 0
+
+  /**
+   * Indexes many documents with a single load and a single save. Doing it per file
+   * would re-read and re-write the whole index for every document.
+   */
+  fun indexAll(context: Context, files: List<File>): Int {
+    var current = load(context)
+    var changed = 0
+    for (file in files) {
+      if (!file.isFile || !file.name.endsWith(".pdf", true) || file.length() > 100L * 1024 * 1024) continue
+      val existing = current.firstOrNull { it.path == file.absolutePath }
+      if (existing != null && existing.size == file.length() && existing.modified == file.lastModified()) continue
+      val pages = runCatching {
+        val bytes = file.inputStream().use { it.readCapped(100L * 1024 * 1024) } ?: return@runCatching emptyList()
+        com.tom_roush.pdfbox.pdmodel.PDDocument.load(bytes).use { doc ->
+          val stripper = com.tom_roush.pdfbox.text.PDFTextStripper()
+          (1..minOf(doc.numberOfPages, MAX_PAGES)).map { page ->
+            stripper.startPage = page
+            stripper.endPage = page
+            runCatching { stripper.getText(doc) }.getOrDefault("").take(MAX_CHARS_PER_PAGE)
+          }
         }
-      }
-      extracted
-    }.getOrDefault(emptyList())
-    if (pages.isEmpty()) return false
-    val next = current.filterNot { it.path == file.absolutePath } +
-      IndexedDocument(file.absolutePath, file.length(), file.lastModified(), pages)
-    save(context, next)
-    return true
+      }.getOrDefault(emptyList())
+      if (pages.isEmpty()) continue
+      current = current.filterNot { it.path == file.absolutePath } +
+        IndexedDocument(file.absolutePath, file.length(), file.lastModified(), pages)
+      changed++
+    }
+    if (changed > 0) save(context, current)
+    return changed
   }
 
   fun search(context: Context, query: String, limit: Int = 40): List<IndexHit> {
@@ -75,6 +84,8 @@ object SearchIndex {
     if (needle.length < 2) return emptyList()
     val hits = ArrayList<IndexHit>()
     for (doc in load(context)) {
+      // Never show text from a file that no longer exists.
+      if (!File(doc.path).exists()) continue
       doc.pages.forEachIndexed { page, text ->
         // Case-insensitive search on the original text: lowercasing can change string length
         // (for example the Turkish dotted I), which would make the offsets invalid.

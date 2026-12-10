@@ -86,9 +86,9 @@ fun WorkflowEditor(opts: Opts, onChange: (Opts) -> Unit) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Text("${i + 1}.", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 8.dp))
             Text(tool.title(indonesian), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1)
-            IconButton(onClick = { if (i > 0) apply(steps.swap(i, i - 1)) }, enabled = i > 0) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = null) }
-            IconButton(onClick = { if (i < steps.size - 1) apply(steps.swap(i, i + 1)) }, enabled = i < steps.size - 1) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null) }
-            IconButton(onClick = { apply(steps.filterIndexed { j, _ -> j != i }) }) { Icon(Icons.Default.Close, contentDescription = null) }
+            IconButton(onClick = { if (i > 0) apply(steps.swap(i, i - 1)) }, enabled = i > 0) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = s.moveUp) }
+            IconButton(onClick = { if (i < steps.size - 1) apply(steps.swap(i, i + 1)) }, enabled = i < steps.size - 1) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = s.moveDown) }
+            IconButton(onClick = { apply(steps.filterIndexed { j, _ -> j != i }) }) { Icon(Icons.Default.Close, contentDescription = s.delete) }
           }
           if (tool.opts.isNotEmpty()) {
             Spacer8()
