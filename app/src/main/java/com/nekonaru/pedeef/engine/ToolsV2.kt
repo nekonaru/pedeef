@@ -17,7 +17,15 @@ import java.security.MessageDigest
 fun stampImage(files: List<Named>, x: Float, y: Float, size: Float, opacity: Float): ByteArray {
   val pdf = files.firstOrNull { it.name.endsWith(".pdf", true) } ?: fail("Pick one PDF and one image.")
   val img = files.firstOrNull { !it.name.endsWith(".pdf", true) } ?: fail("Pick one PDF and one image.")
-  val bitmap = runCatching { BitmapFactory.decodeByteArray(img.bytes, 0, img.bytes.size) }.getOrNull() ?: fail("Could not decode the image.")
+  // Sampled decode: a camera photo or a hostile image must not be held at full resolution.
+  val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+  runCatching { BitmapFactory.decodeByteArray(img.bytes, 0, img.bytes.size, bounds) }
+  var sample = 1
+  val longest = maxOf(bounds.outWidth, bounds.outHeight)
+  while (longest / (sample * 2) >= 1600) sample *= 2
+  val bitmap = runCatching {
+    BitmapFactory.decodeByteArray(img.bytes, 0, img.bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+  }.getOrNull() ?: fail("Could not decode the image.")
   return loadPdf(pdf.bytes).use { doc ->
     val image = LosslessFactory.createFromImage(doc, bitmap)
     val ratio = bitmap.height.toFloat() / bitmap.width
@@ -283,10 +291,24 @@ fun removeJavaScript(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
       a.cosObject.removeItem(COSName.getPDFName("AA"))
     }
   }
-  // Form fields have their own /AA entries.
+  // Form fields have their own /A and /AA entries.
   runCatching {
     doc.documentCatalog.acroForm?.fieldTree?.forEach { field ->
       field.cosObject.removeItem(COSName.getPDFName("AA"))
+      field.cosObject.removeItem(COSName.getPDFName("A"))
+    }
+  }
+  // Bookmark actions run scripts too: strip /A and /AA from every outline item, depth first.
+  runCatching {
+    val stack = ArrayDeque<com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem>()
+    doc.documentCatalog.documentOutline?.firstChild?.let { stack.add(it) }
+    var guard = 0
+    while (stack.isNotEmpty() && guard++ < 10_000) {
+      val item = stack.removeLast()
+      item.cosObject.removeItem(COSName.getPDFName("A"))
+      item.cosObject.removeItem(COSName.getPDFName("AA"))
+      item.firstChild?.let { stack.add(it) }
+      item.nextSibling?.let { stack.add(it) }
     }
   }
   doc.bytes()
