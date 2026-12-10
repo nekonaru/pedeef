@@ -185,6 +185,8 @@ Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, 
 | **Daftar Reaktif** | Home dan Files menyegarkan diri saat file atau pemakaian berubah. |
 | **Toolbox Viewer** | Pilih teks halaman, buka tautan web, geser antarhalaman, dan putar halaman. |
 | **Sadar Memori** | Cache halaman mengikuti kelas memori perangkat, dengan prefetch saat diam. |
+| **Rotasi Benar** | Cap, header, nomor, dan sorotan jatuh di posisi tepat pada halaman berotasi. |
+| **Jendela Aman** | Thumbnail recents dan screenshot diblokir saat kunci aplikasi aktif. |
 | **Lanjut Baca** | Home membuka lagi dokumen terakhir di halaman tempat kamu berhenti. |
 | **Urungkan & Pratinjau** | Urungkan hapus dari Snackbar dan pratinjau file sebelum dibuka. |
 | **Penyimpanan Aman** | Semua pengaturan, tag, dan bookmark lokal ditulis secara atomik. |
@@ -225,7 +227,7 @@ Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, 
 ### Opsi A: Unduh APK (paling mudah)
 
 1. Buka [rilis terbaru](https://github.com/nekonaru/pedeef/releases/latest).
-2. Unduh `pedeef-10.1.0.apk` (ditandatangani dengan key debug bawaan aplikasi).
+2. Unduh `pedeef-11.0.0.apk` (ditandatangani dengan key debug bawaan aplikasi).
 3. Ketuk file untuk memasang. Jika Android memperingatkan sumber tidak dikenal, izinkan pemasangan dari browser atau file manager.
 4. Buka Pedeef. Pada pemakaian pertama tab Files, izinkan akses file yang diminta supaya file-mu masuk ke Download/Pedeef.
 
@@ -364,7 +366,7 @@ pedeef/
 | Pengecekan | Persyaratan |
 |------------|-------------|
 | Kompilasi Kotlin | Nol error |
-| Unit test | Semua lulus (89 test) |
+| Unit test | Semua lulus (90 test) |
 | APK debug | Berhasil dibangun |
 | Lint | Nol error |
 | Pemindaian rahasia | gitleaks melaporkan nol temuan |

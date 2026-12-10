@@ -2,6 +2,26 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v11.0.0
+
+Rilis perbaikan bug dari perburuan dua arah di engine dan UI. Tidak ada alat baru.
+
+### Peningkatan
+
+- **Redaksi dan markup:** redaksi frasa gagal alih-alih menyimpan PDF yang tidak berubah, redaksi pola memetakan halaman berotasi dengan benar, dan garis bawah atau coret tidak pernah digambar tanpa kotak.
+- **Bookmark:** alat "tambah bookmark" menambahkan ke outline yang ada, dan outline bertingkat dibaca penuh.
+- **Engine:** header digambar di atas, file terenkripsi kecil terdeteksi, AutoTrim dan alat gambar panjang membatasi sisi panjang sebelum alokasi, lampiran dibaca dengan anggaran dan melaporkan yang dilewati, penyimpanan atomik dan terserialisasi, serta cap gambar, watermark, dan nomor Bates mengikuti rotasi.
+- **Data:** setiap store JSON lokal menulis atomik, peta tag dan bookmark dibatasi, dan sematan selamat dari rename yang gagal.
+- **UI:** seret redaksi menyimpan kotak sebelumnya, dokumen baru mereset viewer, intent peluncuran dipakai sekali, filter tag punya chip penghapus, lock screen punya status sibuk, dan dialog file memuat data di luar main thread.
+
+### Perbaikan bug
+
+- **Hapus JavaScript:** skrip tingkat halaman, field, dan bookmark ikut dihapus.
+- **Hapus tanda tangan:** field form dan /Perms dibersihkan, jadi tanda tangan tidak bertahan.
+- **Rotasi:** pemetaan 180 derajat diperbaiki, sehingga header, cap, nomor, dan sorotan jatuh di posisi yang benar.
+- **Jendela aman:** thumbnail recents dan screenshot diblokir saat kunci aplikasi aktif.
+- **Pencarian:** query Files di-debounce, dan gabung dengan nama file tak dikenal melaporkannya alih-alih membuang file.
+
 ## v10.1.0
 
 Putaran audit ketiga: perbaikan kebenaran, render lebih mulus, dan lebih sedikit proses tersendat di main thread, tanpa alat baru.
