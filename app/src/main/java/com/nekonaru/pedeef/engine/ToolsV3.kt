@@ -83,10 +83,36 @@ fun splitByOrientation(bytes: ByteArray): List<Output> = loadPdf(bytes).use { sr
   }
 }
 
-fun pagesToZip(name: String, bytes: ByteArray, cacheDir: File): ByteArray {
-  val exported = pdfToJpegs(bytes, cacheDir)
-  if (exported.size == 1 && exported[0].ext == "zip") return exported[0].bytes
-  return zipFiles(exported.map { Named(it.name + "." + it.ext, it.bytes) })
+fun pagesToZip(name: String, bytes: ByteArray, cacheDir: File): ByteArray = withTempPdf(bytes, cacheDir, "pageszip") { tmp ->
+  val pfd = android.os.ParcelFileDescriptor.open(tmp, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+  pfd.use { fd ->
+    android.graphics.pdf.PdfRenderer(fd).use { renderer ->
+      val n = renderer.pageCount
+      val out = java.io.ByteArrayOutputStream()
+      var written = 0L
+      var rendered = 0
+      java.util.zip.ZipOutputStream(java.io.BufferedOutputStream(out)).use { zip ->
+        zip.setLevel(java.util.zip.Deflater.NO_COMPRESSION)
+        var i = 0
+        while (i < n && i < 300 && written <= 200L * 1024 * 1024) {
+          val jpeg = renderPageJpeg(tmp.path, i, 2400, 90)
+          zip.putNextEntry(java.util.zip.ZipEntry("page-%03d.jpg".format(i + 1)))
+          zip.write(jpeg)
+          zip.closeEntry()
+          written += jpeg.size
+          rendered++
+          i++
+        }
+        // The note travels inside the archive, so a partial export is never silent.
+        if (rendered < n) {
+          zip.putNextEntry(java.util.zip.ZipEntry("skipped-pages.txt"))
+          zip.write("Only $rendered of $n pages were exported (size limit).".toByteArray(Charsets.UTF_8))
+          zip.closeEntry()
+        }
+      }
+      out.toByteArray()
+    }
+  }
 }
 
 fun exportOutline(name: String, bytes: ByteArray): ByteArray {

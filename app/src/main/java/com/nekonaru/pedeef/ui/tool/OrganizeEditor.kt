@@ -62,8 +62,11 @@ fun OrganizeEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
   }
   // The tool requires "order" even when the user never touches the grid, so publish the
   // initial order once instead of failing with "Keep at least one page."
-  LaunchedEffect(order) {
-    if (opts["order"] == null) onChange(opts.put("order", order))
+  LaunchedEffect(order, count) {
+    // Also republish when the stored order belongs to a different document (wrong size),
+    // otherwise the run would use a stale order and truncate or fail.
+    val stored = opts["order"]?.let { runCatching { kotlinx.serialization.json.Json.decodeFromJsonElement<List<PageOrder>>(it) }.getOrNull() }
+    if (stored?.size != count) onChange(opts.put("order", order))
   }
 
   val kept = order.count { !it.del }

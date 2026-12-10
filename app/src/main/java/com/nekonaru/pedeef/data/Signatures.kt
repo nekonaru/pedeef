@@ -29,10 +29,11 @@ object Signatures {
     val file = File(dir(context), "$id.png")
     runCatching { file.writeBytes(png) }
     val all = load(context) + SavedSignature(id, name.trim().take(30), file.absolutePath)
-    // Delete the PNGs of entries pushed out by the cap, or the folder grows forever.
-    all.dropLast(MAX).forEach { runCatching { File(it.file).delete() } }
     val next = all.takeLast(MAX)
-    runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }
+    // Write the index first: deleting PNGs before a failed write would leave dangling entries.
+    if (runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }.isSuccess) {
+      all.dropLast(MAX).forEach { runCatching { File(it.file).delete() } }
+    }
     return next
   }
 

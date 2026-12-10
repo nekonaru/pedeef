@@ -96,6 +96,9 @@ fun HomeScreen(
   val indonesian = s === Id
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
+  val showMessage = com.nekonaru.pedeef.ui.kit.LocalSnackbar.current ?: { _: String -> Unit }
+  // One worker for reading-list writes, so two quick taps cannot persist out of order.
+  val readingScope = remember { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO.limitedParallelism(1)) }
   val pinnedIds by Pins.ids.collectAsState()
   var query by remember { mutableStateOf("") }
   var section by remember { mutableStateOf(-1) }
@@ -275,7 +278,8 @@ fun HomeScreen(
                   all.firstOrNull { it.name == name && (size == null || it.length() == size) }
                     ?: roots.asSequence().flatMap { r -> r.walkTopDown().take(5_000) }.firstOrNull { it.isFile && it.name == name }
                 } ?: return@launch
-                val bytes = withContext(Dispatchers.IO) { runCatching { target.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() } ?: return@launch
+                val bytes = withContext(Dispatchers.IO) { runCatching { target.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() }
+                if (bytes == null) { showMessage(s.fileTooLarge); return@launch }
                 onOpenViewer(bytes, target.name)
               }
             },
@@ -360,7 +364,7 @@ fun HomeScreen(
                 RecentCard(entry) {
                   scope.launch {
                     val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() }
-                    if (bytes != null) onOpenViewer(bytes, entry.name)
+                    if (bytes != null) onOpenViewer(bytes, entry.name) else showMessage(s.fileTooLarge)
                   }
                 }
               }
@@ -422,26 +426,29 @@ fun HomeScreen(
               Column(Modifier.weight(1f)) {
                 Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = {
-                  scope.launch {
+                  readingScope.launch {
                     val next = when (item.status) {
                       "todo" -> "reading"
                       "reading" -> "done"
                       else -> "todo"
                     }
-                    readingList = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingList.setStatus(context, item.path, next) }
+                    val updated = com.nekonaru.pedeef.data.ReadingList.setStatus(context, item.path, next)
+                    withContext(Dispatchers.Main) { readingList = updated }
                   }
                 }) { Text(item.status, style = MaterialTheme.typography.labelSmall) }
               }
               TextButton(onClick = {
                 scope.launch {
-                  val bytes = withContext(Dispatchers.IO) { runCatching { file.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() } ?: return@launch
+                  val bytes = withContext(Dispatchers.IO) { runCatching { file.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() }
+                  if (bytes == null) { showMessage(s.fileTooLarge); return@launch }
                   showReadingList = false
                   onOpenViewer(bytes, file.name)
                 }
               }) { Text(s.open) }
               IconButton(onClick = {
-                scope.launch {
-                  readingList = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingList.remove(context, item.path) }
+                readingScope.launch {
+                  val updated = com.nekonaru.pedeef.data.ReadingList.remove(context, item.path)
+                  withContext(Dispatchers.Main) { readingList = updated }
                 }
               }) { Icon(Icons.Default.Close, contentDescription = s.delete) }
             }

@@ -120,7 +120,9 @@ private fun drawPhraseLines(bytes: ByteArray, phrase: String, cacheDir: File, st
           // Search boxes are in displayed space; drawing happens in stored page space.
           val displayed = listOf(r.left, r.top, r.right - r.left, r.bottom - r.top)
           val stored = if (rot == 0) displayed else {
-            val f2 = unrotate(displayed, (360 - rot) % 360)
+            // unrotate is its own inverse for 90, 180 and 270, so applying it again
+            // exactly undoes the Search mapping.
+            val f2 = unrotate(displayed, rot)
             listOf(f2[0], 1 - f2[1] - f2[3], f2[2], f2[3])
           }
           val x1 = cb.lowerLeftX + stored[0] * cb.width
@@ -169,15 +171,36 @@ fun hyperlinksOf(bytes: ByteArray): List<Pair<Int, String>> = loadPdf(bytes).use
   out
 }
 
+private fun namedDestination(doc: PDDocument, name: String): com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDDestination? {
+  // The destination name tree stores page destinations, possibly across kid nodes.
+  fun find(node: com.tom_roush.pdfbox.pdmodel.common.PDNameTreeNode<com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination>?): com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination? {
+    node ?: return null
+    runCatching { node.names?.get(name) }.getOrNull()?.let { return it }
+    node.kids.orEmpty().forEach { kid -> find(kid)?.let { return it } }
+    return null
+  }
+  return runCatching { find(doc.documentCatalog.names?.dests) }.getOrNull()
+}
+
 /** Internal links as 1-based from page and 1-based target page. */
 fun internalLinksOf(bytes: ByteArray): List<Pair<Int, Int>> = loadPdf(bytes).use { doc ->
   val out = ArrayList<Pair<Int, Int>>()
   for (i in 0 until doc.numberOfPages) {
     doc.getPage(i).annotations?.toList().orEmpty().forEach { a ->
-      val action = runCatching { (a as? com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink)?.action }.getOrNull()
+      val link = a as? com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
+      val direct = runCatching { link?.destination }.getOrNull()
+      val fromAction = runCatching {
+        (link?.action as? com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionGoTo)?.destination
+      }.getOrNull()
+      val dest = direct ?: fromAction
       val target = runCatching {
-        (action as? com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionGoTo)?.destination
-          ?.let { (it as? com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination)?.retrievePageNumber() }
+        when (dest) {
+          is com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination -> dest.retrievePageNumber()
+          is com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDNamedDestination ->
+            (namedDestination(doc, dest.namedDestination)
+              as? com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination)?.retrievePageNumber()
+          else -> null
+        }
       }.getOrNull()
       if (target != null && target >= 0) out.add((i + 1) to (target + 1))
     }

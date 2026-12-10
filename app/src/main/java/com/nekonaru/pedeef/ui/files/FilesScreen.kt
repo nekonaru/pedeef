@@ -123,7 +123,8 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   val showAction = LocalSnackbarAction.current
   val privateRoot = remember { FilesStore.root(context) }
   var granted by remember { mutableStateOf(PublicFiles.hasAccess(context)) }
-  var usePrivate by remember { mutableStateOf(false) }
+  // Android 10 has no direct-storage grant with a modern targetSdk, so start in private storage.
+  var usePrivate by remember { mutableStateOf(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.Q) }
   val root = remember(granted, usePrivate) {
     if (granted && !usePrivate) PublicFiles.root(context) ?: privateRoot else privateRoot
   }
@@ -295,7 +296,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       scope.launch {
         val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() }
         busy = false
-        if (bytes != null) onOpenViewer(bytes, entry.name)
+        if (bytes != null) onOpenViewer(bytes, entry.name) else showMessage(s.fileTooLarge)
       }
       return
     }

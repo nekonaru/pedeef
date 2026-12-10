@@ -187,8 +187,8 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
       append || merge -> picked + new
       else -> new.take(1)
     }
-    // A single-PDF tool only reads files[0]: do not keep extra files it would silently drop.
-    val next = if (tool.input == Input.Pdf) combined.take(1) else combined
+    // A single-PDF tool only reads files[0] for a fresh pick, but an unlock queue must survive.
+    val next = if (tool.input == Input.Pdf && !merge) combined.take(1) else combined
     // Reject here, before the bytes are held, not later in run().
     if (next.sumOf { it.bytes.size.toLong() } > 256L * 1024 * 1024) {
       error = s.fileTooLarge

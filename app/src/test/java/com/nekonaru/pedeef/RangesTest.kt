@@ -79,6 +79,19 @@ class RangesTest {
   }
 
   @Test
+  fun unrotate_isItsOwnInverseOnDisplaySpace() {
+    // Search maps stored -> displayed by flipping y then unrotate(rot). The redaction and
+    // underline code maps back by unrotate(rot) again, so this round trip must hold.
+    val stored = listOf(0.1f, 0.2f, 0.3f, 0.4f)
+    for (rot in listOf(90, 180, 270)) {
+      val flipped = listOf(stored[0], 1 - stored[1] - stored[3], stored[2], stored[3])
+      val displayed = unrotate(flipped, rot)
+      val back = unrotate(displayed, rot)
+      for (i in 0..3) assertEquals("rot=$rot index=$i", flipped[i], back[i], 0.0001f)
+    }
+  }
+
+  @Test
   fun jpegSize_readsFrameHeader() {
     // Minimal SOF0 segment: FF C0 <len 0x11> <precision 8> <height 0x0140> <width 0x0238>
     val bytes = byteArrayOf(

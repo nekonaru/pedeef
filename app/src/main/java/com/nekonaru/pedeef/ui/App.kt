@@ -134,12 +134,13 @@ fun App() {
   var settings by remember { mutableStateOf(Settings.load(context)) }
   val systemLocales = LocalConfiguration.current.locales.toLanguageTags()
   val strings = resolveLanguage(settings, systemLocales)
-  val saveScope = androidx.compose.runtime.rememberCoroutineScope()
+  // One writer: overlapping saves to the same AtomicFile could interleave and leave invalid JSON.
+  val saveScope = remember { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO.limitedParallelism(1)) }
   fun update(transform: (SettingsState) -> SettingsState) {
     settings = transform(settings)
     // The UI state changes immediately; the small JSON write stays off the main thread.
     val snapshot = settings
-    saveScope.launch(kotlinx.coroutines.Dispatchers.IO) { Settings.save(context, snapshot) }
+    saveScope.launch { Settings.save(context, snapshot) }
   }
   val lockState: LockState = androidx.lifecycle.viewmodel.compose.viewModel()
   LaunchedEffect(settings.appLockEnabled) {

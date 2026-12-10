@@ -37,6 +37,7 @@ object Settings {
 
   private fun fileOf(appContext: android.content.Context) = File(appContext.filesDir, "settings.json")
 
+  @Synchronized
   fun load(appContext: android.content.Context): SettingsState = runCatching {
     // AtomicFile finishes any interrupted write and falls back to its backup.
     val text = try {
@@ -47,6 +48,7 @@ object Settings {
     json.decodeFromString<SettingsState>(text)
   }.getOrDefault(SettingsState())
 
+  @Synchronized
   fun save(appContext: android.content.Context, state: SettingsState) {
     // AtomicFile keeps the previous file intact until the new one is fully written and renamed,
     // so a kill mid-write cannot reset the app lock flag to its default.
