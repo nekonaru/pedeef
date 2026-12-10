@@ -2,6 +2,27 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v10.1.0
+
+Putaran audit ketiga: perbaikan kebenaran, render lebih mulus, dan lebih sedikit proses tersendat di main thread, tanpa alat baru.
+
+### Peningkatan
+
+- **Indeks pencarian:** banyak dokumen diindeks dengan satu baca dan satu tulis, entri file yang dihapus dibersihkan, dan hasil tidak pernah menampilkan teks file terhapus.
+- **Viewer:** tautan halaman internal tampil bersama tautan web, render halaman yang gagal menampilkan pesan, dan posisi baca lewat satu penulis.
+- **Files:** baris folder menampilkan jumlah file sebenarnya, Pilih semua mengikuti daftar yang terlihat, dan ganti nama massal mempertahankan ekstensi, urutan tampil, serta melaporkan kegagalan.
+- **Android 10:** penyimpanan jatuh ke file privat aplikasi karena scoped storage tidak memberi akses langsung.
+- **Main thread:** penulisan pengaturan, pemuatan tag, preset, riwayat dan batch, serta data dialog dipindah dari main thread.
+
+### Perbaikan bug
+
+- **Halaman berotasi:** kotak redaksi pola dan garis bawah/coret dipetakan dengan benar.
+- **Geometri halaman:** BBox halaman tertanam sesuai konten yang ditranslasi, crop box tumbuh per sumbu, dan pemisah orientasi menghormati rotasi.
+- **Urutan halaman:** halaman pengganti dipakai sesuai urutan pilihan.
+- **Ekspor:** ekspor JPEG dibatasi dan memberi tahu jika ada halaman terlewat, CSV anotasi aman dari formula.
+- **Pengaturan:** penulisan diserialisasi sehingga dua simpan bersamaan tidak merusak file.
+- **Bicara:** mesin suara yang gagal tidak membuat tombol bicara macet.
+
 ## v10.0.0
 
 Rilis mayor: 31 alat PDF tambahan, pencarian di dalam dokumen, daftar bacaan, dan manajer tanda tangan.

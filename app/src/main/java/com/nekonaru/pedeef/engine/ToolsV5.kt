@@ -167,14 +167,14 @@ fun pdfToJson(name: String, bytes: ByteArray): ByteArray {
 
 fun pdfToCsvLines(name: String, bytes: ByteArray): ByteArray {
   val rows = extractText(bytes).lines().filter { it.isNotBlank() }
-    .map { "\"${it.replace("\"", "\"\"")}\"" }.joinToString("\n")
+    .map { csvCell(it) }.joinToString("\n")
   return ("line\n$rows").toByteArray(Charsets.UTF_8)
 }
 
 fun exportBookmarksCsv(bytes: ByteArray): ByteArray {
   val outline = readOutline(bytes)
   if (outline.isEmpty()) fail("This PDF has no bookmarks.")
-  val csv = outline.joinToString("\n") { "${it.second + 1},\"${it.first.replace("\"", "\"\"")}\"" }
+  val csv = outline.joinToString("\n") { "${it.second + 1},${csvCell(it.first)}" }
   return ("page,title\n$csv").toByteArray(Charsets.UTF_8)
 }
 

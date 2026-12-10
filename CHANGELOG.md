@@ -2,6 +2,27 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v10.1.0
+
+Third audit round: correctness fixes, smoother rendering and fewer main-thread stalls, with no new tools.
+
+### Improvements
+
+- **Search index:** many documents are indexed with one read and one write, entries for deleted files are removed, and hits never show deleted text.
+- **Viewer:** internal page links are listed with web links, failed page renders show a message, and reading positions go through one writer.
+- **Files:** folder rows show the real file count, Select all follows the visible list, and batch rename keeps extensions, follows the visible order and reports failures.
+- **Android 10:** storage falls back to app-private files, since scoped storage has no direct grant.
+- **Main thread:** settings writes, tag, preset, history and batch loads, and dialog data moved off the main thread.
+
+### Bug fixes
+
+- **Rotated pages:** regex redaction boxes and underline/strike lines are mapped correctly.
+- **Page geometry:** embedded page BBox matches the translated content, crop boxes grow per axis, and orientation split respects rotation.
+- **Page order:** replacement pages are consumed in selection order.
+- **Exports:** JPEG export is capped and says when pages were skipped, and annotation CSV is formula-safe.
+- **Settings:** writes are serialized, so overlapping saves cannot corrupt the file.
+- **Speech:** a failed speech engine no longer leaves the speak button stuck.
+
 ## v10.0.0
 
 Major release: 31 more PDF tools, search inside documents, a reading list and a signature manager.

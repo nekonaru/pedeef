@@ -22,7 +22,20 @@ private class RegexCollector(val regex: Regex) : PDFTextStripper() {
 
   override fun writeString(text: String?, positions: MutableList<TextPosition>?) {
     if (text == null || positions.isNullOrEmpty() || !regex.containsMatchIn(text)) return
-    val matches = positions.filter { regex.containsMatchIn(it.unicode.toString()) }
+    // Map each regex match range in the full line onto the glyphs it covers. Testing single
+    // glyphs would miss a match that spans them (for example a ligature), leaving text unredacted.
+    val full = positions.joinToString("") { it.unicode.toString() }
+    val ranges = regex.findAll(full).map { it.range }.toList()
+    if (ranges.isEmpty()) return
+    val matches = ArrayList<TextPosition>()
+    var offset = 0
+    for (position in positions) {
+      val length = position.unicode.toString().length
+      val start = offset
+      val end = offset + length
+      if (ranges.any { it.first < end && it.last + 1 > start }) matches.add(position)
+      offset = end
+    }
     if (matches.isEmpty()) return
     val x1 = matches.minOf { it.xDirAdj }
     val x2 = matches.maxOf { it.xDirAdj + it.widthDirAdj }
