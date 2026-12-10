@@ -174,26 +174,38 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
         var skipped = false
         val images = withContext(Dispatchers.IO) {
           val out = ArrayList<Pair<String, Bitmap>>()
-          var held = 0L
-          for (uri in uris.take(20)) {
-            val pair = context.contentResolver.openInputStream(uri)?.use { i ->
-              val b = i.readCapped(200L * 1024 * 1024) ?: return@use null
-              val name = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
-                val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                if (c.moveToFirst() && idx >= 0) c.getString(idx) else "image"
-              } ?: "image"
-              name to com.nekonaru.pedeef.engine.decodeScaled(b)
+          try {
+            var held = 0L
+            for (uri in uris.take(20)) {
+              val pair = context.contentResolver.openInputStream(uri)?.use { i ->
+                val b = i.readCapped(200L * 1024 * 1024) ?: return@use null
+                val name = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                  val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                  if (c.moveToFirst() && idx >= 0) c.getString(idx) else "image"
+                } ?: "image"
+                name to com.nekonaru.pedeef.engine.decodeScaled(b)
+              }
+              if (pair != null) {
+                // Cap total decoded memory: 20 full photos would be hundreds of MB.
+                if (held + pair.second.byteCount > memoryCap) { pair.second.recycle(); skipped = true; break }
+                held += pair.second.byteCount
+                out.add(pair)
+              }
             }
-            if (pair != null) {
-              // Cap total decoded memory: 20 full photos would be hundreds of MB.
-              if (held + pair.second.byteCount > memoryCap) { pair.second.recycle(); skipped = true; break }
-              held += pair.second.byteCount
-              out.add(pair)
-            }
+            out
+          } catch (t: Throwable) {
+            // A failed decode must not leak the pages already decoded.
+            out.forEach { it.second.recycle() }
+            throw t
           }
-          out
         }
-        if (images.isEmpty()) error = s.scanFailed else pendingImages = images
+        if (images.isEmpty()) {
+          error = s.scanFailed
+        } else {
+          // Replacing a previous import: free the bitmaps nobody shows any more.
+          pendingImages.forEach { it.second.recycle() }
+          pendingImages = images
+        }
         if (skipped) showMessage(s.fileTooLarge)
         withContext(Dispatchers.Main) { busy = false }
       } catch (_: Exception) {

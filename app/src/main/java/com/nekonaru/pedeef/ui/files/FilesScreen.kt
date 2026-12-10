@@ -241,6 +241,19 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
     }
   }
 
+  // What is actually on screen, used by both the list and Select all.
+  val visibleList: List<FileEntry>? = items?.let { list ->
+    val shown = when (smart) {
+      "starred" -> list.filter { it.file.absolutePath in starred }
+      "large" -> list.filter { it.size > 10L * 1024 * 1024 }
+      "pdf" -> list.filter { it.name.endsWith(".pdf", true) }
+      "images" -> list.filter { Regex("\\.(jpg|jpeg|png)$", RegexOption.IGNORE_CASE).matches(it.name) }
+      "recent" -> list.sortedByDescending { it.modified }.take(30)
+      else -> list
+    }
+    if (tagFilter.isBlank()) shown else shown.filter { tagFilter in tagMap[it.file.absolutePath].orEmpty() }
+  }
+
   fun shareFile(entry: FileEntry) {
     if (entry.isDir) return // folders do not get shared; sharing a folder would grant read access to its files
     val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", entry.file)
@@ -350,7 +363,11 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
           },
           actions = {
             if (selectionMode) {
-              IconButton(onClick = { selected = if (selected.size == items?.size) emptySet() else (items ?: emptyList()).map { it.file.absolutePath }.toSet() }) { Icon(Icons.Default.SelectAll, contentDescription = s.selectAll) }
+              IconButton(onClick = {
+                // Select what is visible, not files hidden by a filter.
+                val visible = visibleList.orEmpty().map { it.file.absolutePath }.toSet()
+                selected = if (selected.containsAll(visible) && visible.isNotEmpty()) emptySet() else visible
+              }) { Icon(Icons.Default.SelectAll, contentDescription = s.selectAll) }
               IconButton(onClick = {
                 val chosen = selected
                 scope.launch(Dispatchers.IO) {
@@ -365,7 +382,6 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
                     com.nekonaru.pedeef.data.RecycleBin.trashTo(context, root, source)?.let { it to parent }
                   }
                   val next = com.nekonaru.pedeef.data.Starred.remove(context, removed)
-          runCatching { com.nekonaru.pedeef.data.SearchIndex.remove(context, removed) }
                   runCatching { com.nekonaru.pedeef.data.SearchIndex.remove(context, removed) }
                   withContext(Dispatchers.Main) {
                     starred = next.toSet(); selectionMode = false; selected = emptySet(); refreshTick++
@@ -477,16 +493,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return@Box
       }
-      val list = items
-      val shown = when (smart) {
-        "starred" -> list?.filter { it.file.absolutePath in starred }
-        "large" -> list?.filter { it.size > 10L * 1024 * 1024 }
-        "pdf" -> list?.filter { it.name.endsWith(".pdf", true) }
-        "images" -> list?.filter { Regex("\\.(jpg|jpeg|png)$", RegexOption.IGNORE_CASE).matches(it.name) }
-        "recent" -> list?.sortedByDescending { it.modified }?.take(30)
-        else -> list
-      }
-      val tagged = if (tagFilter.isBlank()) shown else shown?.filter { tagFilter in tagMap[it.file.absolutePath].orEmpty() }
+      val tagged = visibleList
       if (tagged == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return@Box

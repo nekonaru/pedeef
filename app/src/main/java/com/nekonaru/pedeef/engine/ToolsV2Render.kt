@@ -20,7 +20,8 @@ fun blackWhitePages(bytes: ByteArray, cacheDir: java.io.File, threshold: Int = 1
       PdfRenderer(fd).use { r ->
         for (i in 0 until r.pageCount) {
           r.openPage(i).use { page ->
-            val scale = minOf(maxWidth.toFloat() / maxOf(1, page.width), 3f)
+            // Cap the longest side too: a very tall page would otherwise allocate a huge bitmap.
+            val scale = minOf(maxWidth.toFloat() / maxOf(1, page.width), 3200f / maxOf(1, page.height), 3f)
             val w = maxOf(1, (page.width * scale).toInt())
             val h = maxOf(1, (page.height * scale).toInt())
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

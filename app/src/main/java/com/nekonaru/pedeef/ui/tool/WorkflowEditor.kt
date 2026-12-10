@@ -99,7 +99,8 @@ fun WorkflowEditor(opts: Opts, onChange: (Opts) -> Unit) {
           Spacer8()
           Text(s.condition, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("always" to s.always, "if-empty" to s.ifEmpty, "if-size-below" to s.ifSizeBelow, "if-page-count-above" to s.ifPageAbove).forEach { (key, label) ->
+            // No "if empty": the engine already skips empty input, so the option did nothing.
+            listOf("always" to s.always, "if-size-below" to s.ifSizeBelow, "if-page-count-above" to s.ifPageAbove).forEach { (key, label) ->
               FilterChip(selected = step.condition == key, onClick = {
                 apply(steps.mapIndexed { j, st -> if (j == i) st.copy(condition = key) else st })
               }, label = { Text(label) })

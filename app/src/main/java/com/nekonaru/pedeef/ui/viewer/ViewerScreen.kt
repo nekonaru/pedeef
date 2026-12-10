@@ -905,10 +905,14 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
 @Composable
 private fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, Int>, viewport: androidx.compose.ui.unit.Dp, zoomFactor: Float, targetWidthPx: Int, isMatch: Boolean, highlights: List<android.graphics.RectF> = emptyList(), nightMode: Boolean = false, rotation: Int = 0) {
   val s = LocalPedeefStrings.current
+  var failed by remember(session, index, targetWidthPx) { mutableStateOf(false) }
   val image by produceState<android.graphics.Bitmap?>(initialValue = null, session, index, targetWidthPx, zoomFactor) {
     value = null
+    failed = false
     val active = session ?: return@produceState
     value = active.render(index, targetWidthPx)
+    // A real failure gets a message instead of a spinner that never ends.
+    failed = value == null
   }
   val ratio = size.first.toFloat() / size.second.toFloat()
   val shownRatio = if (rotation % 180 == 90) 1f / ratio else ratio
@@ -939,6 +943,10 @@ private fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, Int
       val bmp = image
       if (bmp != null) {
         Image(bmp.asImageBitmap(), contentDescription = "${s.pageName} ${index + 1}", colorFilter = if (nightMode) androidx.compose.ui.graphics.ColorFilter.colorMatrix(invertColors) else null, modifier = Modifier.fillMaxSize().alpha(imageAlpha))
+      } else if (failed) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+          Text(s.cannotOpenPdf, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+        }
       } else {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(strokeWidth = 2.dp) }
       }

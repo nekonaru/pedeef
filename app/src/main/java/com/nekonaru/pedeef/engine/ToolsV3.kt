@@ -159,10 +159,10 @@ fun coverPage(bytes: ByteArray, title: String): ByteArray = loadPdf(bytes).use {
 }
 
 fun verifySignature(bytes: ByteArray): ByteArray {
-  val raw = String(bytes.copyOfRange(0, minOf(bytes.size, 2_000_000)), Charsets.ISO_8859_1)
-  val found = raw.contains("/Sig") || raw.contains("/ByteRange") || raw.contains("/AcroForm")
-  val text = if (found) {
-    "A signature field or signature structure was found. Pedeef cannot verify the certificate chain offline."
+  // Real signature dictionaries, not a raw text scan: signed PDFs may hide objects in object streams.
+  val signatures = loadPdf(bytes).use { doc -> doc.signatureDictionaries.map { it.name ?: "unnamed" } }
+  val text = if (signatures.isNotEmpty()) {
+    "Signature dictionaries found: ${signatures.joinToString(", ")}. Pedeef cannot verify the certificate chain offline."
   } else {
     "No signature field was found in this PDF."
   }

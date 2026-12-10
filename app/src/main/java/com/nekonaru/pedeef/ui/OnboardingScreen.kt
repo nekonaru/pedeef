@@ -51,7 +51,7 @@ fun OnboardingScreen(onDone: () -> Unit, onLanguage: (String) -> Unit, language:
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
       BulletRow(Icons.Default.Description, if (indonesian) "Semua alat PDF penting di satu aplikasi." else "Every important PDF tool in one app.")
-      BulletRow(Icons.Default.Wifi, if (indonesian) "Offline total. Tidak ada akun dan tidak ada izin jaringan." else "Fully offline. No account, no network permission.")
+      BulletRow(Icons.Default.Wifi, if (indonesian) "Tanpa akun dan tanpa pelacakan. Semua berjalan di ponselmu." else "No account, no tracking. Everything runs on your phone.")
       BulletRow(Icons.Default.Lock, if (indonesian) "Filemu tetap di ponselmu. Titik." else "Your files stay on your phone. Period.")
     }
 

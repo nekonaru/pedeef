@@ -111,14 +111,25 @@ private fun drawPhraseLines(bytes: ByteArray, phrase: String, cacheDir: File, st
       for ((page, rects) in found.boxes) {
         if (page !in 0 until doc.numberOfPages || rects.isEmpty()) continue
         val p = doc.getPage(page)
-        val h = p.cropBox.height
+        val cb = p.cropBox
+        val rot = ((p.rotation % 360) + 360) % 360
         val stream = PDPageContentStream(doc, p, PDPageContentStream.AppendMode.APPEND, true)
         if (strike) stream.setStrokingColor(1f, 0f, 0f) else stream.setStrokingColor(0f, 0f, 1f)
         stream.setLineWidth(1.2f)
         for (r in rects) {
-          val y = if (strike) p.cropBox.lowerLeftY + h * (1f - (r.top + r.bottom) / 2f) else p.cropBox.lowerLeftY + h * (1f - r.bottom)
-          stream.moveTo(p.cropBox.lowerLeftX + r.left * p.cropBox.width, y)
-          stream.lineTo(p.cropBox.lowerLeftX + r.right * p.cropBox.width, y)
+          // Search boxes are in displayed space; drawing happens in stored page space.
+          val displayed = listOf(r.left, r.top, r.right - r.left, r.bottom - r.top)
+          val stored = if (rot == 0) displayed else {
+            val f2 = unrotate(displayed, (360 - rot) % 360)
+            listOf(f2[0], 1 - f2[1] - f2[3], f2[2], f2[3])
+          }
+          val x1 = cb.lowerLeftX + stored[0] * cb.width
+          val x2 = cb.lowerLeftX + (stored[0] + stored[2]) * cb.width
+          val top = cb.height * (1 - stored[1])
+          val bottom = cb.height * (1 - stored[1] - stored[3])
+          val y = cb.lowerLeftY + if (strike) (top + bottom) / 2 else bottom
+          stream.moveTo(x1, y)
+          stream.lineTo(x2, y)
         }
         stream.stroke()
         stream.close()
@@ -374,7 +385,8 @@ fun pageContactSheet(bytes: ByteArray, cacheDir: File, columns: Int = 4): ByteAr
         (0 until minOf(r.pageCount, 60)).map { i ->
           r.openPage(i).use { p ->
             val w = 220
-            val h = maxOf(1, (w * p.height.toFloat() / p.width).toInt())
+            // Cap the height for extreme page ratios, this is only a contact sheet.
+            val h = minOf(maxOf(1, (w * p.height.toFloat() / p.width).toInt()), 1600)
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
             bmp.eraseColor(Color.WHITE)
             p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)

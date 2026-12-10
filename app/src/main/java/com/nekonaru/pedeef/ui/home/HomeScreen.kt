@@ -359,7 +359,7 @@ fun HomeScreen(
               items(recent) { entry ->
                 RecentCard(entry) {
                   scope.launch {
-                    val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.readBytes() }.getOrNull() }
+                    val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() }
                     if (bytes != null) onOpenViewer(bytes, entry.name)
                   }
                 }
