@@ -399,8 +399,10 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
         })
         ListRow(Icons.Default.FolderOpen, s.importBackup, null, onClick = { importLauncher.launch("application/json") })
         ListRow(Icons.Default.Delete, s.clearHistoryAll, null, onClick = {
-          com.nekonaru.pedeef.data.OperationHistory.clear(context)
-          showMessage(s.done)
+          scope.launch(Dispatchers.IO) {
+            com.nekonaru.pedeef.data.OperationHistory.clear(context)
+            withContext(Dispatchers.Main) { showMessage(s.done) }
+          }
         })
       }
 
@@ -490,7 +492,10 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
             }
             Switch(checked = settings.appLockEnabled, onCheckedChange = { enabled ->
               if (enabled) showPin = true
-              else { AppLock.clear(context); update { it.copy(appLockEnabled = false) } }
+              else {
+                update { it.copy(appLockEnabled = false) }
+                scope.launch(Dispatchers.IO) { AppLock.clear(context) }
+              }
             })
           }
           Text(s.customAccentText, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = Dimens.Md))
@@ -535,8 +540,10 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
       GroupLabel(s.activityLog)
       Group {
         ListRow(Icons.Default.Delete, s.clearActivity, null, onClick = {
-          com.nekonaru.pedeef.data.ActivityLog.clear(context)
-          showMessage(s.done)
+          scope.launch(Dispatchers.IO) {
+            com.nekonaru.pedeef.data.ActivityLog.clear(context)
+            withContext(Dispatchers.Main) { showMessage(s.done) }
+          }
         })
       }
 

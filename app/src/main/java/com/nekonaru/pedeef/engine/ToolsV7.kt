@@ -89,8 +89,11 @@ fun setCropBox(bytes: ByteArray, width: Int, height: Int): ByteArray = loadPdf(b
   val rect = PDRectangle(width.toFloat(), height.toFloat())
   for (page in doc.pages) {
     page.cropBox = rect
-    // A crop larger than the media box is invalid, so the media box follows.
-    if (page.mediaBox.width < width || page.mediaBox.height < height) page.mediaBox = rect
+    // A crop larger than the media box is invalid, so the media box grows per axis only.
+    val media = page.mediaBox
+    if (media.width < width || media.height < height) {
+      page.mediaBox = PDRectangle(maxOf(media.width, width.toFloat()), maxOf(media.height, height.toFloat()))
+    }
   }
   doc.bytes()
 }

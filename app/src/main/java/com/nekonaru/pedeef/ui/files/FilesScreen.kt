@@ -229,7 +229,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
     val list = items ?: emptyList()
     duplicateGroups = withContext(Dispatchers.IO) {
       list.filter { !it.isDir }.take(200)
-        .groupBy { runCatching { com.nekonaru.pedeef.engine.sha256Hex(it.file.readBytes()) }.getOrDefault(it.file.absolutePath) }
+        .groupBy { runCatching { com.nekonaru.pedeef.engine.sha256OfFile(it.file) }.getOrDefault(it.file.absolutePath) }
         .values.filter { it.size > 1 }
     }
   }
@@ -306,16 +306,22 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
         Text(s.storageAccessTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp))
         Text(s.storageAccessBody, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         Text(s.storageAccessDenied, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 20.dp))
-        androidx.compose.material3.Button(
-          onClick = {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-              PublicFiles.requestManageAllFilesAccess(context)
-            } else {
-              permLauncher.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            }
-          },
-          modifier = Modifier.fillMaxWidth(),
-        ) { Text(s.storageAccessButton) }
+        // On Android 10 with a modern targetSdk there is no direct-storage grant, so only the
+        // private fallback is offered there.
+        val canRequest = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R ||
+          android.os.Build.VERSION.SDK_INT <= android.os.Build.VERSION_CODES.P
+        if (canRequest) {
+          androidx.compose.material3.Button(
+            onClick = {
+              if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                PublicFiles.requestManageAllFilesAccess(context)
+              } else {
+                permLauncher.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+              }
+            },
+            modifier = Modifier.fillMaxWidth(),
+          ) { Text(s.storageAccessButton) }
+        }
         TextButton(onClick = { usePrivate = true }) { Text(s.storagePrivateFallback) }
       }
     }
@@ -726,10 +732,16 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       confirmButton = {
         TextButton(onClick = {
           if (profileName.isNotBlank()) {
-            sortProfiles = com.nekonaru.pedeef.data.SortProfiles.add(
-              context,
-              com.nekonaru.pedeef.data.SortProfile("p-${System.currentTimeMillis()}", profileName.trim(), sort, smart),
-            )
+            val name = profileName.trim()
+            val currentSort = sort
+            val currentFilter = smart
+            scope.launch(Dispatchers.IO) {
+              val next = com.nekonaru.pedeef.data.SortProfiles.add(
+                context,
+                com.nekonaru.pedeef.data.SortProfile("p-${System.currentTimeMillis()}", name, currentSort, currentFilter),
+              )
+              withContext(Dispatchers.Main) { sortProfiles = next }
+            }
           }
           profileName = ""
           showSortProfile = false
@@ -786,7 +798,9 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
               if (dot != null) Box(Modifier.size(10.dp).background(dot, androidx.compose.foundation.shape.CircleShape))
               TextButton(onClick = { tagFilter = tag; showTags = false }, modifier = Modifier.weight(1f)) { Text(tag) }
               listOf("B8471F" to androidx.compose.ui.graphics.Color(0xFFB8471F), "17567E" to androidx.compose.ui.graphics.Color(0xFF17567E), "5C5E2A" to androidx.compose.ui.graphics.Color(0xFF5C5E2A)).forEach { (hex, color) ->
-                IconButton(onClick = { com.nekonaru.pedeef.data.TagColors.set(context, tag, hex) }) {
+                IconButton(onClick = {
+                  scope.launch(Dispatchers.IO) { com.nekonaru.pedeef.data.TagColors.set(context, tag, hex) }
+                }) {
                   Box(Modifier.size(16.dp).background(color, androidx.compose.foundation.shape.CircleShape))
                 }
               }
@@ -819,14 +833,20 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       text = { OutlinedTextField(value = searchName, onValueChange = { searchName = it }, singleLine = true, label = { Text(s.searchName) }) },
       confirmButton = {
         TextButton(onClick = {
-          if (searchName.isNotBlank()) {
-            savedSearches = com.nekonaru.pedeef.data.SavedSearches.add(
-              context,
-              com.nekonaru.pedeef.data.SavedSearch("q-${System.currentTimeMillis()}", searchName.trim(), query, smart),
-            )
-          }
+          val name = searchName.trim()
+          val currentQuery = query
+          val currentFilter = smart
           searchName = ""
           showSaveSearch = false
+          if (name.isNotBlank()) {
+            scope.launch(Dispatchers.IO) {
+              val next = com.nekonaru.pedeef.data.SavedSearches.add(
+                context,
+                com.nekonaru.pedeef.data.SavedSearch("q-${System.currentTimeMillis()}", name, currentQuery, currentFilter),
+              )
+              withContext(Dispatchers.Main) { savedSearches = next }
+            }
+          }
         }) { Text(s.ok) }
       },
       dismissButton = { TextButton(onClick = { showSaveSearch = false }) { Text(s.cancel) } },
@@ -931,20 +951,35 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
           Text(s.renamePattern, style = MaterialTheme.typography.bodyMedium)
           OutlinedTextField(value = renamePattern, onValueChange = { renamePattern = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
           Text(s.renamePreview, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          // The preview is the real result for the first rows, extension included.
+          (items ?: emptyList()).filter { it.file.absolutePath in selected }.take(3).forEachIndexed { i, e ->
+            val ext = if (e.isDir) "" else e.name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
+            Text("${e.name} -> ${renamePattern.replace("{n}", "${i + 1}")}$ext", style = MaterialTheme.typography.bodySmall)
+          }
         }
       },
       confirmButton = {
         TextButton(onClick = {
-          selected.forEachIndexed { index, path ->
-            val file = runCatching { java.io.File(path) }.getOrNull() ?: return@forEachIndexed
-            val name = renamePattern.replace("{n}", "${index + 1}")
-            val entry = FileEntry(file.name, file, file.isDirectory, if (file.isDirectory) 0L else file.length(), file.lastModified())
-            runCatching { FilesStore.rename(root, entry, name) }
-          }
+          // Visible order, extension kept, off the main thread, failures reported.
+          val targets = (items ?: emptyList()).map { it.file.absolutePath }.filter { it in selected }
+          val pattern = renamePattern
           showRename = false
-          selectionMode = false
-          selected = emptySet()
-          refreshTick++
+          scope.launch(Dispatchers.IO) {
+            var failed = 0
+            targets.forEachIndexed { index, path ->
+              val file = runCatching { java.io.File(path) }.getOrNull() ?: return@forEachIndexed
+              val ext = if (file.isDirectory) "" else file.name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
+              val name = pattern.replace("{n}", "${index + 1}") + ext
+              val entry = FileEntry(file.name, file, file.isDirectory, if (file.isDirectory) 0L else file.length(), file.lastModified())
+              if (runCatching { FilesStore.rename(root, entry, name) }.isFailure) failed++
+            }
+            withContext(Dispatchers.Main) {
+              selectionMode = false
+              selected = emptySet()
+              refreshTick++
+              showMessage(if (failed == 0) s.done else s.genericError)
+            }
+          }
         }) { Text(s.apply) }
       },
       dismissButton = { TextButton(onClick = { showRename = false }) { Text(s.cancel) } },

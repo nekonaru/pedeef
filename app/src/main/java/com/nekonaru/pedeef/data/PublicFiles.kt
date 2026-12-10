@@ -29,9 +29,14 @@ object PublicFiles {
     }.getOrNull()
   }
 
-  fun hasAccess(context: Context): Boolean =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
-    else ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
+  fun hasAccess(context: Context): Boolean = when {
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> Environment.isExternalStorageManager()
+    // Legacy storage is only honored below Android 10; on 10 the modern targetSdk enforces
+    // scoped storage, so the WRITE permission alone would not grant direct access.
+    Build.VERSION.SDK_INT <= Build.VERSION_CODES.P ->
+      ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    else -> false
+  }
 
   /** Opens the system screen where the user grants "All files access" (Android 11+). */
   fun requestManageAllFilesAccess(context: Context) {

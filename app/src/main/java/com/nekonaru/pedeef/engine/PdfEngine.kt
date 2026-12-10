@@ -344,7 +344,9 @@ internal fun PDDocument.embedShown(p: PDPage): Shown {
   if (cb.width <= 0f || cb.height <= 0f) fail("This page has no usable size.")
   val form = PDFormXObject(PDStream(this, p.contents, COSName.FLATE_DECODE))
   form.resources = p.resources ?: PDResources()
-  form.bBox = PDRectangle(cb.lowerLeftX, cb.lowerLeftY, cb.width, cb.height)
+  // The matrix moves the content to the origin, so the BBox must start at (0,0) too. A BBox at
+  // the crop origin would clip the drawn content in conforming viewers.
+  form.bBox = PDRectangle(0f, 0f, cb.width, cb.height)
   form.setMatrix(AffineTransform.getTranslateInstance(-cb.lowerLeftX.toDouble(), -cb.lowerLeftY.toDouble()))
   return Shown(form, cb.width, cb.height, p.rot)
 }

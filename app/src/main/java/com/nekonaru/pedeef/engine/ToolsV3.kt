@@ -211,6 +211,20 @@ fun permissionPreset(bytes: ByteArray, password: String, preset: String): ByteAr
 fun sha256Hex(bytes: ByteArray): String =
   MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
+/** Streaming hash, so a large file is never loaded into memory just to be fingerprinted. */
+fun sha256OfFile(file: java.io.File): String {
+  val digest = MessageDigest.getInstance("SHA-256")
+  file.inputStream().use { input ->
+    val buffer = ByteArray(64 * 1024)
+    while (true) {
+      val read = input.read(buffer)
+      if (read < 0) break
+      digest.update(buffer, 0, read)
+    }
+  }
+  return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
 fun verifyChecksum(files: List<Named>, manifest: ByteArray): ByteArray {
   val expected = HashMap<String, String>()
   String(manifest, Charsets.UTF_8).lines().forEach { line ->

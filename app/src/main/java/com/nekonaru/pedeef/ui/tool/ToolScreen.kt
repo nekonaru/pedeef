@@ -523,11 +523,14 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
       val issues = remember(opts, tool) {
         tool.opts.mapNotNull { def ->
           if (def !is com.nekonaru.pedeef.tools.OptDef.Text) return@mapNotNull null
+          // Hidden options are never validated.
+          if (def.visible?.invoke(opts) == false) return@mapNotNull null
           val v = opts.str(def.key)
           if (v.isBlank()) return@mapNotNull null
           when {
             def.key.equals("pattern", true) && runCatching { Regex(v) }.isFailure -> s.invalidPattern
-            def.strip != null && def.strip.pattern.contains("0-9") && v.toFloatOrNull()?.isFinite() != true -> s.invalidNumber
+            // Only a plain number field: page lists like "1-3, 5" are not numbers.
+            def.strip?.pattern == "[^0-9.]" && v.toFloatOrNull()?.isFinite() != true -> s.invalidNumber
             else -> null
           }
         }.distinct()

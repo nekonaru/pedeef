@@ -64,9 +64,19 @@ fun redactRegex(bytes: ByteArray, pattern: String, cacheDir: File): ByteArray {
         val collector = RegexCollector(regex).apply { startPage = i + 1; endPage = i + 1 }
         runCatching { collector.getText(doc) }
         if (collector.boxes.isEmpty()) continue
-        val box = doc.getPage(i).cropBox
-        result["$i"] = collector.boxes.map {
-          listOf(it.left / box.width, it.top / box.height, (it.right - it.left) / box.width, (it.bottom - it.top) / box.height)
+        val page = doc.getPage(i)
+        val box = page.cropBox
+        val rot = ((page.rotation % 360) + 360) % 360
+        // TextPosition is in stored page space, but redactPdf paints on the displayed (rotated)
+        // page image. Mirror the mapping Search.kt uses, or the boxes miss on rotated pages.
+        result["$i"] = collector.boxes.map { b ->
+          val f = listOf(b.left / box.width, b.top / box.height, (b.right - b.left) / box.width, (b.bottom - b.top) / box.height)
+          if (rot == 0) f
+          else {
+            val flipped = listOf(f[0], 1 - f[1] - f[3], f[2], f[3])
+            val u = unrotate(flipped, rot)
+            listOf(u[0], u[1], u[2], u[3])
+          }
         }
         total += collector.boxes.size
       }

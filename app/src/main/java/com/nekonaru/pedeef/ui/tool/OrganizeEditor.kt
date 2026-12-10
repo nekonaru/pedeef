@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +59,11 @@ fun OrganizeEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
   fun apply(next: List<PageOrder>) {
     order = next
     onChange(opts.put("order", next))
+  }
+  // The tool requires "order" even when the user never touches the grid, so publish the
+  // initial order once instead of failing with "Keep at least one page."
+  LaunchedEffect(order) {
+    if (opts["order"] == null) onChange(opts.put("order", order))
   }
 
   val kept = order.count { !it.del }

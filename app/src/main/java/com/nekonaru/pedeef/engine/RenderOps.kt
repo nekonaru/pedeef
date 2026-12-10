@@ -123,10 +123,15 @@ fun pdfToJpegs(bytes: ByteArray, cacheDir: File, maxWidth: Int = 2400, quality: 
       val out = ByteArrayOutputStream()
       ZipOutputStream(BufferedOutputStream(out)).use { zip ->
         zip.setLevel(Deflater.NO_COMPRESSION) // JPEGs do not shrink any further
-        for (i in 0 until n) {
+        // Cap the archive: a few hundred rendered pages would otherwise exhaust memory.
+        var written = 0L
+        for (i in 0 until minOf(n, 300)) {
+          if (written > 200L * 1024 * 1024) break
+          val jpeg = renderPageJpeg(tmp.path, i, maxWidth, quality)
           zip.putNextEntry(ZipEntry("page-%03d.jpg".format(i + 1)))
-          zip.write(renderPageJpeg(tmp.path, i, maxWidth, quality))
+          zip.write(jpeg)
           zip.closeEntry()
+          written += jpeg.size
         }
       }
       listOf(Output("pages", out.toByteArray(), ext = "zip"))

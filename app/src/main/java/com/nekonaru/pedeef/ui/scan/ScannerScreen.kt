@@ -81,6 +81,7 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
   var savedBytes by remember { mutableStateOf<ByteArray?>(null) }
   var makeSearchable by remember { mutableStateOf(true) }
   var appendBase by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
+  var saveWarning by remember { mutableStateOf<String?>(null) }
   // One name per session, then a counter, so pages of the same session sort together.
   val sessionBase = remember { "scan-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) }
   var sessionIndex by remember { mutableStateOf(0) }
@@ -120,7 +121,9 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
       }
       if (makeSearchable) {
         busyLabel = s.ocrInProgress
-        out = withContext(Dispatchers.Default) { runCatching { ocrPdf(out, ToolContext.cacheDir) }.getOrDefault(out) }
+        val recognized = withContext(Dispatchers.Default) { runCatching { ocrPdf(out, ToolContext.cacheDir) }.getOrNull() }
+        // Never claim a searchable result when OCR did not run: say so on the saved screen.
+        if (recognized == null) saveWarning = s.genericError else out = recognized
       }
       val public = com.nekonaru.pedeef.data.PublicFiles.root(context)
       val saved = withContext(Dispatchers.IO) {
@@ -246,6 +249,9 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
           }
           Text(if (indonesian) "Pindai tersimpan" else "Scan saved", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp))
           Text(savedName!!, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+          saveWarning?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+          }
           Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 20.dp)) {
             Button(onClick = { onOpenViewer(savedBytes!!, savedName!!) }) { Text(s.open) }
             androidx.compose.material3.TextButton(onClick = onBack) { Text(s.done) }

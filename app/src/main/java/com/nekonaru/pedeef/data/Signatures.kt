@@ -28,7 +28,10 @@ object Signatures {
     val id = "sig-${java.util.UUID.randomUUID()}"
     val file = File(dir(context), "$id.png")
     runCatching { file.writeBytes(png) }
-    val next = (load(context) + SavedSignature(id, name.trim().take(30), file.absolutePath)).takeLast(MAX)
+    val all = load(context) + SavedSignature(id, name.trim().take(30), file.absolutePath)
+    // Delete the PNGs of entries pushed out by the cap, or the folder grows forever.
+    all.dropLast(MAX).forEach { runCatching { File(it.file).delete() } }
+    val next = all.takeLast(MAX)
     runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }
     return next
   }

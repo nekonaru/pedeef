@@ -299,7 +299,8 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     if (!resumed || !persisted) return@LaunchedEffect
     kotlinx.coroutines.delay(600)
     val page = if (spread) firstVisible * 2 + 1 else firstVisible + 1
-    if (page >= 1) withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingPositions.save(context, resumeKey, page) }
+    // Same single writer as the dispose save, so an older page can never win the last write.
+    if (page >= 1) com.nekonaru.pedeef.data.ReadingPositions.saveAsync(context, resumeKey, page)
   }
   val spreadNow by androidx.compose.runtime.rememberUpdatedState(spread)
   val resumedNow by androidx.compose.runtime.rememberUpdatedState(resumed)

@@ -124,7 +124,11 @@ fun HomeScreen(
   }
   val quickPins = TOOLS.filter { it.id in pinnedIds }.sortedByDescending { usage[it.id] ?: 0 }.take(4)
   // The last document read, so Home can offer "continue reading" with one tap.
-  val continueReading by androidx.compose.runtime.produceState<Pair<String, Int>?>(initialValue = null, com.nekonaru.pedeef.data.FilesStore.version) {
+  val continueReading by androidx.compose.runtime.produceState<Pair<String, Int>?>(
+    initialValue = null,
+    com.nekonaru.pedeef.data.FilesStore.version,
+    com.nekonaru.pedeef.data.ReadingPositions.version,
+  ) {
     value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingPositions.latest(context) }
   }
   var readingList by remember { mutableStateOf(emptyList<com.nekonaru.pedeef.data.ReadingItem>()) }
@@ -418,13 +422,13 @@ fun HomeScreen(
               Column(Modifier.weight(1f)) {
                 Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = {
-                  scope.launch(Dispatchers.IO) {
+                  scope.launch {
                     val next = when (item.status) {
                       "todo" -> "reading"
                       "reading" -> "done"
                       else -> "todo"
                     }
-                    com.nekonaru.pedeef.data.ReadingList.setStatus(context, item.path, next)
+                    readingList = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingList.setStatus(context, item.path, next) }
                   }
                 }) { Text(item.status, style = MaterialTheme.typography.labelSmall) }
               }
@@ -436,7 +440,9 @@ fun HomeScreen(
                 }
               }) { Text(s.open) }
               IconButton(onClick = {
-                scope.launch(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingList.remove(context, item.path) }
+                scope.launch {
+                  readingList = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingList.remove(context, item.path) }
+                }
               }) { Icon(Icons.Default.Close, contentDescription = s.delete) }
             }
           }

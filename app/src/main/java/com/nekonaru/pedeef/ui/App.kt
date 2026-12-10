@@ -134,9 +134,12 @@ fun App() {
   var settings by remember { mutableStateOf(Settings.load(context)) }
   val systemLocales = LocalConfiguration.current.locales.toLanguageTags()
   val strings = resolveLanguage(settings, systemLocales)
+  val saveScope = androidx.compose.runtime.rememberCoroutineScope()
   fun update(transform: (SettingsState) -> SettingsState) {
     settings = transform(settings)
-    Settings.save(context, settings)
+    // The UI state changes immediately; the small JSON write stays off the main thread.
+    val snapshot = settings
+    saveScope.launch(kotlinx.coroutines.Dispatchers.IO) { Settings.save(context, snapshot) }
   }
   val lockState: LockState = androidx.lifecycle.viewmodel.compose.viewModel()
   LaunchedEffect(settings.appLockEnabled) {
