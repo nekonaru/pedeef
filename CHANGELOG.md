@@ -2,6 +2,27 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v12.0.0
+
+Major release: 30 more PDF tools, a document info sheet, reading background themes and a sticky run bar.
+
+### New features
+
+- **30 new tools.** Page text, image stamp on one page, annotation author and move, accessibility check, page to image, rotate to portrait, header and footer removal, colored page report, thumbnail ZIP, merge with bookmarks, bookmark section extraction, depth report, flatten and search, metadata JSON in and out, title from file name, metadata compare, document date, image grids and side by side pages, image to page, ZIP images to chapters, print preparation, registration marks, trim box, card imposition and image watermark. The catalog now has 217 tools.
+- **Document info.** A sheet in the viewer with pages, size, title, author, producer and encryption.
+- **Reading background.** White, paper or dark behind the pages, chosen in Settings.
+
+### Improvements
+
+- **Sticky run bar.** The primary action stays reachable while options scroll.
+- **Step hints.** Complex tools show where you are: pick, adjust, result.
+
+### Bug fixes
+
+- **Bookmark writes:** added titles are sanitized, so a title cannot inject extra bookmarks.
+- **Chapter ZIP:** images are embedded one at a time, so a ZIP of many images cannot exhaust memory.
+- **Metadata import:** values are capped and dates must be a real calendar date.
+
 ## v11.0.0
 
 Bug-fix release from a two-front hunt across the engine and the UI. No new tools.
