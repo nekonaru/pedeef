@@ -63,7 +63,9 @@ fun redactPhrase(bytes: ByteArray, phrase: String, cacheDir: File): ByteArray {
   if (phrase.isBlank()) fail("Enter a phrase first.")
   val found = searchPdf(bytes, phrase, cacheDir)
   if (found.pages.isEmpty()) fail("That phrase was not found.")
-  val boxes = found.boxes.mapKeys { (k, _) -> k.toString() }.mapValues { (_, rects) -> rectsToBoxes(rects) }
+  // Pages that matched the page text but produced no line boxes must not count as redacted.
+  val boxes = found.boxes.filterValues { it.isNotEmpty() }.mapKeys { (k, _) -> k.toString() }.mapValues { (_, rects) -> rectsToBoxes(rects) }
+  if (boxes.isEmpty()) fail("The phrase was found but its position could not be marked. Try selecting the area manually.")
   return redactPdf(bytes, boxes, cacheDir)
 }
 
@@ -119,7 +121,8 @@ private fun drawPhraseLines(bytes: ByteArray, phrase: String, cacheDir: File, st
   if (phrase.isBlank()) fail("Enter a phrase first.")
   val found = searchPdf(bytes, phrase, cacheDir)
   if (found.pages.isEmpty()) fail("That phrase was not found.")
-  return withTempPdf(bytes, cacheDir, "lines") { tmp ->
+  var drawn = 0
+  val result = withTempPdf(bytes, cacheDir, "lines") { tmp ->
     PDDocument.load(tmp).use { doc ->
       for ((page, rects) in found.boxes) {
         if (page !in 0 until doc.numberOfPages || rects.isEmpty()) continue
@@ -145,6 +148,7 @@ private fun drawPhraseLines(bytes: ByteArray, phrase: String, cacheDir: File, st
           val y = cb.lowerLeftY + if (strike) (top + bottom) / 2 else bottom
           stream.moveTo(x1, y)
           stream.lineTo(x2, y)
+          drawn++
         }
         stream.stroke()
         stream.close()
@@ -152,6 +156,9 @@ private fun drawPhraseLines(bytes: ByteArray, phrase: String, cacheDir: File, st
       doc.bytes()
     }
   }
+  // A phrase spread over several lines can match the page but yield no line box.
+  if (drawn == 0) fail("The phrase was found but its position could not be marked.")
+  return result
 }
 
 fun underlinePhrase(bytes: ByteArray, phrase: String, cacheDir: File): ByteArray = drawPhraseLines(bytes, phrase, cacheDir, false)

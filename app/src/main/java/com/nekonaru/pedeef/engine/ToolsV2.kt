@@ -24,12 +24,33 @@ fun stampImage(files: List<Named>, x: Float, y: Float, size: Float, opacity: Flo
     bitmap.recycle()
     for (page in doc.pages) {
       val cb = page.cropBox
+      val rot = ((page.rotation % 360) + 360) % 360
+      // Fractions refer to the page as displayed, so sizing uses the displayed dimensions.
+      val dw = if (rot % 180 != 0) cb.height else cb.width
+      val dh = if (rot % 180 != 0) cb.width else cb.height
       val wFrac = size.coerceIn(0.02f, 0.95f)
-      val hFrac = (wFrac * cb.width * ratio / cb.height).coerceAtMost(0.95f)
-      val at = placeOnPage(listOf(x, y, wFrac, hFrac), ((page.rotation % 360) + 360) % 360, cb.width, cb.height)
+      val hFrac = (wFrac * dw * ratio / dh).coerceAtMost(0.95f)
+      // Map the displayed box back to stored page space (inverse of the Search mapping).
+      val display = listOf(x, y, wFrac, hFrac)
+      val stored = if (rot == 0) display else {
+        val f2 = unrotate(display, rot)
+        listOf(f2[0], 1 - f2[1] - f2[3], f2[2], f2[3])
+      }
+      val sw = stored[2] * cb.width
+      val sh = stored[3] * cb.height
+      val cx = cb.lowerLeftX + stored[0] * cb.width + sw / 2
+      val cy = cb.lowerLeftY + (1 - stored[1] - stored[3]) * cb.height + sh / 2
+      val dispW = wFrac * dw
+      val dispH = hFrac * dh
       doc.draw(page) {
         alpha(opacity.coerceIn(0.05f, 1f))
-        drawImage(image, cb.lowerLeftX + at.x, cb.lowerLeftY + at.y, at.w, at.h)
+        saveGraphicsState()
+        // Draw the image in a frame that is turned by the page rotation around the box
+        // center, so it appears upright and in place on the displayed page.
+        transform(com.tom_roush.pdfbox.util.Matrix.getTranslateInstance(cx, cy))
+        if (rot != 0) transform(com.tom_roush.pdfbox.util.Matrix.getRotateInstance(Math.toRadians(rot.toDouble()), 0f, 0f))
+        drawImage(image, -dispW / 2, -dispH / 2, dispW, dispH)
+        restoreGraphicsState()
       }
     }
     doc.bytes()
@@ -255,9 +276,19 @@ fun removeJavaScript(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
   cat.removeItem(COSName.getPDFName("OpenAction"))
   cat.removeItem(COSName.getPDFName("AA"))
   runCatching { doc.documentCatalog.names }.getOrNull()?.cosObject?.removeItem(COSName.getPDFName("JavaScript"))
-  for (page in doc.pages) for (a in page.annotations) {
-    a.cosObject.removeItem(COSName.getPDFName("A"))
-    a.cosObject.removeItem(COSName.getPDFName("AA"))
+  for (page in doc.pages) {
+    // Page-level additional actions carry scripts too.
+    page.cosObject.removeItem(COSName.getPDFName("AA"))
+    for (a in page.annotations) {
+      a.cosObject.removeItem(COSName.getPDFName("A"))
+      a.cosObject.removeItem(COSName.getPDFName("AA"))
+    }
+  }
+  // Form fields have their own /AA entries.
+  runCatching {
+    doc.documentCatalog.acroForm?.fieldTree?.forEach { field ->
+      field.cosObject.removeItem(COSName.getPDFName("AA"))
+    }
   }
   doc.bytes()
 }

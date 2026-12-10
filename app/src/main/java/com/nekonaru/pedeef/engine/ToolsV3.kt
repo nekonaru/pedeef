@@ -134,7 +134,7 @@ fun outlineFromText(bytes: ByteArray): ByteArray {
     val page = 1 + (i.toLong() * count / lines.size).toInt()
     "$page=${line.take(80)}"
   }.joinToString("\n")
-  return setBookmarks(bytes, spec)
+  return addBookmarks(bytes, spec)
 }
 
 fun addLink(bytes: ByteArray, pageNumber: Int, url: String): ByteArray = loadPdf(bytes).use { doc ->

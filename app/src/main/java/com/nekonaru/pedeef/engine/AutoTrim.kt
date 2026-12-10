@@ -17,7 +17,8 @@ fun autoTrim(bytes: ByteArray, cacheDir: java.io.File, threshold: Int = 245, pad
         for (i in 0 until r.pageCount) {
           r.openPage(i).use { rendered ->
             val page = src.getPage(i)
-            val scale = 300f / maxOf(1, rendered.width)
+            // Cap the longest side too: an extreme page ratio must not allocate a huge bitmap.
+            val scale = minOf(300f / maxOf(1, rendered.width), 3200f / maxOf(1, rendered.height))
             val w = maxOf(1, (rendered.width * scale).toInt())
             val h = maxOf(1, (rendered.height * scale).toInt())
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

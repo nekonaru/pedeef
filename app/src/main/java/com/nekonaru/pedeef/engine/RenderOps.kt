@@ -48,8 +48,11 @@ fun <T> withTempPdf(bytes: ByteArray, cacheDir: File, tag: String, block: (File)
 
 /** True when the bytes are an encrypted PDF, decided by scanning for /Encrypt. Cheap, no full parse. */
 fun mentionsEncrypt(bytes: ByteArray): Boolean {
+  // Always scan the tail: the trailer holds /Encrypt, and for files under 64 KB the
+  // tail starts at 0, so the whole file is covered.
   val head = bytes.copyOfRange(0, minOf(bytes.size, 16384))
-  val tail = if (bytes.size > 65536) bytes.copyOfRange(bytes.size - 65536, bytes.size) else ByteArray(0)
+  val tailStart = maxOf(0, bytes.size - 65536)
+  val tail = bytes.copyOfRange(tailStart, bytes.size)
   return String(head, Charsets.ISO_8859_1).contains("/Encrypt") || String(tail, Charsets.ISO_8859_1).contains("/Encrypt")
 }
 

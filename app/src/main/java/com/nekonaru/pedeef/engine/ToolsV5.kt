@@ -281,7 +281,7 @@ fun addBookmarksFromCsv(bytes: ByteArray, csv: String): ByteArray {
       "$page=${parts.getOrNull(1)?.trim().orEmpty()}"
     }.joinToString("\n")
   if (spec.isBlank()) fail("Use lines like: 1, Introduction")
-  return setBookmarks(bytes, spec)
+  return addBookmarks(bytes, spec)
 }
 
 fun fontReport(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->

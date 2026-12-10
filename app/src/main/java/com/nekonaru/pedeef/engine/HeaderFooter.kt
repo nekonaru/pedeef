@@ -22,7 +22,8 @@ fun addHeaderFooter(bytes: ByteArray, header: String, footer: String, fontPt: In
     doc.draw(page) {
       if (hLine.isNotEmpty()) {
         val x = (dw - textWidth(hLine, fontPt)) / 2f
-        val at = placeOnPage(listOf(x / dw, (dh - 24f - fontPt) / dh, 0f, fontPt / dh), rot, box.width, box.height)
+        // Header sits near the top: the fraction is measured from the top edge.
+        val at = placeOnPage(listOf(x / dw, 24f / dh, 0f, fontPt / dh), rot, box.width, box.height)
         putText(font, fontPt.toFloat(), hLine, box.lowerLeftX + at.x, box.lowerLeftY + at.y, rot.toFloat())
       }
       if (fLine.isNotEmpty()) {

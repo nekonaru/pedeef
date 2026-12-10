@@ -126,8 +126,10 @@ object FilesStore {
     notifyChanged()
   }
 
+  private val saveLock = Any()
+
   /** Writes bytes without ever overwriting: "name (2).pdf". */
-  fun saveBytes(root: File, dir: File?, baseName: String, ext: String, bytes: ByteArray): File {
+  fun saveBytes(root: File, dir: File?, baseName: String, ext: String, bytes: ByteArray): File = synchronized(saveLock) {
     val targetDir = dir ?: root
     check(insideRoot(root, targetDir))
     targetDir.mkdirs()
@@ -139,9 +141,21 @@ object FilesStore {
       target = File(targetDir, "$base ($n).$ext")
       n++
     }
-    target.writeBytes(bytes)
+    // Write to a temp file and rename: a kill or full disk never leaves a truncated PDF
+    // under a normal name, and the lock keeps two saves from picking the same name.
+    val tmp = File.createTempFile("save-", ".tmp", targetDir)
+    try {
+      tmp.writeBytes(bytes)
+      if (!tmp.renameTo(target)) {
+        target.writeBytes(bytes)
+        tmp.delete()
+      }
+    } catch (t: Throwable) {
+      tmp.delete()
+      throw t
+    }
     notifyChanged()
-    return target
+    target
   }
 
   /** File names must not escape the directory. */
