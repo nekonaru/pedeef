@@ -64,9 +64,19 @@ fun redactRegex(bytes: ByteArray, pattern: String, cacheDir: File): ByteArray {
         val collector = RegexCollector(regex).apply { startPage = i + 1; endPage = i + 1 }
         runCatching { collector.getText(doc) }
         if (collector.boxes.isEmpty()) continue
-        val box = doc.getPage(i).cropBox
-        result["$i"] = collector.boxes.map {
-          listOf(it.left / box.width, it.top / box.height, (it.right - it.left) / box.width, (it.bottom - it.top) / box.height)
+        val page = doc.getPage(i)
+        val box = page.cropBox
+        val rot = ((page.rotation % 360) + 360) % 360
+        // TextPosition is in stored page space, but redactPdf paints on the displayed (rotated)
+        // page image. Mirror the mapping Search.kt uses, or the boxes miss on rotated pages.
+        result["$i"] = collector.boxes.map { b ->
+          val f = listOf(b.left / box.width, b.top / box.height, (b.right - b.left) / box.width, (b.bottom - b.top) / box.height)
+          if (rot == 0) f
+          else {
+            val flipped = listOf(f[0], 1 - f[1] - f[3], f[2], f[3])
+            val u = unrotate(flipped, rot)
+            listOf(u[0], u[1], u[2], u[3])
+          }
         }
         total += collector.boxes.size
       }
@@ -101,14 +111,27 @@ private fun drawPhraseLines(bytes: ByteArray, phrase: String, cacheDir: File, st
       for ((page, rects) in found.boxes) {
         if (page !in 0 until doc.numberOfPages || rects.isEmpty()) continue
         val p = doc.getPage(page)
-        val h = p.cropBox.height
+        val cb = p.cropBox
+        val rot = ((p.rotation % 360) + 360) % 360
         val stream = PDPageContentStream(doc, p, PDPageContentStream.AppendMode.APPEND, true)
         if (strike) stream.setStrokingColor(1f, 0f, 0f) else stream.setStrokingColor(0f, 0f, 1f)
         stream.setLineWidth(1.2f)
         for (r in rects) {
-          val y = if (strike) p.cropBox.lowerLeftY + h * (1f - (r.top + r.bottom) / 2f) else p.cropBox.lowerLeftY + h * (1f - r.bottom)
-          stream.moveTo(p.cropBox.lowerLeftX + r.left * p.cropBox.width, y)
-          stream.lineTo(p.cropBox.lowerLeftX + r.right * p.cropBox.width, y)
+          // Search boxes are in displayed space; drawing happens in stored page space.
+          val displayed = listOf(r.left, r.top, r.right - r.left, r.bottom - r.top)
+          val stored = if (rot == 0) displayed else {
+            // unrotate is its own inverse for 90, 180 and 270, so applying it again
+            // exactly undoes the Search mapping.
+            val f2 = unrotate(displayed, rot)
+            listOf(f2[0], 1 - f2[1] - f2[3], f2[2], f2[3])
+          }
+          val x1 = cb.lowerLeftX + stored[0] * cb.width
+          val x2 = cb.lowerLeftX + (stored[0] + stored[2]) * cb.width
+          val top = cb.height * (1 - stored[1])
+          val bottom = cb.height * (1 - stored[1] - stored[3])
+          val y = cb.lowerLeftY + if (strike) (top + bottom) / 2 else bottom
+          stream.moveTo(x1, y)
+          stream.lineTo(x2, y)
         }
         stream.stroke()
         stream.close()
@@ -143,6 +166,43 @@ fun hyperlinksOf(bytes: ByteArray): List<Pair<Int, String>> = loadPdf(bytes).use
       val action = runCatching { (a as? com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink)?.action }.getOrNull()
       val uri = runCatching { (action as? com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI)?.uri }.getOrNull()
       if (!uri.isNullOrBlank()) out.add((i + 1) to uri)
+    }
+  }
+  out
+}
+
+private fun namedDestination(doc: PDDocument, name: String): com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDDestination? {
+  // The destination name tree stores page destinations, possibly across kid nodes.
+  fun find(node: com.tom_roush.pdfbox.pdmodel.common.PDNameTreeNode<com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination>?): com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination? {
+    node ?: return null
+    runCatching { node.names?.get(name) }.getOrNull()?.let { return it }
+    node.kids.orEmpty().forEach { kid -> find(kid)?.let { return it } }
+    return null
+  }
+  return runCatching { find(doc.documentCatalog.names?.dests) }.getOrNull()
+}
+
+/** Internal links as 1-based from page and 1-based target page. */
+fun internalLinksOf(bytes: ByteArray): List<Pair<Int, Int>> = loadPdf(bytes).use { doc ->
+  val out = ArrayList<Pair<Int, Int>>()
+  for (i in 0 until doc.numberOfPages) {
+    doc.getPage(i).annotations?.toList().orEmpty().forEach { a ->
+      val link = a as? com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
+      val direct = runCatching { link?.destination }.getOrNull()
+      val fromAction = runCatching {
+        (link?.action as? com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionGoTo)?.destination
+      }.getOrNull()
+      val dest = direct ?: fromAction
+      val target = runCatching {
+        when (dest) {
+          is com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination -> dest.retrievePageNumber()
+          is com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDNamedDestination ->
+            (namedDestination(doc, dest.namedDestination)
+              as? com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination)?.retrievePageNumber()
+          else -> null
+        }
+      }.getOrNull()
+      if (target != null && target >= 0) out.add((i + 1) to (target + 1))
     }
   }
   out
@@ -348,7 +408,8 @@ fun pageContactSheet(bytes: ByteArray, cacheDir: File, columns: Int = 4): ByteAr
         (0 until minOf(r.pageCount, 60)).map { i ->
           r.openPage(i).use { p ->
             val w = 220
-            val h = maxOf(1, (w * p.height.toFloat() / p.width).toInt())
+            // Cap the height for extreme page ratios, this is only a contact sheet.
+            val h = minOf(maxOf(1, (w * p.height.toFloat() / p.width).toInt()), 1600)
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
             bmp.eraseColor(Color.WHITE)
             p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)

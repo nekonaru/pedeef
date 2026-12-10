@@ -270,6 +270,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   }
   var showLinks by remember(payloadVersion) { mutableStateOf(false) }
   var webLinks by remember { mutableStateOf(emptyList<Pair<Int, String>>()) }
+  var internalLinks by remember { mutableStateOf(emptyList<Pair<Int, Int>>()) }
   var showSelect by remember(payloadVersion) { mutableStateOf(false) }
   var selectText by remember(payloadVersion) { mutableStateOf("") }
   var snippet by remember { mutableStateOf("") }
@@ -298,7 +299,8 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     if (!resumed || !persisted) return@LaunchedEffect
     kotlinx.coroutines.delay(600)
     val page = if (spread) firstVisible * 2 + 1 else firstVisible + 1
-    if (page >= 1) withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingPositions.save(context, resumeKey, page) }
+    // Same single writer as the dispose save, so an older page can never win the last write.
+    if (page >= 1) com.nekonaru.pedeef.data.ReadingPositions.saveAsync(context, resumeKey, page)
   }
   val spreadNow by androidx.compose.runtime.rememberUpdatedState(spread)
   val resumedNow by androidx.compose.runtime.rememberUpdatedState(resumed)
@@ -322,7 +324,11 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   LaunchedEffect(showLinks, payloadVersion) {
     if (!showLinks) return@LaunchedEffect
     webLinks = emptyList()
-    webLinks = withContext(Dispatchers.Default) { runCatching { com.nekonaru.pedeef.engine.hyperlinksOf(working) }.getOrDefault(emptyList()) }
+    internalLinks = emptyList()
+    withContext(Dispatchers.Default) {
+      webLinks = runCatching { com.nekonaru.pedeef.engine.hyperlinksOf(working) }.getOrDefault(emptyList())
+      internalLinks = runCatching { com.nekonaru.pedeef.engine.internalLinksOf(working) }.getOrDefault(emptyList())
+    }
   }
   LaunchedEffect(matches, matchIndex, session, query) {
     val m = matches ?: return@LaunchedEffect
@@ -576,7 +582,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
             onValueChange = { query = it; poke() },
             placeholder = { Text(s.viewerSearchHint) },
             singleLine = true,
-            trailingIcon = { IconButton(onClick = { runSearch() }) { Icon(Icons.Default.Search, contentDescription = null) } },
+            trailingIcon = { IconButton(onClick = { runSearch() }) { Icon(Icons.Default.Search, contentDescription = s.search) } },
             modifier = Modifier.weight(1f).padding(bottom = 6.dp),
           )
         }
@@ -770,7 +776,12 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
         ModalBottomSheet(onDismissRequest = { showLinks = false }) {
           Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.Xl, vertical = Dimens.Md)) {
             Text(s.tapLinks, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            if (webLinks.isEmpty()) Text(s.textNotFound, modifier = Modifier.padding(top = Dimens.Md))
+            if (webLinks.isEmpty() && internalLinks.isEmpty()) Text(s.textNotFound, modifier = Modifier.padding(top = Dimens.Md))
+            internalLinks.forEach { (from, to) ->
+              TextButton(onClick = { scrollToPage(to - 1); showLinks = false; poke() }) {
+                Text("${s.pageName} $from  ->  ${s.pageName} $to")
+              }
+            }
             webLinks.forEach { (page, url) ->
               val isWeb = url.startsWith("http://", true) || url.startsWith("https://", true)
               TextButton(onClick = {
@@ -894,10 +905,14 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
 @Composable
 private fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, Int>, viewport: androidx.compose.ui.unit.Dp, zoomFactor: Float, targetWidthPx: Int, isMatch: Boolean, highlights: List<android.graphics.RectF> = emptyList(), nightMode: Boolean = false, rotation: Int = 0) {
   val s = LocalPedeefStrings.current
+  var failed by remember(session, index, targetWidthPx) { mutableStateOf(false) }
   val image by produceState<android.graphics.Bitmap?>(initialValue = null, session, index, targetWidthPx, zoomFactor) {
     value = null
+    failed = false
     val active = session ?: return@produceState
     value = active.render(index, targetWidthPx)
+    // A real failure gets a message instead of a spinner that never ends.
+    failed = value == null
   }
   val ratio = size.first.toFloat() / size.second.toFloat()
   val shownRatio = if (rotation % 180 == 90) 1f / ratio else ratio
@@ -928,6 +943,10 @@ private fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, Int
       val bmp = image
       if (bmp != null) {
         Image(bmp.asImageBitmap(), contentDescription = "${s.pageName} ${index + 1}", colorFilter = if (nightMode) androidx.compose.ui.graphics.ColorFilter.colorMatrix(invertColors) else null, modifier = Modifier.fillMaxSize().alpha(imageAlpha))
+      } else if (failed) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+          Text(s.cannotOpenPdf, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+        }
       } else {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(strokeWidth = 2.dp) }
       }

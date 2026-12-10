@@ -183,10 +183,12 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
 
   fun addFiles(new: List<PickedFile>, merge: Boolean = false) {
     val append = tool.input == Input.Images || tool.input == Input.Pdfs || tool.input == Input.Any
-    val next = when {
+    val combined = when {
       append || merge -> picked + new
       else -> new.take(1)
     }
+    // A single-PDF tool only reads files[0] for a fresh pick, but an unlock queue must survive.
+    val next = if (tool.input == Input.Pdf && !merge) combined.take(1) else combined
     // Reject here, before the bytes are held, not later in run().
     if (next.sumOf { it.bytes.size.toLong() } > 256L * 1024 * 1024) {
       error = s.fileTooLarge
@@ -300,6 +302,9 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
           ),
         ) }
         }
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        // Leaving the screen cancels the run; that is not an error to show.
+        throw e
       } catch (e: UserError) {
         error = e.message
       } catch (e: Exception) {
@@ -406,8 +411,8 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
               if (picked.size > 1 && tool.input != Input.Pdf) {
                 // Reorder controls for multi-file tools (merge, mix, zip, workflow).
-                IconButton(onClick = { picked = picked.swap(i, i - 1) }, enabled = i > 0) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = null) }
-                IconButton(onClick = { picked = picked.swap(i, i + 1) }, enabled = i < picked.size - 1) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null) }
+                IconButton(onClick = { picked = picked.swap(i, i - 1) }, enabled = i > 0) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = s.moveUp) }
+                IconButton(onClick = { picked = picked.swap(i, i + 1) }, enabled = i < picked.size - 1) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = s.moveDown) }
               }
               if (mentionsEncrypt(f.bytes)) Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
               Text(f.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
@@ -523,11 +528,14 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
       val issues = remember(opts, tool) {
         tool.opts.mapNotNull { def ->
           if (def !is com.nekonaru.pedeef.tools.OptDef.Text) return@mapNotNull null
+          // Hidden options are never validated.
+          if (def.visible?.invoke(opts) == false) return@mapNotNull null
           val v = opts.str(def.key)
           if (v.isBlank()) return@mapNotNull null
           when {
             def.key.equals("pattern", true) && runCatching { Regex(v) }.isFailure -> s.invalidPattern
-            def.strip != null && def.strip.pattern.contains("0-9") && v.toFloatOrNull()?.isFinite() != true -> s.invalidNumber
+            // Only a plain number field: page lists like "1-3, 5" are not numbers.
+            def.strip?.pattern == "[^0-9.]" && v.toFloatOrNull()?.isFinite() != true -> s.invalidNumber
             else -> null
           }
         }.distinct()

@@ -43,6 +43,8 @@ import com.nekonaru.pedeef.data.FilesStore
 import com.nekonaru.pedeef.data.Presets
 import com.nekonaru.pedeef.data.PublicFiles
 import com.nekonaru.pedeef.engine.Named
+import com.nekonaru.pedeef.engine.fail
+import com.nekonaru.pedeef.engine.readCapped
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.ui.kit.LocalSnackbar
 import com.nekonaru.pedeef.tools.toolById
@@ -58,25 +60,33 @@ fun BatchScreen(onBack: () -> Unit) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val showMessage = LocalSnackbar.current ?: { _: String -> Unit }
-  var presets by remember { mutableStateOf(Presets.load(context)) }
+  var presets by remember { mutableStateOf(emptyList<com.nekonaru.pedeef.data.Preset>()) }
   var selectedId by remember { mutableStateOf<String?>(null) }
   var expanded by remember { mutableStateOf(false) }
   var progress by remember { mutableStateOf("") }
   var running by remember { mutableStateOf(false) }
   var done by remember { mutableStateOf(false) }
-  var recipes by remember { mutableStateOf(com.nekonaru.pedeef.data.Recipes.load(context)) }
+  var recipes by remember { mutableStateOf(emptyList<com.nekonaru.pedeef.data.Recipe>()) }
   var selectedRecipe by remember { mutableStateOf<String?>(null) }
   var showSaveRecipe by remember { mutableStateOf(false) }
   var recipeName by remember { mutableStateOf("") }
   var pattern by remember { mutableStateOf("{name}-{date}") }
   var cancelled by remember { mutableStateOf(false) }
   var csvRows by remember { mutableStateOf<List<String>>(emptyList()) }
-  var batchState by remember { mutableStateOf(com.nekonaru.pedeef.data.BatchState.load(context)) }
+  var batchState by remember { mutableStateOf(com.nekonaru.pedeef.data.BatchStateData()) }
   var skipProcessed by remember { mutableStateOf(true) }
   var showUndo by remember { mutableStateOf(false) }
   var resumeRequested by remember { mutableStateOf(false) }
 
-  LaunchedEffect(Unit) { presets = Presets.load(context) }
+  LaunchedEffect(Unit) {
+    // Disk reads happen off the main thread, then the state is published.
+    val loaded = withContext(Dispatchers.IO) {
+      Triple(Presets.load(context), com.nekonaru.pedeef.data.Recipes.load(context), com.nekonaru.pedeef.data.BatchState.load(context))
+    }
+    presets = loaded.first
+    recipes = loaded.second
+    batchState = loaded.third
+  }
   val selected = presets.firstOrNull { it.id == selectedId }
 
   Scaffold(
@@ -213,18 +223,24 @@ fun BatchScreen(onBack: () -> Unit) {
       },
       confirmButton = {
         TextButton(onClick = {
-          if (recipeName.isNotBlank() && selected != null) {
-            recipes = com.nekonaru.pedeef.data.Recipes.add(
-              context,
-              com.nekonaru.pedeef.data.Recipe(
-                id = "r-${System.currentTimeMillis()}",
-                name = recipeName.trim(),
-                workflowId = selected!!.id,
-                outputPattern = pattern,
-              ),
-            )
-          }
+          val name = recipeName
+          val presetId = selected?.id
           showSaveRecipe = false
+          if (name.isNotBlank() && presetId != null) {
+            scope.launch {
+              recipes = withContext(Dispatchers.IO) {
+                com.nekonaru.pedeef.data.Recipes.add(
+                  context,
+                  com.nekonaru.pedeef.data.Recipe(
+                    id = "r-${System.currentTimeMillis()}",
+                    name = name.trim(),
+                    workflowId = presetId,
+                    outputPattern = pattern,
+                  ),
+                )
+              }
+            }
+          }
         }) { Text(s.ok) }
       },
       dismissButton = { TextButton(onClick = { showSaveRecipe = false }) { Text(s.cancel) } },
@@ -295,7 +311,9 @@ private suspend fun runBatchV2(
       continue
     }
     try {
-      val outs = tool.run(listOf(Named(file.name, file.readBytes())), preset.opts)
+      if (file.length() > 200L * 1024 * 1024) fail("This file is too large to process.")
+      val fileBytes = file.inputStream().use { it.readCapped(200L * 1024 * 1024) } ?: fail("This file is too large to process.")
+      val outs = tool.run(listOf(Named(file.name, fileBytes)), preset.opts)
       for (out in outs) {
         val base = com.nekonaru.pedeef.data.Recipes.expand(pattern, out.name.removeSuffix(".${out.ext}"), index)
         val written = FilesStore.saveBytes(root, outDir, base, out.ext, out.bytes)

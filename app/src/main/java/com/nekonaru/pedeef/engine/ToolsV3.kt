@@ -83,10 +83,36 @@ fun splitByOrientation(bytes: ByteArray): List<Output> = loadPdf(bytes).use { sr
   }
 }
 
-fun pagesToZip(name: String, bytes: ByteArray, cacheDir: File): ByteArray {
-  val exported = pdfToJpegs(bytes, cacheDir)
-  if (exported.size == 1 && exported[0].ext == "zip") return exported[0].bytes
-  return zipFiles(exported.map { Named(it.name + "." + it.ext, it.bytes) })
+fun pagesToZip(name: String, bytes: ByteArray, cacheDir: File): ByteArray = withTempPdf(bytes, cacheDir, "pageszip") { tmp ->
+  val pfd = android.os.ParcelFileDescriptor.open(tmp, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+  pfd.use { fd ->
+    android.graphics.pdf.PdfRenderer(fd).use { renderer ->
+      val n = renderer.pageCount
+      val out = java.io.ByteArrayOutputStream()
+      var written = 0L
+      var rendered = 0
+      java.util.zip.ZipOutputStream(java.io.BufferedOutputStream(out)).use { zip ->
+        zip.setLevel(java.util.zip.Deflater.NO_COMPRESSION)
+        var i = 0
+        while (i < n && i < 300 && written <= 200L * 1024 * 1024) {
+          val jpeg = renderPageJpeg(tmp.path, i, 2400, 90)
+          zip.putNextEntry(java.util.zip.ZipEntry("page-%03d.jpg".format(i + 1)))
+          zip.write(jpeg)
+          zip.closeEntry()
+          written += jpeg.size
+          rendered++
+          i++
+        }
+        // The note travels inside the archive, so a partial export is never silent.
+        if (rendered < n) {
+          zip.putNextEntry(java.util.zip.ZipEntry("skipped-pages.txt"))
+          zip.write("Only $rendered of $n pages were exported (size limit).".toByteArray(Charsets.UTF_8))
+          zip.closeEntry()
+        }
+      }
+      out.toByteArray()
+    }
+  }
 }
 
 fun exportOutline(name: String, bytes: ByteArray): ByteArray {
@@ -159,10 +185,10 @@ fun coverPage(bytes: ByteArray, title: String): ByteArray = loadPdf(bytes).use {
 }
 
 fun verifySignature(bytes: ByteArray): ByteArray {
-  val raw = String(bytes.copyOfRange(0, minOf(bytes.size, 2_000_000)), Charsets.ISO_8859_1)
-  val found = raw.contains("/Sig") || raw.contains("/ByteRange") || raw.contains("/AcroForm")
-  val text = if (found) {
-    "A signature field or signature structure was found. Pedeef cannot verify the certificate chain offline."
+  // Real signature dictionaries, not a raw text scan: signed PDFs may hide objects in object streams.
+  val signatures = loadPdf(bytes).use { doc -> doc.signatureDictionaries.map { it.name ?: "unnamed" } }
+  val text = if (signatures.isNotEmpty()) {
+    "Signature dictionaries found: ${signatures.joinToString(", ")}. Pedeef cannot verify the certificate chain offline."
   } else {
     "No signature field was found in this PDF."
   }
@@ -210,6 +236,20 @@ fun permissionPreset(bytes: ByteArray, password: String, preset: String): ByteAr
 
 fun sha256Hex(bytes: ByteArray): String =
   MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+/** Streaming hash, so a large file is never loaded into memory just to be fingerprinted. */
+fun sha256OfFile(file: java.io.File): String {
+  val digest = MessageDigest.getInstance("SHA-256")
+  file.inputStream().use { input ->
+    val buffer = ByteArray(64 * 1024)
+    while (true) {
+      val read = input.read(buffer)
+      if (read < 0) break
+      digest.update(buffer, 0, read)
+    }
+  }
+  return digest.digest().joinToString("") { "%02x".format(it) }
+}
 
 fun verifyChecksum(files: List<Named>, manifest: ByteArray): ByteArray {
   val expected = HashMap<String, String>()

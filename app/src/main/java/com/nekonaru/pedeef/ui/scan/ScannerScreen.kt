@@ -81,6 +81,7 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
   var savedBytes by remember { mutableStateOf<ByteArray?>(null) }
   var makeSearchable by remember { mutableStateOf(true) }
   var appendBase by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
+  var saveWarning by remember { mutableStateOf<String?>(null) }
   // One name per session, then a counter, so pages of the same session sort together.
   val sessionBase = remember { "scan-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) }
   var sessionIndex by remember { mutableStateOf(0) }
@@ -120,7 +121,9 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
       }
       if (makeSearchable) {
         busyLabel = s.ocrInProgress
-        out = withContext(Dispatchers.Default) { runCatching { ocrPdf(out, ToolContext.cacheDir) }.getOrDefault(out) }
+        val recognized = withContext(Dispatchers.Default) { runCatching { ocrPdf(out, ToolContext.cacheDir) }.getOrNull() }
+        // Never claim a searchable result when OCR did not run: say so on the saved screen.
+        if (recognized == null) saveWarning = s.genericError else out = recognized
       }
       val public = com.nekonaru.pedeef.data.PublicFiles.root(context)
       val saved = withContext(Dispatchers.IO) {
@@ -171,26 +174,38 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
         var skipped = false
         val images = withContext(Dispatchers.IO) {
           val out = ArrayList<Pair<String, Bitmap>>()
-          var held = 0L
-          for (uri in uris.take(20)) {
-            val pair = context.contentResolver.openInputStream(uri)?.use { i ->
-              val b = i.readCapped(200L * 1024 * 1024) ?: return@use null
-              val name = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
-                val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                if (c.moveToFirst() && idx >= 0) c.getString(idx) else "image"
-              } ?: "image"
-              name to com.nekonaru.pedeef.engine.decodeScaled(b)
+          try {
+            var held = 0L
+            for (uri in uris.take(20)) {
+              val pair = context.contentResolver.openInputStream(uri)?.use { i ->
+                val b = i.readCapped(200L * 1024 * 1024) ?: return@use null
+                val name = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                  val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                  if (c.moveToFirst() && idx >= 0) c.getString(idx) else "image"
+                } ?: "image"
+                name to com.nekonaru.pedeef.engine.decodeScaled(b)
+              }
+              if (pair != null) {
+                // Cap total decoded memory: 20 full photos would be hundreds of MB.
+                if (held + pair.second.byteCount > memoryCap) { pair.second.recycle(); skipped = true; break }
+                held += pair.second.byteCount
+                out.add(pair)
+              }
             }
-            if (pair != null) {
-              // Cap total decoded memory: 20 full photos would be hundreds of MB.
-              if (held + pair.second.byteCount > memoryCap) { pair.second.recycle(); skipped = true; break }
-              held += pair.second.byteCount
-              out.add(pair)
-            }
+            out
+          } catch (t: Throwable) {
+            // A failed decode must not leak the pages already decoded.
+            out.forEach { it.second.recycle() }
+            throw t
           }
-          out
         }
-        if (images.isEmpty()) error = s.scanFailed else pendingImages = images
+        if (images.isEmpty()) {
+          error = s.scanFailed
+        } else {
+          // Replacing a previous import: free the bitmaps nobody shows any more.
+          pendingImages.forEach { it.second.recycle() }
+          pendingImages = images
+        }
         if (skipped) showMessage(s.fileTooLarge)
         withContext(Dispatchers.Main) { busy = false }
       } catch (_: Exception) {
@@ -246,6 +261,9 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
           }
           Text(if (indonesian) "Pindai tersimpan" else "Scan saved", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp))
           Text(savedName!!, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+          saveWarning?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+          }
           Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 20.dp)) {
             Button(onClick = { onOpenViewer(savedBytes!!, savedName!!) }) { Text(s.open) }
             androidx.compose.material3.TextButton(onClick = onBack) { Text(s.done) }

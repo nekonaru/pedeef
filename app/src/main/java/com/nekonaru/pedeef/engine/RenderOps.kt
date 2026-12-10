@@ -121,15 +121,25 @@ fun pdfToJpegs(bytes: ByteArray, cacheDir: File, maxWidth: Int = 2400, quality: 
         return@withTempPdf listOf(Output("page-1", renderPageJpeg(tmp.path, 0, maxWidth, quality), ext = "jpg"))
       }
       val out = ByteArrayOutputStream()
+      var rendered = 0
       ZipOutputStream(BufferedOutputStream(out)).use { zip ->
         zip.setLevel(Deflater.NO_COMPRESSION) // JPEGs do not shrink any further
-        for (i in 0 until n) {
+        // Cap the archive: a few hundred rendered pages would otherwise exhaust memory.
+        var written = 0L
+        for (i in 0 until minOf(n, 300)) {
+          if (written > 200L * 1024 * 1024) break
+          val jpeg = renderPageJpeg(tmp.path, i, maxWidth, quality)
           zip.putNextEntry(ZipEntry("page-%03d.jpg".format(i + 1)))
-          zip.write(renderPageJpeg(tmp.path, i, maxWidth, quality))
+          zip.write(jpeg)
           zip.closeEntry()
+          written += jpeg.size
+          rendered++
         }
       }
-      listOf(Output("pages", out.toByteArray(), ext = "zip"))
+      val results = arrayListOf(Output("pages", out.toByteArray(), ext = "zip"))
+      // Never hand back a partial archive without saying so.
+      if (rendered < n) results.add(Output("skipped-pages", "Only $rendered of $n pages were exported (size limit).".toByteArray(Charsets.UTF_8), ext = "txt"))
+      results
     }
   }
 }

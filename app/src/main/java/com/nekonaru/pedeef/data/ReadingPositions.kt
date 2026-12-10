@@ -15,6 +15,11 @@ object ReadingPositions {
   private var cachedPath: String? = null
   private var cached: LinkedHashMap<String, Int>? = null
 
+  /** Bumped on every save so Home can refresh the continue-reading card. */
+  private val versionState = androidx.compose.runtime.mutableIntStateOf(0)
+  private val versionLock = Any()
+  val version: Int get() = versionState.intValue
+
   private fun fileOf(appContext: android.content.Context) = File(appContext.filesDir, "reading-positions.json")
 
   private fun loadAll(appContext: android.content.Context): LinkedHashMap<String, Int> =
@@ -63,10 +68,7 @@ object ReadingPositions {
     map[key] = page
     while (map.size > MAX) map.remove(map.keys.first())
     // Atomic write: never leave a half-written JSON behind on a kill.
-    runCatching {
-      val tmp = File(appContext.filesDir, "reading-positions.json.tmp")
-      tmp.writeText(json.encodeToString(map))
-      tmp.renameTo(fileOf(appContext))
-    }
+    runCatching { writeAtomic(fileOf(appContext), json.encodeToString(map)) }
+    synchronized(versionLock) { versionState.intValue = versionState.intValue + 1 }
   }
 }

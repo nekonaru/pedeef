@@ -12,6 +12,7 @@ import kotlinx.coroutines.cancel
 import com.nekonaru.pedeef.data.FilesStore
 import com.nekonaru.pedeef.data.Pins
 import com.nekonaru.pedeef.data.Settings
+import com.nekonaru.pedeef.engine.readCapped
 import com.nekonaru.pedeef.tools.ToolContext
 import com.nekonaru.pedeef.ui.App
 import com.nekonaru.pedeef.ui.ViewerPayload
@@ -63,7 +64,7 @@ class MainActivity : ComponentActivity() {
     if (action == com.nekonaru.pedeef.data.RecentShortcuts.ACTION_OPEN_RECENT) {
       val file = com.nekonaru.pedeef.data.RecentShortcuts.openable(this, intent.getStringExtra(com.nekonaru.pedeef.data.RecentShortcuts.EXTRA_PATH)) ?: return
       scope.launch {
-        val bytes = runCatching { file.readBytes() }.getOrNull() ?: return@launch
+        val bytes = runCatching { file.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() ?: return@launch
         withContext(kotlinx.coroutines.Dispatchers.Main) {
           ViewerPayload.set(bytes, file.name, persisted = true)
         }
@@ -84,12 +85,15 @@ class MainActivity : ComponentActivity() {
   private fun consumeLaunchIntent(intent: Intent?) {
     val action = intent?.action ?: return
     consumeShortcut(intent)
-    val rawUris = when (action) {
-      Intent.ACTION_VIEW -> listOfNotNull(intent.data)
-      Intent.ACTION_SEND -> listOfNotNull(@Suppress("DEPRECATION") intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM))
-      Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra<android.net.Uri>(Intent.EXTRA_STREAM).orEmpty().toList()
-      else -> emptyList()
-    }
+    // A malformed extra from another app must not crash us with a class cast.
+    val rawUris = runCatching {
+      when (action) {
+        Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+        Intent.ACTION_SEND -> listOfNotNull(@Suppress("DEPRECATION") intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM))
+        Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra<android.net.Uri>(Intent.EXTRA_STREAM).orEmpty().toList()
+        else -> emptyList()
+      }
+    }.getOrDefault(emptyList())
     // Only content: other apps cannot legitimately hand us a raw file path, and file:// would
     // let any app pull arbitrary files this app can read into the viewer.
     val uris = rawUris.filter { it.scheme == "content" }.take(20)

@@ -147,9 +147,13 @@ private fun bakeAnnotations(doc: PDDocument, keep: (com.tom_roush.pdfbox.pdmodel
         val matrix = Matrix(sx, 0f, 0f, sy, rect.getLowerLeftX() - bbox.getLowerLeftX() * sx, rect.getLowerLeftY() - bbox.getLowerLeftY() * sy)
         runCatching {
           cs.saveGraphicsState()
-          cs.transform(matrix)
-          cs.drawForm(form)
-          cs.restoreGraphicsState()
+          try {
+            cs.transform(matrix)
+            cs.drawForm(form)
+          } finally {
+            // A failed draw must not leave an unmatched q in the content stream.
+            cs.restoreGraphicsState()
+          }
           drawn.add(a)
           baked++
         }
@@ -176,7 +180,9 @@ fun flattenSignatures(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
     doc.getPage(i).annotations?.toList().orEmpty().any { isSignatureWidget(it) }
   }
   if (!hasSig) fail("This PDF has no signature fields.")
-  bakeAnnotations(doc) { isSignatureWidget(it) }
+  val baked = bakeAnnotations(doc) { isSignatureWidget(it) }
+  // Removing the field without drawing anything would silently lose the signature mark.
+  if (baked == 0) fail("The signature has no drawable appearance.")
   doc.documentCatalog.acroForm?.let { form ->
     runCatching { form.fields = form.fields.orEmpty().filterNot { it is com.tom_roush.pdfbox.pdmodel.interactive.form.PDSignatureField } }
   }

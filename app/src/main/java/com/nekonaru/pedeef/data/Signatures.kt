@@ -28,8 +28,12 @@ object Signatures {
     val id = "sig-${java.util.UUID.randomUUID()}"
     val file = File(dir(context), "$id.png")
     runCatching { file.writeBytes(png) }
-    val next = (load(context) + SavedSignature(id, name.trim().take(30), file.absolutePath)).takeLast(MAX)
-    runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }
+    val all = load(context) + SavedSignature(id, name.trim().take(30), file.absolutePath)
+    val next = all.takeLast(MAX)
+    // Write the index first: deleting PNGs before a failed write would leave dangling entries.
+    if (runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }.isSuccess) {
+      all.dropLast(MAX).forEach { runCatching { File(it.file).delete() } }
+    }
     return next
   }
 

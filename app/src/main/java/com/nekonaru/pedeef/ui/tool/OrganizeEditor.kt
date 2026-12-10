@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +60,14 @@ fun OrganizeEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
     order = next
     onChange(opts.put("order", next))
   }
+  // The tool requires "order" even when the user never touches the grid, so publish the
+  // initial order once instead of failing with "Keep at least one page."
+  LaunchedEffect(order, count) {
+    // Also republish when the stored order belongs to a different document (wrong size),
+    // otherwise the run would use a stale order and truncate or fail.
+    val stored = opts["order"]?.let { runCatching { kotlinx.serialization.json.Json.decodeFromJsonElement<List<PageOrder>>(it) }.getOrNull() }
+    if (stored?.size != count) onChange(opts.put("order", order))
+  }
 
   val kept = order.count { !it.del }
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -85,10 +94,10 @@ fun OrganizeEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
             }
             Text("${page.i + 1}", style = MaterialTheme.typography.labelLarge)
             Row {
-              IconButton(onClick = { apply(order.swap(index, index - 1)) }, enabled = index > 0) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, modifier = Modifier.size(18.dp)) }
-              IconButton(onClick = { apply(order.swap(index, index + 1)) }, enabled = index < order.size - 1) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp)) }
-              IconButton(onClick = { apply(order.mapIndexed { i, p -> if (i == index) p.copy(rot = (p.rot + 90) % 360) else p }) }) { Icon(Icons.Default.Rotate90DegreesCw, contentDescription = null, modifier = Modifier.size(18.dp)) }
-              IconButton(onClick = { apply(order.mapIndexed { i, p -> if (i == index) p.copy(del = !p.del) else p }) }) { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp)) }
+              IconButton(onClick = { apply(order.swap(index, index - 1)) }, enabled = index > 0) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = s.moveUp, modifier = Modifier.size(18.dp)) }
+              IconButton(onClick = { apply(order.swap(index, index + 1)) }, enabled = index < order.size - 1) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = s.moveDown, modifier = Modifier.size(18.dp)) }
+              IconButton(onClick = { apply(order.mapIndexed { i, p -> if (i == index) p.copy(rot = (p.rot + 90) % 360) else p }) }) { Icon(Icons.Default.Rotate90DegreesCw, contentDescription = s.rotateAll, modifier = Modifier.size(18.dp)) }
+              IconButton(onClick = { apply(order.mapIndexed { i, p -> if (i == index) p.copy(del = !p.del) else p }) }) { Icon(Icons.Default.Close, contentDescription = s.delete, modifier = Modifier.size(18.dp)) }
             }
           }
         }
