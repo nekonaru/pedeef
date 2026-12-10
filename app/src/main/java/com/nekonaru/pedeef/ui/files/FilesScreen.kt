@@ -138,7 +138,13 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   }
 
   var currentDir by remember(root) { mutableStateOf(root) }
+  var queryInput by remember { mutableStateOf("") }
   var query by remember { mutableStateOf("") }
+  // Debounce: a tree walk per keystroke is wasted work on large folders.
+  LaunchedEffect(queryInput) {
+    kotlinx.coroutines.delay(250)
+    query = queryInput
+  }
   var refreshTick by remember { mutableStateOf(0) }
   var sort by remember { mutableStateOf("name") } // name | recent | size | extension
   var smart by remember { mutableStateOf("all") } // all | recent | starred | large | pdf | images
@@ -291,7 +297,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   ) { uri -> uri?.let { u -> exportTargetHolder?.let { entry -> exportCopy(entry, u) } } }
 
   fun openEntry(entry: FileEntry) {
-    if (entry.isDir) { currentDir = entry.file; query = ""; return }
+    if (entry.isDir) { currentDir = entry.file; query = ""; queryInput = ""; return }
     if (entry.name.endsWith(".pdf", true)) {
       busy = true
       scope.launch {
@@ -454,7 +460,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
         )
         OutlinedTextField(
           value = query,
-          onValueChange = { query = it },
+          onValueChange = { queryInput = it },
           placeholder = { Text(s.searchInFolder) },
           leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
           singleLine = true,
@@ -485,7 +491,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
         if (savedSearches.isNotEmpty()) {
           Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             savedSearches.forEach { saved ->
-              FilterChip(selected = query == saved.query && smart == saved.filter, onClick = { query = saved.query; smart = saved.filter }, label = { Text(saved.name) })
+              FilterChip(selected = query == saved.query && smart == saved.filter, onClick = { query = saved.query; queryInput = saved.query; smart = saved.filter }, label = { Text(saved.name) })
             }
           }
         }
@@ -860,7 +866,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       confirmButton = {
         TextButton(onClick = {
           val name = searchName.trim()
-          val currentQuery = query
+          val currentQuery = queryInput
           val currentFilter = smart
           searchName = ""
           showSaveSearch = false

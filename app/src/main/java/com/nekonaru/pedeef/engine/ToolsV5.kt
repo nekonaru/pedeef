@@ -268,6 +268,9 @@ fun mergeFromCsvOrder(files: List<Named>, csv: String): ByteArray {
   val order = csv.lines().map { it.trim() }.filter { it.isNotBlank() }
   if (order.isEmpty()) fail("Enter file names, one per line.")
   val byName = files.associateBy { it.name }
+  // Report names that do not match instead of merging a document with files missing.
+  val missing = order.filter { it !in byName }
+  if (missing.isNotEmpty()) fail("These names were not picked: ${missing.take(5).joinToString(", ")}")
   val picked = order.mapNotNull { byName[it] }
   if (picked.isEmpty()) fail("None of those names matched the picked files.")
   return merge(picked)
