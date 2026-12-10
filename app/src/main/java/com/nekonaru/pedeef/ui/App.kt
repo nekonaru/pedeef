@@ -67,14 +67,18 @@ object ViewerPayload {
   /** True when the payload is already stored in the file tree (Files tab, tools); false for incoming VIEW/SEND copies. */
   var persisted: Boolean = true
 
+  /** Size of the file as opened, kept when a password unlock replaces the bytes. */
+  var originalSize: Int = 0
+
   /** Bumped on every set or clear; observe with LaunchedEffect(ViewerPayload.version). */
   var version by androidx.compose.runtime.mutableIntStateOf(0)
     private set
 
-  fun set(bytes: ByteArray?, name: String, persisted: Boolean) {
+  fun set(bytes: ByteArray?, name: String, persisted: Boolean, keepSize: Boolean = false) {
     this.bytes = bytes
     this.name = name
     this.persisted = persisted
+    if (!keepSize || originalSize <= 0) originalSize = bytes?.size ?: 0
     this.version = version + 1
   }
 
@@ -82,6 +86,7 @@ object ViewerPayload {
     bytes = null
     persisted = true
     startPage = 0
+    originalSize = 0
     this.version = version + 1
   }
 }
@@ -143,6 +148,16 @@ fun App() {
     saveScope.launch { Settings.save(context, snapshot) }
   }
   val lockState: LockState = androidx.lifecycle.viewmodel.compose.viewModel()
+  // While the lock is on, keep the last page out of the recents thumbnail and screenshots.
+  val activity = context as? android.app.Activity
+  LaunchedEffect(settings.appLockEnabled) {
+    val window = activity?.window ?: return@LaunchedEffect
+    if (settings.appLockEnabled) {
+      window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    } else {
+      window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    }
+  }
   LaunchedEffect(settings.appLockEnabled) {
     // No PIN on this device (for example a backup restored the flag but not the PIN): never lock out.
     if (settings.appLockEnabled && !com.nekonaru.pedeef.data.AppLock.isConfigured(context)) {
@@ -206,8 +221,13 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
     // Launcher shortcut picked: go straight to the target screen, even if it was tapped while another
     // screen was open or while onboarding was still showing.
     val target = ShortcutRoute.target ?: return@LaunchedEffect
-    if (nav.currentDestination?.route == "shell" && settings.onboardingDone) {
+    if (settings.onboardingDone) {
       ShortcutRoute.consume()
+      if (nav.currentDestination?.route != "shell") {
+        // Leaving the viewer this way must also drop its payload, or it reopens on back.
+        if (nav.currentDestination?.route == "viewer") ViewerPayload.clear()
+        nav.popBackStack("shell", false)
+      }
       nav.navigate(target)
     }
   }
@@ -243,7 +263,8 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
         OnboardingScreen(
           onDone = { update { it.copy(onboardingDone = true) } },
           onLanguage = { lang -> update { it.copy(language = lang) } },
-          language = if (settings.language == "id") "id" else "en",
+          // The resolved language, so "system" on an Indonesian phone checks the Indonesian chip.
+          language = if (strings === Id) "id" else "en",
         )
         return@Box
       }

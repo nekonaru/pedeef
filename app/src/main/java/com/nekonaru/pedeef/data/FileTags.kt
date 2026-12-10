@@ -33,7 +33,7 @@ object FileTags {
     if (tag in next) next.remove(tag) else next.add(tag)
     map[path] = next.takeLast(8)
     save(context, map)
-    versionState.intValue++
+    synchronized(versionState) { versionState.intValue = versionState.intValue + 1 }
     return map[path]!!
   }
 
@@ -48,7 +48,7 @@ object FileTags {
       map[path] = next.takeLast(8)
     }
     save(context, map)
-    versionState.intValue++
+    synchronized(versionState) { versionState.intValue = versionState.intValue + 1 }
     return map
   }
 

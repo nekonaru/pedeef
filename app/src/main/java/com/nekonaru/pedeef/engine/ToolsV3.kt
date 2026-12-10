@@ -134,7 +134,7 @@ fun outlineFromText(bytes: ByteArray): ByteArray {
     val page = 1 + (i.toLong() * count / lines.size).toInt()
     "$page=${line.take(80)}"
   }.joinToString("\n")
-  return setBookmarks(bytes, spec)
+  return addBookmarks(bytes, spec)
 }
 
 fun addLink(bytes: ByteArray, pageNumber: Int, url: String): ByteArray = loadPdf(bytes).use { doc ->
@@ -214,6 +214,30 @@ fun removeSignatures(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
     }
     if (kept.size != annotations.size) page.setAnnotations(kept)
   }
+  // The AcroForm field and a certification permission entry outlive page annotations.
+  runCatching {
+    doc.documentCatalog.acroForm?.let { form ->
+      val sigs = form.fieldTree.filterIsInstance<com.tom_roush.pdfbox.pdmodel.interactive.form.PDSignatureField>().toList()
+      sigs.forEach { sig ->
+        runCatching {
+          val parent = sig.parent
+          if (parent == null) {
+            form.fields = form.fields.orEmpty() - sig
+          } else {
+            // A nested signature field must be detached from its parent's /Kids.
+            val kids = parent.cosObject.getCOSArray(com.tom_roush.pdfbox.cos.COSName.KIDS)
+            if (kids != null) {
+              val target = sig.cosObject
+              for (k in kids.size() - 1 downTo 0) if (kids.getObject(k) == target) kids.remove(k)
+            }
+          }
+        }
+      }
+      removed += sigs.size
+      form.fields = form.fields.orEmpty().filterNot { it is com.tom_roush.pdfbox.pdmodel.interactive.form.PDSignatureField }
+    }
+  }
+  if (removed > 0) doc.documentCatalog.cosObject.removeItem(com.tom_roush.pdfbox.cos.COSName.getPDFName("Perms"))
   if (removed == 0) fail("No signature field was found.")
   doc.bytes()
 }

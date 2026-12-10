@@ -184,14 +184,15 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     delay(3500L)
     controlsVisible = false
   }
-  val listState = rememberLazyListState()
+  // A new document must start at its own position, not the previous document's scroll index.
+  val listState = androidx.compose.runtime.key(payloadVersion) { rememberLazyListState() }
   fun scrollToPage(page: Int) {
     scope.launch { listState.animateScrollToItem(if (spread) page / 2 else page) }
   }
 
   var pagesSeen by remember(payloadVersion) { mutableStateOf(setOf<Int>()) }
   var rotations by remember(payloadVersion) { mutableStateOf(mapOf<Int, Int>()) }
-  val firstVisible by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex } }
+  val firstVisible by remember(listState) { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex } }
 
   val bytes = payload
   if (bytes == null) {
@@ -225,7 +226,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
           scope.launch(Dispatchers.Default) {
             val unlockedWithPw = unlockBytes(bytes, pw)
             withContext(Dispatchers.Main) {
-              if (unlockedWithPw == null) passwordError = s.passwordWrong else { payload = unlockedWithPw; com.nekonaru.pedeef.ui.ViewerPayload.set(unlockedWithPw, name, com.nekonaru.pedeef.ui.ViewerPayload.persisted) }
+              if (unlockedWithPw == null) passwordError = s.passwordWrong else { payload = unlockedWithPw; com.nekonaru.pedeef.ui.ViewerPayload.set(unlockedWithPw, name, com.nekonaru.pedeef.ui.ViewerPayload.persisted, keepSize = true) }
             }
           }
         },
@@ -248,6 +249,8 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   }
   val scheduledNight = nightScheduleEnabled && (if (nightStart <= nightEnd) hour in nightStart until nightEnd else hour >= nightStart || hour < nightEnd)
   var nightOverride by remember { mutableStateOf<Boolean?>(null) }
+  // A manual override only applies to the schedule window that was active when it was set.
+  LaunchedEffect(scheduledNight) { nightOverride = null }
   val effectiveNight = nightOverride ?: (nightMode || scheduledNight)
 
   var sessionFailed by remember(working) { mutableStateOf(false) }
@@ -263,7 +266,10 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
 
   // Resume reading: reopen at the page the user left off on, keyed by name and the on-disk size
   // (the original payload, not the decrypted copy, so password PDFs still match).
-  val resumeKey = remember(name, initialBytes) { name + "#" + (initialBytes?.size ?: working.size) }
+  // Size of the file as opened, kept across the unlock so password PDFs resume too.
+  val resumeKey = remember(name, payloadVersion) {
+    name + "#" + (com.nekonaru.pedeef.ui.ViewerPayload.originalSize.takeIf { it > 0 } ?: working.size)
+  }
   var readerBookmarks by remember(resumeKey) { mutableStateOf(emptyList<Int>()) }
   LaunchedEffect(resumeKey) {
     readerBookmarks = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.UserBookmarks.pages(context, resumeKey) }
@@ -325,21 +331,26 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     if (!showLinks) return@LaunchedEffect
     webLinks = emptyList()
     internalLinks = emptyList()
-    withContext(Dispatchers.Default) {
-      webLinks = runCatching { com.nekonaru.pedeef.engine.hyperlinksOf(working) }.getOrDefault(emptyList())
-      internalLinks = runCatching { com.nekonaru.pedeef.engine.internalLinksOf(working) }.getOrDefault(emptyList())
+    // Compute on the background thread, publish on Main: the only state-write pattern used here.
+    val computed = withContext(Dispatchers.Default) {
+      runCatching { com.nekonaru.pedeef.engine.hyperlinksOf(working) }.getOrDefault(emptyList()) to
+        runCatching { com.nekonaru.pedeef.engine.internalLinksOf(working) }.getOrDefault(emptyList())
     }
+    webLinks = computed.first
+    internalLinks = computed.second
   }
+  // One extraction per page, reused by later queries: typing does not reload the PDF text.
+  val pageTextCache = remember(session) { mutableMapOf<Int, String>() }
   LaunchedEffect(matches, matchIndex, session, query) {
     val m = matches ?: return@LaunchedEffect
     if (m.isEmpty()) { snippet = ""; return@LaunchedEffect }
     val page = m[matchIndex.coerceIn(0, m.lastIndex)]
-    val text = withContext(Dispatchers.Default) {
+    val text = pageTextCache[page] ?: withContext(Dispatchers.Default) {
       runCatching {
         val tmp = session?.tempFile ?: return@runCatching ""
         com.nekonaru.pedeef.engine.extractPageText(tmp, page)
       }.getOrDefault("")
-    }
+    }.also { pageTextCache[page] = it }
     val flat = text.replace(Regex("\\s+"), " ").trim()
     val at = flat.lowercase().indexOf(query.trim().lowercase())
     snippet = if (at < 0) flat.take(140) else flat.substring((at - 40).coerceAtLeast(0), (at + 100).coerceAtMost(flat.length))

@@ -153,7 +153,7 @@ fun addBookmarksFromSearch(bytes: ByteArray, phrase: String, cacheDir: java.io.F
   if (found.pages.isEmpty()) fail("That phrase was not found.")
   val clean = phrase.replace(Regex("[,;\\n\\r]"), " ").take(60)
   val spec = found.pages.joinToString("\n") { page -> "${page + 1}=$clean (p${page + 1})" }
-  return setBookmarks(bytes, spec)
+  return addBookmarks(bytes, spec)
 }
 
 fun removeAllBookmarks(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->

@@ -138,7 +138,13 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   }
 
   var currentDir by remember(root) { mutableStateOf(root) }
+  var queryInput by remember { mutableStateOf("") }
   var query by remember { mutableStateOf("") }
+  // Debounce: a tree walk per keystroke is wasted work on large folders.
+  LaunchedEffect(queryInput) {
+    kotlinx.coroutines.delay(250)
+    query = queryInput
+  }
   var refreshTick by remember { mutableStateOf(0) }
   var sort by remember { mutableStateOf("name") } // name | recent | size | extension
   var smart by remember { mutableStateOf("all") } // all | recent | starred | large | pdf | images
@@ -273,7 +279,8 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
         val ok = withContext(Dispatchers.IO) {
           runCatching {
             val out = context.contentResolver.openOutputStream(target) ?: return@runCatching false
-            out.use { stream -> stream.write(entry.file.readBytes()) }
+            // Stream instead of holding the whole file in memory.
+            out.use { stream -> entry.file.inputStream().use { input -> input.copyTo(stream) } }
             true
           }.getOrDefault(false)
         }
@@ -290,7 +297,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   ) { uri -> uri?.let { u -> exportTargetHolder?.let { entry -> exportCopy(entry, u) } } }
 
   fun openEntry(entry: FileEntry) {
-    if (entry.isDir) { currentDir = entry.file; query = ""; return }
+    if (entry.isDir) { currentDir = entry.file; query = ""; queryInput = ""; return }
     if (entry.name.endsWith(".pdf", true)) {
       busy = true
       scope.launch {
@@ -452,8 +459,8 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
           },
         )
         OutlinedTextField(
-          value = query,
-          onValueChange = { query = it },
+          value = queryInput,
+          onValueChange = { queryInput = it },
           placeholder = { Text(s.searchInFolder) },
           leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
           singleLine = true,
@@ -471,11 +478,20 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
           ).forEach { (key, label) ->
             FilterChip(selected = smart == key, onClick = { smart = key }, label = { Text(label) })
           }
+          // A tag filter is only set from the Tags dialog, so it needs a visible way out.
+          if (tagFilter.isNotEmpty()) {
+            FilterChip(
+              selected = true,
+              onClick = { tagFilter = "" },
+              label = { Text(tagFilter) },
+              trailingIcon = { Icon(Icons.Default.Close, contentDescription = s.cancel) },
+            )
+          }
         }
         if (savedSearches.isNotEmpty()) {
           Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             savedSearches.forEach { saved ->
-              FilterChip(selected = query == saved.query && smart == saved.filter, onClick = { query = saved.query; smart = saved.filter }, label = { Text(saved.name) })
+              FilterChip(selected = query == saved.query && smart == saved.filter, onClick = { query = saved.query; queryInput = saved.query; smart = saved.filter }, label = { Text(saved.name) })
             }
           }
         }
@@ -563,10 +579,11 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
             Box {
               IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = s.more) }
               DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(s.rename) }, leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }, onClick = { menu = false; renameTarget = entry; renameText = entry.name })
-                DropdownMenuItem(text = { Text(s.moveTo) }, leadingIcon = { Icon(Icons.Default.DriveFileMove, contentDescription = null) }, onClick = { menu = false; moveTarget = entry })
+                DropdownMenuItem(text = { Text(s.rename) }, leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }, onClick = { menu = false; renameError = null; renameTarget = entry; renameText = entry.name })
+                DropdownMenuItem(text = { Text(s.moveTo) }, leadingIcon = { Icon(Icons.Default.DriveFileMove, contentDescription = null) }, onClick = { menu = false; moveError = null; moveTarget = entry })
                 if (!entry.isDir) {
-                  if (entry.name.endsWith(".pdf", true)) {
+                  // "Hide previews" must hide the real preview, not only the icon.
+                  if (entry.name.endsWith(".pdf", true) && !hidePreview) {
                     DropdownMenuItem(text = { Text(s.preview) }, leadingIcon = { Icon(Icons.Default.Article, contentDescription = null) }, onClick = {
                       menu = false
                       previewTarget = entry
@@ -628,7 +645,8 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
           copyFolders.forEach { dir ->
-            TextButton(onClick = { copyTarget = dir }) { Text(dir.absolutePath.removePrefix(root.absolutePath)) }
+            // The root is the source location, so it cannot be the destination.
+            TextButton(onClick = { copyTarget = dir }, enabled = dir != root) { Text(dir.absolutePath.removePrefix(root.absolutePath)) }
           }
         }
       },
@@ -715,12 +733,15 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
 
   // Activity
   if (showActivity) {
+    // Disk stays off the composition: loaded once when the dialog opens.
+    val entries by androidx.compose.runtime.produceState(emptyList<com.nekonaru.pedeef.data.ActivityEntry>(), showActivity) {
+      if (showActivity) value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ActivityLog.load(context) }
+    }
     AlertDialog(
       onDismissRequest = { showActivity = false },
       title = { Text(s.fileActivity) },
       text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-          val entries = com.nekonaru.pedeef.data.ActivityLog.load(context)
           if (entries.isEmpty()) Text(s.filesEmpty)
           entries.take(50).forEach { entry ->
             Text("${entry.action}  -  ${entry.target}", style = MaterialTheme.typography.bodySmall)
@@ -799,7 +820,10 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
         Column {
           OutlinedTextField(value = tagInput, onValueChange = { tagInput = it.take(24) }, singleLine = true, label = { Text(s.addTag) })
           Text(s.tagColors, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-          com.nekonaru.pedeef.data.FileTags.allTags(context).forEach { tag ->
+          val allTags by androidx.compose.runtime.produceState(emptyList<String>(), showTags, com.nekonaru.pedeef.data.FileTags.version) {
+            value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.FileTags.allTags(context) }
+          }
+          allTags.forEach { tag ->
             Row(verticalAlignment = Alignment.CenterVertically) {
               val hex = tagColors[tag]
               val dot = runCatching { if (hex != null && hex.matches(Regex("[0-9a-fA-F]{6}"))) androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor("#$hex")) else null }.getOrNull()
@@ -827,7 +851,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
             com.nekonaru.pedeef.data.FileTags.addTo(context, paths, tag)
             withContext(Dispatchers.Main) { showMessage(s.done) }
           }
-        }) { Text(s.addTag) }
+        }, enabled = selected.isNotEmpty() && tagInput.isNotBlank()) { Text(s.addTag) }
       },
       dismissButton = { TextButton(onClick = { showTags = false }) { Text(s.cancel) } },
     )
@@ -842,7 +866,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       confirmButton = {
         TextButton(onClick = {
           val name = searchName.trim()
-          val currentQuery = query
+          val currentQuery = queryInput
           val currentFilter = smart
           searchName = ""
           showSaveSearch = false
@@ -904,12 +928,14 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
 
   // Recycle bin
   if (showBin) {
+    val binned by androidx.compose.runtime.produceState(emptyList<java.io.File>(), showBin, refreshTick) {
+      value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.RecycleBin.list(context) }
+    }
     AlertDialog(
       onDismissRequest = { showBin = false },
       title = { Text(s.recycleBin) },
       text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-          val binned = com.nekonaru.pedeef.data.RecycleBin.list(context)
           if (binned.isEmpty()) Text(s.filesEmpty)
           binned.forEach { file ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -1017,7 +1043,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
           }
         }) { Text(s.ok) }
       },
-      dismissButton = { TextButton(onClick = { renameTarget = null }) { Text(s.cancel) } },
+      dismissButton = { TextButton(onClick = { renameTarget = null; renameError = null }) { Text(s.cancel) } },
     )
   }
 

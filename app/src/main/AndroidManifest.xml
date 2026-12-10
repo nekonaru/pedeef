@@ -45,6 +45,18 @@
         <category android:name="android.intent.category.BROWSABLE" />
         <data android:mimeType="application/pdf" />
       </intent-filter>
+      <!-- Shared images go straight into the Images to PDF tool. -->
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="image/*" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="application/pdf" />
+      </intent-filter>
       <!-- Launcher shortcuts: scan, merge, fill & sign, organize. -->
       <intent-filter>
         <action android:name="com.nekonaru.pedeef.action.SCAN" />

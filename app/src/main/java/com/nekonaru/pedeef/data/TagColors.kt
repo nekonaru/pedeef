@@ -23,7 +23,7 @@ object TagColors {
     val next = load(context).toMutableMap()
     next[tag] = color
     runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }
-    versionState.intValue++
+    synchronized(versionState) { versionState.intValue = versionState.intValue + 1 }
     return next
   }
 }

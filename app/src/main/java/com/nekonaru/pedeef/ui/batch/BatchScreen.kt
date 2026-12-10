@@ -120,9 +120,10 @@ fun BatchScreen(onBack: () -> Unit) {
         }, modifier = Modifier.weight(1f)) { Text(s.resumeBatch, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         OutlinedButton(onClick = {
           scope.launch {
-            showUndo = withContext(Dispatchers.IO) { undoLastBatch(context) }
-            if (showUndo) showMessage(s.done) else showMessage(s.genericError)
-            batchState = com.nekonaru.pedeef.data.BatchStateData()
+            val ok = withContext(Dispatchers.IO) { undoLastBatch(context) }
+            showUndo = ok
+            // Only forget the resume point when the undo really happened.
+            if (ok) { batchState = com.nekonaru.pedeef.data.BatchStateData(); showMessage(s.done) } else showMessage(s.genericError)
           }
         }, modifier = Modifier.weight(1f)) { Text(s.undoBatch, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
       }
@@ -179,7 +180,7 @@ fun BatchScreen(onBack: () -> Unit) {
                 done = false
               } else {
                 done = true
-                com.nekonaru.pedeef.data.BatchState.clear(context)
+                withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.BatchState.clear(context) }
                 batchState = com.nekonaru.pedeef.data.BatchStateData()
               }
             } catch (_: Throwable) {

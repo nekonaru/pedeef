@@ -46,7 +46,9 @@ class MainActivity : ComponentActivity() {
     Pins.load(applicationContext)
     // Walks the tree and talks to the shortcut service; never on the main thread.
     scope.launch(kotlinx.coroutines.Dispatchers.IO) { com.nekonaru.pedeef.data.RecentShortcuts.refresh(applicationContext) }
-    consumeLaunchIntent(intent)
+    // A recreated activity must not reprocess the original intent (reopening a closed PDF,
+    // asking for the password again after rotation).
+    if (savedInstanceState == null) consumeLaunchIntent(intent)
     enableEdgeToEdge()
     setContent { App() }
   }
@@ -109,6 +111,8 @@ class MainActivity : ComponentActivity() {
         for (uri in uris) {
           if (total >= 200L * 1024 * 1024) break
           val bytes = readCapped(uri) ?: continue
+          // Check after the read too: one more full file would double the live memory.
+          if (total + bytes.size > 200L * 1024 * 1024) break
           total += bytes.size
           val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "image.jpg"
           files.add(name to bytes)

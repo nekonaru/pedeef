@@ -17,19 +17,34 @@ import java.security.MessageDigest
 fun stampImage(files: List<Named>, x: Float, y: Float, size: Float, opacity: Float): ByteArray {
   val pdf = files.firstOrNull { it.name.endsWith(".pdf", true) } ?: fail("Pick one PDF and one image.")
   val img = files.firstOrNull { !it.name.endsWith(".pdf", true) } ?: fail("Pick one PDF and one image.")
-  val bitmap = runCatching { BitmapFactory.decodeByteArray(img.bytes, 0, img.bytes.size) }.getOrNull() ?: fail("Could not decode the image.")
+  // Sampled decode: a camera photo or a hostile image must not be held at full resolution.
+  val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+  runCatching { BitmapFactory.decodeByteArray(img.bytes, 0, img.bytes.size, bounds) }
+  var sample = 1
+  val longest = maxOf(bounds.outWidth, bounds.outHeight)
+  while (longest / (sample * 2) >= 1600) sample *= 2
+  val bitmap = runCatching {
+    BitmapFactory.decodeByteArray(img.bytes, 0, img.bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+  }.getOrNull() ?: fail("Could not decode the image.")
   return loadPdf(pdf.bytes).use { doc ->
     val image = LosslessFactory.createFromImage(doc, bitmap)
     val ratio = bitmap.height.toFloat() / bitmap.width
     bitmap.recycle()
     for (page in doc.pages) {
       val cb = page.cropBox
+      val rot = ((page.rotation % 360) + 360) % 360
+      // Fractions refer to the page as displayed, so sizing uses the displayed dimensions.
+      val dw = if (rot % 180 != 0) cb.height else cb.width
+      val dh = if (rot % 180 != 0) cb.width else cb.height
       val wFrac = size.coerceIn(0.02f, 0.95f)
-      val hFrac = (wFrac * cb.width * ratio / cb.height).coerceAtMost(0.95f)
-      val at = placeOnPage(listOf(x, y, wFrac, hFrac), ((page.rotation % 360) + 360) % 360, cb.width, cb.height)
+      val hFrac = (wFrac * dw * ratio / dh).coerceAtMost(0.95f)
       doc.draw(page) {
         alpha(opacity.coerceIn(0.05f, 1f))
-        drawImage(image, cb.lowerLeftX + at.x, cb.lowerLeftY + at.y, at.w, at.h)
+        saveGraphicsState()
+        // Draw in the displayed frame: position, size and orientation all follow the viewer.
+        transform(displayedToStored(rot, cb.width, cb.height))
+        drawImage(image, x * dw, dh * (1 - y - hFrac), wFrac * dw, hFrac * dh)
+        restoreGraphicsState()
       }
     }
     doc.bytes()
@@ -95,6 +110,7 @@ fun replacePages(bytes: ByteArray, replacement: ByteArray, pages: String): ByteA
 /** Overlays the second PDF on top of the first, page for page. */
 fun overlayPdfs(baseBytes: ByteArray, overlayBytes: ByteArray): ByteArray = loadPdf(baseBytes).use { base ->
   loadPdf(overlayBytes).use { overlay ->
+    if (base.numberOfPages < 1 || overlay.numberOfPages < 1) fail("Both PDFs need at least one page.")
     PDDocument().use { out ->
       for (i in 0 until base.numberOfPages) {
         val cb = base.getPage(i).cropBox
@@ -109,20 +125,27 @@ fun overlayPdfs(baseBytes: ByteArray, overlayBytes: ByteArray): ByteArray = load
   }
 }
 
-/** Imposes pages two per sheet for a folded booklet. */
+/** Imposes pages in saddle-stitch order so a printed booklet folds and reads correctly. */
 fun makeBooklet(bytes: ByteArray): ByteArray = loadPdf(bytes).use { src ->
+  val n = src.numberOfPages
+  if (n < 1) fail("This document has no pages.")
   PDDocument().use { out ->
-    var i = 0
-    while (i < src.numberOfPages) {
-      val cb = src.getPage(i).cropBox
-      val sheet = PDPage(PDRectangle(cb.width * 2, cb.height)).also { out.addPage(it) }
-      val a = out.embedShown(src.getPage(i))
-      out.draw(sheet) { drawShown(a, 0f, 0f, 1f) }
-      if (i + 1 < src.numberOfPages) {
-        val b = out.embedShown(src.getPage(i + 1))
-        out.draw(sheet) { drawShown(b, cb.width, 0f, 1f) }
-      }
-      i += 2
+    val cb = src.getPage(0).cropBox
+    val padded = ((n + 3) / 4) * 4
+    fun sheetPage() = PDPage(PDRectangle(cb.width * 2, cb.height)).also { out.addPage(it) }
+    fun drawSlot(sheet: com.tom_roush.pdfbox.pdmodel.PDPage, pageNumber: Int, x: Float) {
+      if (pageNumber !in 1..n) return
+      val shown = out.embedShown(src.getPage(pageNumber - 1))
+      out.draw(sheet) { drawShown(shown, x, 0f, 1f) }
+    }
+    // Front: last, first. Back: second, second to last. Then inward.
+    for (sheet in 0 until padded / 4) {
+      val front = sheetPage()
+      drawSlot(front, padded - 2 * sheet, 0f)
+      drawSlot(front, 2 * sheet + 1, cb.width)
+      val back = sheetPage()
+      drawSlot(back, 2 * sheet + 2, 0f)
+      drawSlot(back, padded - 2 * sheet - 1, cb.width)
     }
     out.bytes()
   }
@@ -156,6 +179,7 @@ fun makePoster(bytes: ByteArray, cols: Int, rows: Int, overlapPt: Float = 12f): 
 fun insertBlankPages(bytes: ByteArray, after: Int, count: Int): ByteArray {
   if (count !in 1..50) fail("Choose between 1 and 50 blank pages.")
   return loadPdf(bytes).use { src ->
+    if (src.numberOfPages < 1) fail("This document has no pages.")
     // Clamp so a page number past the end still inserts at the end instead of silently doing nothing.
     val at = after.coerceIn(0, src.numberOfPages)
     PDDocument().use { out ->
@@ -201,10 +225,14 @@ fun borderPages(bytes: ByteArray, widthPt: Float): ByteArray = loadPdf(bytes).us
 fun batesNumber(bytes: ByteArray, prefix: String, start: Int): ByteArray = loadPdf(bytes).use { doc ->
   val font = PDType1Font.HELVETICA
   doc.pages.forEachIndexed { i, p ->
-    val label = (prefix.trim().ifEmpty { "" }) + (start + i).toString()
+    // The prefix is user text, so it goes through the same WinAnsi fold as every stamp.
+    val label = winAnsi(prefix.trim()) + (start + i).toString()
     val cb = p.cropBox
-    val at = placeOnPage(listOf(0.95f, 0.96f, 0f, 0.02f), ((p.rotation % 360) + 360) % 360, cb.width, cb.height)
-    doc.draw(p) { putText(font, 10f, label, cb.lowerLeftX + at.x - font.getStringWidth(label) / 1000f * 10f, cb.lowerLeftY + at.y, ((p.rotation % 360) + 360) % 360f) }
+    val rot = ((p.rotation % 360) + 360) % 360
+    val at = placeOnPage(listOf(0.95f, 0.96f, 0f, 0.02f), rot, cb.width, cb.height)
+    // Right alignment only makes sense along the unrotated text direction.
+    val shift = if (rot == 0) font.getStringWidth(label) / 1000f * 10f else 0f
+    doc.draw(p) { putText(font, 10f, label, cb.lowerLeftX + at.x - shift, cb.lowerLeftY + at.y, rot.toFloat()) }
   }
   doc.bytes()
 }
@@ -255,9 +283,33 @@ fun removeJavaScript(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
   cat.removeItem(COSName.getPDFName("OpenAction"))
   cat.removeItem(COSName.getPDFName("AA"))
   runCatching { doc.documentCatalog.names }.getOrNull()?.cosObject?.removeItem(COSName.getPDFName("JavaScript"))
-  for (page in doc.pages) for (a in page.annotations) {
-    a.cosObject.removeItem(COSName.getPDFName("A"))
-    a.cosObject.removeItem(COSName.getPDFName("AA"))
+  for (page in doc.pages) {
+    // Page-level additional actions carry scripts too.
+    page.cosObject.removeItem(COSName.getPDFName("AA"))
+    for (a in page.annotations) {
+      a.cosObject.removeItem(COSName.getPDFName("A"))
+      a.cosObject.removeItem(COSName.getPDFName("AA"))
+    }
+  }
+  // Form fields have their own /A and /AA entries.
+  runCatching {
+    doc.documentCatalog.acroForm?.fieldTree?.forEach { field ->
+      field.cosObject.removeItem(COSName.getPDFName("AA"))
+      field.cosObject.removeItem(COSName.getPDFName("A"))
+    }
+  }
+  // Bookmark actions run scripts too: strip /A and /AA from every outline item, depth first.
+  runCatching {
+    val stack = ArrayDeque<com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem>()
+    doc.documentCatalog.documentOutline?.firstChild?.let { stack.add(it) }
+    var guard = 0
+    while (stack.isNotEmpty() && guard++ < 10_000) {
+      val item = stack.removeLast()
+      item.cosObject.removeItem(COSName.getPDFName("A"))
+      item.cosObject.removeItem(COSName.getPDFName("AA"))
+      item.firstChild?.let { stack.add(it) }
+      item.nextSibling?.let { stack.add(it) }
+    }
   }
   doc.bytes()
 }

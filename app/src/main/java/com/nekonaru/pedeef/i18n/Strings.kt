@@ -331,9 +331,12 @@ class Strings(private val map: Map<String, String>) {
   val noSignatures: String get() = map["noSignatures"]!!
   val saveSignature: String get() = map["saveSignature"]!!
   val signatureName: String get() = map["signatureName"]!!
+
+  val enterPin: String get() = map["enterPin"]!!
 }
 
 val En = Strings(mapOf(
+  "enterPin" to "Enter PIN",
   "readingList" to "Reading list",
   "recentOutputs" to "Recent results",
   "coachTip" to "Tip: long press options to see examples, and use the overflow menu for more actions.",
@@ -657,6 +660,7 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "enterPin" to "Masukkan PIN",
   "readingList" to "Daftar bacaan",
   "recentOutputs" to "Hasil terbaru",
   "coachTip" to "Tip: opsi bisa diketuk untuk contoh, dan menu titik tiga berisi aksi lain.",
