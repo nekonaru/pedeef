@@ -214,6 +214,16 @@ fun removeSignatures(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
     }
     if (kept.size != annotations.size) page.setAnnotations(kept)
   }
+  // The AcroForm field and a certification permission entry outlive page annotations.
+  runCatching {
+    doc.documentCatalog.acroForm?.let { form ->
+      val fields = form.fields.orEmpty()
+      val kept = fields.filterNot { it is com.tom_roush.pdfbox.pdmodel.interactive.form.PDSignatureField }
+      removed += fields.size - kept.size
+      form.fields = kept
+    }
+  }
+  if (removed > 0) doc.documentCatalog.cosObject.removeItem(com.tom_roush.pdfbox.cos.COSName.getPDFName("Perms"))
   if (removed == 0) fail("No signature field was found.")
   doc.bytes()
 }

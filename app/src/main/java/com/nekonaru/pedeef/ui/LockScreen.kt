@@ -35,6 +35,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
   val context = androidx.compose.ui.platform.LocalContext.current
   var pin by remember { mutableStateOf("") }
   var error by remember { mutableStateOf("") }
+  var checking by remember { mutableStateOf(false) }
   val scope = androidx.compose.runtime.rememberCoroutineScope()
 
   Column(
@@ -51,20 +52,23 @@ fun LockScreen(onUnlocked: () -> Unit) {
       singleLine = true,
       visualTransformation = PasswordVisualTransformation(),
       keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-      label = { Text(s.setPin) },
+      label = { Text(s.enterPin) },
       supportingText = { Text(if (error.isNotEmpty()) error else s.pinDigits) },
       isError = error.isNotEmpty(),
       modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
     )
     Button(
       onClick = {
+        if (checking) return@Button
+        checking = true
         scope.launch {
           val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { AppLock.verify(context, pin) }
+          checking = false
           if (ok) onUnlocked() else error = s.pinWrong
         }
       },
       modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-      enabled = pin.length in 4..8,
+      enabled = pin.length in 4..8 && !checking,
     ) { Text(s.open) }
   }
 }

@@ -46,7 +46,9 @@ class MainActivity : ComponentActivity() {
     Pins.load(applicationContext)
     // Walks the tree and talks to the shortcut service; never on the main thread.
     scope.launch(kotlinx.coroutines.Dispatchers.IO) { com.nekonaru.pedeef.data.RecentShortcuts.refresh(applicationContext) }
-    consumeLaunchIntent(intent)
+    // A recreated activity must not reprocess the original intent (reopening a closed PDF,
+    // asking for the password again after rotation).
+    if (savedInstanceState == null) consumeLaunchIntent(intent)
     enableEdgeToEdge()
     setContent { App() }
   }

@@ -116,6 +116,7 @@ fun replacePages(bytes: ByteArray, replacement: ByteArray, pages: String): ByteA
 /** Overlays the second PDF on top of the first, page for page. */
 fun overlayPdfs(baseBytes: ByteArray, overlayBytes: ByteArray): ByteArray = loadPdf(baseBytes).use { base ->
   loadPdf(overlayBytes).use { overlay ->
+    if (base.numberOfPages < 1 || overlay.numberOfPages < 1) fail("Both PDFs need at least one page.")
     PDDocument().use { out ->
       for (i in 0 until base.numberOfPages) {
         val cb = base.getPage(i).cropBox
@@ -130,20 +131,27 @@ fun overlayPdfs(baseBytes: ByteArray, overlayBytes: ByteArray): ByteArray = load
   }
 }
 
-/** Imposes pages two per sheet for a folded booklet. */
+/** Imposes pages in saddle-stitch order so a printed booklet folds and reads correctly. */
 fun makeBooklet(bytes: ByteArray): ByteArray = loadPdf(bytes).use { src ->
+  val n = src.numberOfPages
+  if (n < 1) fail("This document has no pages.")
   PDDocument().use { out ->
-    var i = 0
-    while (i < src.numberOfPages) {
-      val cb = src.getPage(i).cropBox
-      val sheet = PDPage(PDRectangle(cb.width * 2, cb.height)).also { out.addPage(it) }
-      val a = out.embedShown(src.getPage(i))
-      out.draw(sheet) { drawShown(a, 0f, 0f, 1f) }
-      if (i + 1 < src.numberOfPages) {
-        val b = out.embedShown(src.getPage(i + 1))
-        out.draw(sheet) { drawShown(b, cb.width, 0f, 1f) }
-      }
-      i += 2
+    val cb = src.getPage(0).cropBox
+    val padded = ((n + 3) / 4) * 4
+    fun sheetPage() = PDPage(PDRectangle(cb.width * 2, cb.height)).also { out.addPage(it) }
+    fun drawSlot(sheet: com.tom_roush.pdfbox.pdmodel.PDPage, pageNumber: Int, x: Float) {
+      if (pageNumber !in 1..n) return
+      val shown = out.embedShown(src.getPage(pageNumber - 1))
+      out.draw(sheet) { drawShown(shown, x, 0f, 1f) }
+    }
+    // Front: last, first. Back: second, second to last. Then inward.
+    for (sheet in 0 until padded / 4) {
+      val front = sheetPage()
+      drawSlot(front, padded - 2 * sheet, 0f)
+      drawSlot(front, 2 * sheet + 1, cb.width)
+      val back = sheetPage()
+      drawSlot(back, 2 * sheet + 2, 0f)
+      drawSlot(back, padded - 2 * sheet - 1, cb.width)
     }
     out.bytes()
   }
@@ -177,6 +185,7 @@ fun makePoster(bytes: ByteArray, cols: Int, rows: Int, overlapPt: Float = 12f): 
 fun insertBlankPages(bytes: ByteArray, after: Int, count: Int): ByteArray {
   if (count !in 1..50) fail("Choose between 1 and 50 blank pages.")
   return loadPdf(bytes).use { src ->
+    if (src.numberOfPages < 1) fail("This document has no pages.")
     // Clamp so a page number past the end still inserts at the end instead of silently doing nothing.
     val at = after.coerceIn(0, src.numberOfPages)
     PDDocument().use { out ->
@@ -222,10 +231,14 @@ fun borderPages(bytes: ByteArray, widthPt: Float): ByteArray = loadPdf(bytes).us
 fun batesNumber(bytes: ByteArray, prefix: String, start: Int): ByteArray = loadPdf(bytes).use { doc ->
   val font = PDType1Font.HELVETICA
   doc.pages.forEachIndexed { i, p ->
-    val label = (prefix.trim().ifEmpty { "" }) + (start + i).toString()
+    // The prefix is user text, so it goes through the same WinAnsi fold as every stamp.
+    val label = winAnsi(prefix.trim()) + (start + i).toString()
     val cb = p.cropBox
-    val at = placeOnPage(listOf(0.95f, 0.96f, 0f, 0.02f), ((p.rotation % 360) + 360) % 360, cb.width, cb.height)
-    doc.draw(p) { putText(font, 10f, label, cb.lowerLeftX + at.x - font.getStringWidth(label) / 1000f * 10f, cb.lowerLeftY + at.y, ((p.rotation % 360) + 360) % 360f) }
+    val rot = ((p.rotation % 360) + 360) % 360
+    val at = placeOnPage(listOf(0.95f, 0.96f, 0f, 0.02f), rot, cb.width, cb.height)
+    // Right alignment only makes sense along the unrotated text direction.
+    val shift = if (rot == 0) font.getStringWidth(label) / 1000f * 10f else 0f
+    doc.draw(p) { putText(font, 10f, label, cb.lowerLeftX + at.x - shift, cb.lowerLeftY + at.y, rot.toFloat()) }
   }
   doc.bytes()
 }

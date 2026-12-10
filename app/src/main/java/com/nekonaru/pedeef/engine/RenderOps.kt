@@ -120,6 +120,7 @@ fun pdfToJpegs(bytes: ByteArray, cacheDir: File, maxWidth: Int = 2400, quality: 
   pfd.use { fd ->
     PdfRenderer(fd).use { r ->
       val n = r.pageCount
+      if (n == 0) fail("This document has no pages.")
       if (n == 1) {
         return@withTempPdf listOf(Output("page-1", renderPageJpeg(tmp.path, 0, maxWidth, quality), ext = "jpg"))
       }

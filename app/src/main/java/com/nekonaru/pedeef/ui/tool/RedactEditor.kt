@@ -100,7 +100,9 @@ fun RedactEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opts)
         .fillMaxWidth()
         .aspectRatio(ratio)
         .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-        .pointerInput(page) {
+        // Keyed on the boxes too: otherwise the drag handler keeps an old snapshot and
+        // every new box erases the previous ones.
+        .pointerInput(page, boxes, pageBoxes) {
           detectDragGestures(
             onDragStart = { dragStart = it; dragEnd = it },
             onDrag = { change, _ -> dragEnd = change.position },

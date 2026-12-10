@@ -26,8 +26,8 @@ object Pins {
         val tmp = File(file.parentFile, file.name + ".tmp")
         tmp.writeText(ids.joinToString("\n"))
         if (!tmp.renameTo(file)) {
-          file.delete()
-          check(tmp.renameTo(file)) { "Could not save pins." }
+          // Keep the old file: losing the new order is better than losing all pins.
+          tmp.delete()
         }
       }
     }

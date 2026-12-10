@@ -145,10 +145,15 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
   val indonesian = s === Id
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
-  val storageRoot = remember { PublicFiles.root(context) }
+  var storageRoot by remember { mutableStateOf(PublicFiles.root(context)) }
   val privateFallback = remember { FilesStore.root(context) }
   val infoRoot = storageRoot ?: privateFallback
   var refresh by remember { mutableStateOf(0) }
+  // The user may grant access in the system screen and come back: recompute on resume.
+  androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+    storageRoot = PublicFiles.root(context)
+    refresh++
+  }
   var showClear by remember { mutableStateOf(false) }
   var showPrivacy by remember { mutableStateOf(false) }
   var showLicenses by remember { mutableStateOf(false) }

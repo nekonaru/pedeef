@@ -61,6 +61,7 @@ import com.nekonaru.pedeef.tools.Opts
 import com.nekonaru.pedeef.tools.put
 
 import com.nekonaru.pedeef.ui.kit.rememberPdfSession
+import com.nekonaru.pedeef.engine.readCapped
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.verticalScroll
@@ -122,9 +123,17 @@ fun FillSignEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
   val picturePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
     if (uri == null) return@rememberLauncherForActivityResult
     pickerScope.launch {
-      // Decode off the main thread: a camera photo is tens of megabytes.
+      // Decode off the main thread, sampled: a camera photo is tens of megapixels.
       val b = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+        val data = context.contentResolver.openInputStream(uri)?.use {
+          it.readCapped(100L * 1024 * 1024)
+        } ?: return@withContext null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
+        val longest = maxOf(bounds.outWidth, bounds.outHeight)
+        var sample = 1
+        while (longest / (sample * 2) >= 1600) sample *= 2
+        BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = sample })
       }
       if (b != null) {
         pendingImage = b

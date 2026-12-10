@@ -73,14 +73,16 @@ private fun pick(src: PDDocument, indices: List<Int>): ByteArray = PDDocument().
 }
 
 fun merge(files: List<Named>): ByteArray {
-  val sources = files.map { loadPdf(it.bytes) }
+  // Load inside the guard: a corrupt later file would otherwise leak the earlier documents.
+  val sources = ArrayList<PDDocument>()
   try {
+    for (f in files) sources.add(loadPdf(f.bytes))
     return PDDocument().use { out ->
       for (src in sources) for (p in src.pages) out.adopt(p)
       out.bytes()
     }
   } finally {
-    sources.forEach { it.close() }
+    sources.forEach { runCatching { it.close() } }
   }
 }
 
@@ -323,7 +325,8 @@ fun splitBySize(bytes: ByteArray, maxMB: String): List<Named> {
     }
     last?.let { parts.add(it) }
 
-    parts.mapIndexed { k, b -> Named("part-${k + 1}", b) }
+    // A single oversized page cannot be split further; say so in the name instead of pretending.
+    parts.mapIndexed { k, b -> Named("part-${k + 1}" + (if (b.size > limit) "-over-limit" else ""), b) }
   }
 }
 
@@ -528,16 +531,23 @@ fun watermark(bytes: ByteArray, typed: String, opacity: Float, scale: Float): By
       val cb = p.cropBox
       val width = cb.width
       val height = cb.height
-      val l = watermarkLayout(text, width, height, scale)
-      val csAngle = cos(l.angle)
-      val sn = sin(l.angle)
+      val rot = p.rot
+      // Lay the watermark out on the page as displayed, then turn it with the page.
+      val dw = if (rot % 180 != 0) height else width
+      val dh = if (rot % 180 != 0) width else height
+      val l = watermarkLayout(text, dw, dh, scale)
+      val theta = (l.angle + Math.toRadians(rot.toDouble())).toFloat()
+      val csAngle = cos(theta)
+      val sn = sin(theta)
       val up = l.size * 0.35f
+      val cx = cb.lowerLeftX + width / 2
+      val cy = cb.lowerLeftY + height / 2
       doc.draw(p) {
         alpha(opacity)
         setNonStrokingColor(0.82f, 0.27f, 0.17f)
         putText(
-          font, l.size, text, cb.lowerLeftX + width / 2 - csAngle * l.textWidth / 2 + sn * up,
-          cb.lowerLeftY + height / 2 - sn * l.textWidth / 2 - csAngle * up, (l.angle * 180 / PI).toFloat(),
+          font, l.size, text, cx - csAngle * l.textWidth / 2 + sn * up,
+          cy - sn * l.textWidth / 2 - csAngle * up, (theta * 180 / PI).toFloat(),
         )
       }
     }
