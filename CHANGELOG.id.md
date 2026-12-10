@@ -2,6 +2,36 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v10.0.0
+
+Rilis mayor: 31 alat PDF tambahan, pencarian di dalam dokumen, daftar bacaan, dan manajer tanda tangan.
+
+### Fitur baru
+
+- **31 alat baru.** Laporan field form, isi form dari JSON, ratakan dan hapus form, ekspor, impor, ratakan, dan hapus anotasi per jenis, info dan ratakan tanda tangan, bahasa dokumen, preferensi viewer, tampilan awal, versi PDF, hapus thumbnail, optimalkan untuk dibagikan, media dan crop box, bleed marks, margin cermin, laporan rasio halaman, bookmark dari pencarian, ekspor dan impor bookmark JSON, CSV, JSON, dan Markdown ke PDF, frekuensi kata, checksum halaman, dan laporan font tertanam. Katalog kini 187 alat.
+- **Cari di dalam dokumen.** Indeks teks lokal memungkinkan Files menemukan frasa di seluruh PDF dan langsung ke halaman yang tepat.
+- **Daftar bacaan.** Antre dokumen dari Files dan lanjutkan dari Home.
+- **Manajer tanda tangan.** Simpan beberapa tanda tangan bernama dan pilih salah satunya di Isi dan Tanda Tangan.
+- **Hasil terbaru.** Home menampilkan hasil alat terakhir dan bisa membukanya lagi.
+- **Personalisasi Home.** Pilih dua atau tiga kolom grid dan sembunyikan seksi yang tidak dipakai.
+- **Tip singkat.** Petunjuk sekali pakai yang bisa ditutup.
+
+### Peningkatan
+
+- **Viewer:** bisa dibuka di halaman tertentu dan menyimpan posisi saat keluar.
+- **Render:** teks halaman dan pencarian memakai sesi render yang terbuka, dan halaman tetangga dirender lebih dulu.
+- **Memori:** cache render mengikuti kelas memori perangkat.
+- **Penyimpanan:** setiap store JSON lokal ditulis secara atomik.
+
+### Perbaikan bug
+
+- **Ratakan:** anotasi yang tidak bisa digambar tetap dipertahankan, tidak dihapus diam-diam.
+- **Bleed marks:** tanda tumbuh keluar dari trim dan kotak halaman tetap konsisten.
+- **Impor bookmark:** baris rusak dilewati, bukan menggagalkan seluruh impor.
+- **Daftar bacaan:** entri terbaru dipertahankan saat daftar penuh.
+- **Tabel CSV:** dirender dengan font monospace agar kolom sejajar.
+- **Form:** nilai checkbox seperti Yes dihormati, dan hanya field yang benar-benar diisi yang dihitung diterapkan.
+
 ## v9.0.0
 
 Rilis audit mendalam kedua: fitur yang ada diperdalam dan semua penyimpanan lokal kini aman dari crash.
