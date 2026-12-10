@@ -2,6 +2,27 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v12.0.0
+
+Rilis mayor: 30 alat PDF tambahan, lembar info dokumen, tema latar baca, dan run bar yang menetap.
+
+### Fitur baru
+
+- **30 alat baru.** Teks di halaman, cap gambar di satu halaman, penulis dan geser anotasi, cek aksesibilitas, halaman ke gambar, putar ke portrait, hapus header dan footer, laporan halaman berwarna, ZIP thumbnail, gabung dengan bookmark, ekstrak bagian bookmark, laporan kedalaman, ratakan dan cari, metadata JSON masuk dan keluar, judul dari nama file, bandingkan metadata, tanggal dokumen, grid gambar dan halaman berdampingan, gambar ke halaman, ZIP gambar ke bab, persiapan cetak, tanda registrasi, trim box, imposisi kartu, dan watermark gambar. Katalog kini 217 alat.
+- **Info dokumen.** Lembar di viewer berisi jumlah halaman, ukuran, judul, penulis, produsen, dan enkripsi.
+- **Latar baca.** Putih, kertas, atau gelap di belakang halaman, dipilih di Pengaturan.
+
+### Peningkatan
+
+- **Run bar menetap.** Aksi utama selalu terjangkau saat opsi digulir.
+- **Petunjuk langkah.** Alat kompleks menunjukkan posisimu: pilih, sesuaikan, hasil.
+
+### Perbaikan bug
+
+- **Penulisan bookmark:** judul yang ditambahkan dibersihkan, sehingga tidak bisa menyisipkan bookmark tambahan.
+- **ZIP bab:** gambar dimasukkan satu per satu, sehingga ZIP berisi banyak gambar tidak menghabiskan memori.
+- **Impor metadata:** nilai dibatasi dan tanggal harus tanggal kalender yang nyata.
+
 ## v11.0.0
 
 Rilis perbaikan bug dari perburuan dua arah di engine dan UI. Tidak ada alat baru.
