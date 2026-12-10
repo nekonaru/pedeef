@@ -2,6 +2,26 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v11.0.0
+
+Bug-fix release from a two-front hunt across the engine and the UI. No new tools.
+
+### Improvements
+
+- **Redaction and markup:** phrase redaction fails instead of saving an unchanged PDF, regex redaction maps rotated pages correctly, and underline or strike never draw without a box.
+- **Bookmarks:** "add bookmark" tools append to the existing outline, and nested outlines are read fully.
+- **Engine:** headers are drawn at the top, small encrypted files are detected, AutoTrim and long-image tools cap the long side before allocating, attachments are read with a budget and report skips, saving is atomic and serialized, and image stamps, watermarks and Bates numbers are rotation-correct.
+- **Data:** every local JSON store writes atomically, tag and bookmark maps are capped, and pins survive a failed rename.
+- **UI:** redaction drag keeps earlier boxes, a new document resets the viewer, launch intents are consumed once, the tag filter has a clear chip, the lock screen has a busy state, and file dialogs load data off the main thread.
+
+### Bug fixes
+
+- **Remove JavaScript:** page-level, field-level and bookmark scripts are removed too.
+- **Remove signature:** form fields and /Perms are cleared, so the signature no longer survives.
+- **Rotation:** the 180-degree mapping is corrected, so headers, stamps, numbers and highlights land on the right spot.
+- **Secure window:** the recents thumbnail and screenshots are blocked while the app lock is on.
+- **Search:** the Files query is debounced, and a merge with unknown file names reports them instead of dropping files.
+
 ## v10.1.0
 
 Third audit round: correctness fixes, smoother rendering and fewer main-thread stalls, with no new tools.

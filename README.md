@@ -185,6 +185,8 @@ It is an original reimplementation of the open-source PDF Tools app (MIT, (c) 20
 | **Reactive Lists** | Home and Files refresh themselves when files or usage change. |
 | **Viewer Toolbox** | Select page text, open web links, swipe between pages and rotate a page. |
 | **Memory Aware** | The page cache follows the device memory class, with idle prefetching. |
+| **Rotation Correct** | Stamps, headers, numbers and highlights land right on rotated pages. |
+| **Secure Window** | Recents thumbnails and screenshots are blocked while the app lock is on. |
 | **Continue Reading** | Home reopens the last document at the page where you stopped. |
 | **Undo & Preview** | Undo a delete from the Snackbar and preview a file before opening it. |
 | **Crash-Safe Stores** | Every local setting, tag and bookmark is written atomically. |
@@ -225,7 +227,7 @@ It is an original reimplementation of the open-source PDF Tools app (MIT, (c) 20
 ### Option A: Download the APK (easiest)
 
 1. Open the [latest release](https://github.com/nekonaru/pedeef/releases/latest).
-2. Download `pedeef-10.1.0.apk` (signed with the app's built-in debug key).
+2. Download `pedeef-11.0.0.apk` (signed with the app's built-in debug key).
 3. Tap the file to install. If Android warns about unknown sources, allow installing from your browser or file manager.
 4. Open Pedeef. On first use of the Files tab, allow the file access it asks for so your files land in Download/Pedeef.
 
@@ -364,7 +366,7 @@ pedeef/
 | Check | Requirement |
 |-------|-------------|
 | Kotlin compile | Zero errors |
-| Unit tests | All pass (89 tests) |
+| Unit tests | All pass (90 tests) |
 | Debug APK | Builds successfully |
 | Lint | Zero errors |
 | Secret scan | gitleaks reports zero findings |
