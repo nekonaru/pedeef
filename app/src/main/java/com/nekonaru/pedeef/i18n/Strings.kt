@@ -339,9 +339,20 @@ class Strings(private val map: Map<String, String>) {
   val themeWhite: String get() = map["themeWhite"]!!
   val themePaper: String get() = map["themePaper"]!!
   val searchSettings: String get() = map["searchSettings"]!!
+
+  val infoTitle: String get() = map["infoTitle"]!!
+  val infoAuthor: String get() = map["infoAuthor"]!!
+  val infoProducer: String get() = map["infoProducer"]!!
+  val infoEncrypted: String get() = map["infoEncrypted"]!!
+  val infoSize: String get() = map["infoSize"]!!
 }
 
 val En = Strings(mapOf(
+  "infoTitle" to "Title",
+  "infoAuthor" to "Author",
+  "infoProducer" to "Producer",
+  "infoEncrypted" to "Encrypted",
+  "infoSize" to "Size",
   "documentInfo" to "Document info",
   "readerTheme" to "Reading background",
   "themeWhite" to "White",
@@ -671,6 +682,11 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "infoTitle" to "Judul",
+  "infoAuthor" to "Penulis",
+  "infoProducer" to "Produsen",
+  "infoEncrypted" to "Terenkripsi",
+  "infoSize" to "Ukuran",
   "documentInfo" to "Info dokumen",
   "readerTheme" to "Latar baca",
   "themeWhite" to "Putih",

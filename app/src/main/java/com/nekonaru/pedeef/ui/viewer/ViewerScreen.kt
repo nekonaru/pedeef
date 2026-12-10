@@ -296,11 +296,11 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
           listOf(
             name,
             "${s.pageName}: ${d.numberOfPages}",
-            "Size: ${com.nekonaru.pedeef.ui.kit.fmtSize(working.size.toLong())}",
-            "Title: ${info.title ?: "-"}",
-            "Author: ${info.author ?: "-"}",
-            "Producer: ${info.producer ?: "-"}",
-            "Encrypted: ${mentionsEncrypt(working)}",
+            "${s.infoSize}: ${com.nekonaru.pedeef.ui.kit.fmtSize(working.size.toLong())}",
+            "${s.infoTitle}: ${info.title ?: "-"}",
+            "${s.infoAuthor}: ${info.author ?: "-"}",
+            "${s.infoProducer}: ${info.producer ?: "-"}",
+            "${s.infoEncrypted}: ${mentionsEncrypt(working)}",
           ).joinToString("\n")
         }
       }.getOrDefault(name)

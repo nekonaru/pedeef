@@ -42,7 +42,7 @@ fun stampImage(files: List<Named>, x: Float, y: Float, size: Float, opacity: Flo
         alpha(opacity.coerceIn(0.05f, 1f))
         saveGraphicsState()
         // Draw in the displayed frame: position, size and orientation all follow the viewer.
-        transform(displayedToStored(rot, cb.width, cb.height))
+        displayedFrame(rot, cb)
         drawImage(image, x * dw, dh * (1 - y - hFrac), wFrac * dw, hFrac * dh)
         restoreGraphicsState()
       }

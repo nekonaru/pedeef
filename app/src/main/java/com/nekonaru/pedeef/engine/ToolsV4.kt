@@ -137,7 +137,7 @@ private fun drawPhraseLines(bytes: ByteArray, phrase: String, cacheDir: File, st
         if (strike) stream.setStrokingColor(1f, 0f, 0f) else stream.setStrokingColor(0f, 0f, 1f)
         stream.setLineWidth(1.2f)
         stream.saveGraphicsState()
-        stream.transform(displayedToStored(rot, cb.width, cb.height))
+        stream.displayedFrame(rot, cb)
         for (r in rects) {
           val x1 = r.left * dw
           val x2 = r.right * dw

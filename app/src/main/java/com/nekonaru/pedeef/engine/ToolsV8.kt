@@ -29,7 +29,7 @@ fun addPageText(bytes: ByteArray, pageNumber: Int, body: String, x: Int, y: Int,
   val dh = if (rot % 180 != 0) cb.width else cb.height
   doc.draw(page) {
     saveGraphicsState()
-    transform(displayedToStored(rot, cb.width, cb.height))
+    displayedFrame(rot, cb)
     setNonStrokingColor(0.1f, 0.1f, 0.1f)
     putText(
       com.tom_roush.pdfbox.pdmodel.font.PDType1Font.HELVETICA,
@@ -69,7 +69,7 @@ fun addPageImageStamp(files: List<Named>, pageNumber: Int, x: Float, y: Float, s
     bitmap.recycle()
     doc.draw(page) {
       saveGraphicsState()
-      transform(displayedToStored(rot, cb.width, cb.height))
+      displayedFrame(rot, cb)
       drawImage(image, x.coerceIn(0f, 1f) * dw, dh * (1 - y.coerceIn(0f, 1f) - hFrac), wFrac * dw, hFrac * dh)
       restoreGraphicsState()
     }
@@ -82,6 +82,8 @@ fun setAnnotationAuthor(bytes: ByteArray, author: String): ByteArray = loadPdf(b
   var changed = 0
   for (i in 0 until doc.numberOfPages) {
     doc.getPage(i).annotations?.toList().orEmpty().forEach { a ->
+      // On widgets /T is the form field name: renaming them would break the form.
+      if (a is com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget) return@forEach
       runCatching {
         a.cosObject.setString(COSName.T, author.take(80))
         changed++
@@ -99,13 +101,25 @@ fun moveAnnotations(bytes: ByteArray, dx: Float, dy: Float): ByteArray = loadPdf
     val cb = page.cropBox
     page.annotations?.toList().orEmpty().forEach { a ->
       runCatching {
+        val shiftX = dx * cb.width
+        val shiftY = dy * cb.height
         val r = a.rectangle
         a.rectangle = PDRectangle(
-          (r.lowerLeftX + dx * cb.width).coerceIn(0f, cb.width),
-          (r.lowerLeftY + dy * cb.height).coerceIn(0f, cb.height),
+          (r.lowerLeftX + shiftX).coerceIn(0f, cb.width),
+          (r.lowerLeftY + shiftY).coerceIn(0f, cb.height),
           r.width,
           r.height,
         )
+        // Markup annotations draw from /QuadPoints, not /Rect: shift them too.
+        val quads = a.cosObject.getCOSArray(COSName.QUADPOINTS)
+        if (quads != null) {
+          for (k in 0 until quads.size()) {
+            val item = quads.get(k)
+            if (item is com.tom_roush.pdfbox.cos.COSNumber) {
+              quads.set(k, com.tom_roush.pdfbox.cos.COSFloat(item.floatValue() + if (k % 2 == 0) shiftX else shiftY))
+            }
+          }
+        }
         changed++
       }
     }
@@ -125,9 +139,23 @@ fun accessibilityCheck(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc -
       res?.xObjectNames?.count { name -> res.getXObject(name) is com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject } ?: 0
     }.getOrDefault(0)
   }
-  val altTexts = (0 until doc.numberOfPages).sumOf { i ->
-    runCatching { doc.getPage(i).cosObject.getCOSArray(COSName.getPDFName("StructParents"))?.size() ?: 0 }.getOrDefault(0)
-  }
+  // Count /Alt entries in the structure tree; /StructParents is a plain integer, not an array.
+  val altTexts = runCatching {
+    val visited = HashSet<com.tom_roush.pdfbox.cos.COSBase>()
+    fun walk(node: com.tom_roush.pdfbox.cos.COSBase?, depth: Int): Int {
+      if (node == null || depth > 10 || !visited.add(node)) return 0
+      val dict = node as? com.tom_roush.pdfbox.cos.COSDictionary ?: return 0
+      var total = if (dict.containsKey(COSName.getPDFName("Alt"))) 1 else 0
+      for (key in dict.keySet()) {
+        when (val value = dict.getDictionaryObject(key)) {
+          is com.tom_roush.pdfbox.cos.COSDictionary -> total += walk(value, depth + 1)
+          is com.tom_roush.pdfbox.cos.COSArray -> for (i in 0 until value.size()) total += walk(value.getObject(i), depth + 1)
+        }
+      }
+      return total
+    }
+    walk(catalog.structureTreeRoot?.cosObject, 0)
+  }.getOrDefault(0)
   val rows = listOf(
     "Language: " + (if (lang.isBlank()) "missing" else lang),
     "Tagged structure: " + (if (tagged) "yes" else "no"),
@@ -243,7 +271,8 @@ fun thumbnailZip(bytes: ByteArray, cacheDir: File): ByteArray = withTempPdf(byte
           r.openPage(i).use { page ->
             val w = 200
             val h = maxOf(1, (page.height * (w.toFloat() / maxOf(1, page.width))).toInt().coerceAtMost(400))
-            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+            // PdfRenderer only accepts ARGB_8888; RGB_565 throws on most devices.
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             bmp.eraseColor(Color.WHITE)
             page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
             zip.putNextEntry(ZipEntry("page-%03d.png".format(i + 1)))
@@ -279,12 +308,19 @@ fun mergeWithBookmarks(files: List<Named>): ByteArray {
 
 fun extractBookmarkSection(bytes: ByteArray, query: String): ByteArray {
   if (query.isBlank()) fail("Enter a bookmark title.")
-  val outline = readOutline(bytes)
-  if (outline.isEmpty()) fail("This PDF has no bookmarks.")
-  val match = outline.indexOfFirst { it.first.contains(query, ignoreCase = true) }
+  // Document order first: two bookmarks may share a page, and the next entry is the real end.
+  val ordered = readOutlineOrdered(bytes)
+  if (ordered.isEmpty()) fail("This PDF has no bookmarks.")
+  val match = ordered.indexOfFirst { it.first.contains(query, ignoreCase = true) }
   if (match < 0) fail("No bookmark contains that text.")
-  val start = outline[match].second
-  val end = outline.drop(match + 1).firstOrNull { it.second > start }?.second ?: loadPdf(bytes).use { it.numberOfPages }
+  val start = ordered[match].second
+  val nextOrdered = ordered.getOrNull(match + 1)?.second
+  val nextGreater = ordered.drop(match + 1).map { it.second }.filter { it > start }.minOrNull()
+  val end = when {
+    nextOrdered != null && nextOrdered > start -> nextOrdered
+    nextGreater != null -> nextGreater
+    else -> loadPdf(bytes).use { it.numberOfPages }
+  }
   val keep = (start until end).toList()
   if (keep.isEmpty()) fail("That section is empty.")
   return organize(bytes, keep.map { PageOrder(it) })

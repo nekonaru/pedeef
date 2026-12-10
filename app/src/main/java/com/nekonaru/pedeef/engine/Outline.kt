@@ -2,8 +2,7 @@ package com.nekonaru.pedeef.engine
 
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
 
-/** PDF outline (bookmarks) as pairs of title and zero-based page index, sorted by page. */
-fun readOutline(bytes: ByteArray): List<Pair<String, Int>> = loadPdf(bytes).use { src ->
+private fun readOutlineInternal(bytes: ByteArray, sorted: Boolean): List<Pair<String, Int>> = loadPdf(bytes).use { src ->
   val marks = ArrayList<Pair<String, Int>>()
   var guard = 0
   // Nested outlines are the normal case: walk children, not only the top level.
@@ -19,6 +18,12 @@ fun readOutline(bytes: ByteArray): List<Pair<String, Int>> = loadPdf(bytes).use 
     }
   }
   visit(src.documentCatalog.documentOutline?.firstChild, 0)
-  marks.sortBy { it.second }
+  if (sorted) marks.sortBy { it.second }
   marks
 }
+
+/** PDF outline (bookmarks) as pairs of title and zero-based page index, sorted by page. */
+fun readOutline(bytes: ByteArray): List<Pair<String, Int>> = readOutlineInternal(bytes, sorted = true)
+
+/** The same entries in document order, which is what section extraction needs. */
+fun readOutlineOrdered(bytes: ByteArray): List<Pair<String, Int>> = readOutlineInternal(bytes, sorted = false)

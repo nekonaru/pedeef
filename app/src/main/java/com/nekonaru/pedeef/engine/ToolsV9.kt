@@ -100,11 +100,10 @@ fun setDocumentDate(bytes: ByteArray, date: String): ByteArray = loadPdf(bytes).
 
 private fun imagesGrid(images: List<Named>, columns: Int): ByteArray {
   if (images.isEmpty()) fail("Pick at least one image.")
-  val bitmaps = images.map { it.name to decodeScaled(it.bytes) }
   val cols = columns.coerceIn(1, 6)
-  val rows = (bitmaps.size + cols - 1) / cols
+  val rows = (images.size + cols - 1) / cols
   // A PDF page is limited to 14400 pt per side: reject an oversized grid instead of producing an invalid page.
-  if (rows > 6 || cols > 6) fail("Too many images for one page. Use fewer images or more columns.")
+  if (rows > 6) fail("Too many images for one page. Use fewer images or more columns.")
   val cellW = 240
   val cellH = 240
   val W = (cols * cellW).toFloat()
@@ -112,7 +111,9 @@ private fun imagesGrid(images: List<Named>, columns: Int): ByteArray {
   return PDDocument().use { doc ->
     val page = PDPage(PDRectangle(W, H)).also { doc.addPage(it) }
     PDPageContentStream(doc, page).use { cs ->
-      bitmaps.forEachIndexed { i, (_, bmp) ->
+      // Decode, draw and recycle one image at a time, never all at once.
+      images.forEachIndexed { i, image ->
+        val bmp = runCatching { decodeScaled(image.bytes) }.getOrNull() ?: return@forEachIndexed
         try {
           val img = LosslessFactory.createFromImage(doc, bmp)
           val scale = minOf(cellW.toFloat() / bmp.width, cellH.toFloat() / bmp.height) * 0.9f
@@ -139,7 +140,33 @@ fun imagesToSinglePagePdf(images: List<Named>): ByteArray {
 
 fun combineImagesHorizontally(images: List<Named>): ByteArray {
   if (images.isEmpty()) fail("Pick at least one image.")
-  return imagesGrid(images, images.size)
+  // A single row, with no column cap: this tool promises one horizontal line.
+  val bitmaps = ArrayList<Bitmap>()
+  try {
+    var totalW = 0
+    var maxH = 0
+    for (f in images) {
+      val b = runCatching { decodeScaled(f.bytes) }.getOrNull() ?: continue
+      bitmaps.add(b)
+      totalW += b.width
+      maxH = maxOf(maxH, b.height)
+      if (totalW > 14000 || maxH > 14000) fail("Images are too large to place side by side.")
+    }
+    if (bitmaps.isEmpty()) fail("No readable images found.")
+    return PDDocument().use { doc ->
+      val page = PDPage(PDRectangle(totalW.toFloat(), maxH.toFloat())).also { doc.addPage(it) }
+      PDPageContentStream(doc, page).use { cs ->
+        var x = 0f
+        bitmaps.forEach { b ->
+          cs.drawImage(LosslessFactory.createFromImage(doc, b), x, (maxH - b.height) / 2f, b.width.toFloat(), b.height.toFloat())
+          x += b.width
+        }
+      }
+      doc.bytes()
+    }
+  } finally {
+    bitmaps.forEach { it.recycle() }
+  }
 }
 
 fun imageToA4(files: List<Named>, size: String): ByteArray {
@@ -217,7 +244,10 @@ fun addRegistrationMarks(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc
   for (page in doc.pages) {
     val box = page.mediaBox
     val pad = 18f
-    page.mediaBox = PDRectangle(box.lowerLeftX - pad, box.lowerLeftY - pad, box.width + 2 * pad, box.height + 2 * pad)
+    val grown = PDRectangle(box.lowerLeftX - pad, box.lowerLeftY - pad, box.width + 2 * pad, box.height + 2 * pad)
+    // Both boxes: a viewer clips to CropBox, so growing MediaBox alone hides the marks.
+    page.mediaBox = grown
+    page.cropBox = grown
     PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->
       cs.setStrokingColor(0f, 0f, 0f)
       cs.setLineWidth(0.4f)
@@ -253,15 +283,17 @@ fun cardImposition(bytes: ByteArray, columns: Int, rows: Int): ByteArray = loadP
   PDDocument().use { out ->
     for (pi in 0 until minOf(src.numberOfPages, 50)) {
       val p = src.getPage(pi)
-      val cb = p.cropBox
-      val gap = 18f
-      val sheetW = cb.width * columns + gap * 2
-      val sheetH = cb.height * rows + gap * 2
-      val sheet = PDPage(PDRectangle(sheetW, sheetH)).also { out.addPage(it) }
+      // drawShown places the displayed page, so the grid uses the displayed size.
       val shown = out.embedShown(p)
+      val cellW = shown.shownW
+      val cellH = shown.shownH
+      val gap = 18f
+      val sheetW = cellW * columns + gap * 2
+      val sheetH = cellH * rows + gap * 2
+      val sheet = PDPage(PDRectangle(sheetW, sheetH)).also { out.addPage(it) }
       out.draw(sheet) {
         for (r in 0 until rows) for (c in 0 until columns) {
-          drawShown(shown, gap + c * cb.width, gap + r * cb.height, 1f)
+          drawShown(shown, gap + c * cellW, gap + r * cellH, 1f)
         }
       }
     }
@@ -294,7 +326,7 @@ fun imageWatermark(files: List<Named>, opacity: Float): ByteArray {
       doc.draw(page) {
         alpha(opacity.coerceIn(0.05f, 1f))
         saveGraphicsState()
-        transform(displayedToStored(rot, cb.width, cb.height))
+        displayedFrame(rot, cb)
         drawImage(image, (dw - w) / 2, (dh - h) / 2, w, h)
         restoreGraphicsState()
       }
