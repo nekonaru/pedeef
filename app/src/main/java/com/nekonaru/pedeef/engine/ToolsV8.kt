@@ -266,10 +266,11 @@ fun mergeWithBookmarks(files: List<Named>): ByteArray {
   for (f in files) {
     val pages = loadPdf(f.bytes).use { it.numberOfPages }
     val outline = runCatching { readOutline(f.bytes) }.getOrDefault(emptyList())
+    // Titles are user data and go into a page=title spec, so they are sanitized.
     if (outline.isEmpty()) {
-      spec.add("${offset + 1}=${f.baseName}")
+      spec.add("${offset + 1}=${sanitizeBookmarkTitle(f.baseName)}")
     } else {
-      outline.forEach { spec.add("${offset + it.second + 1}=${f.baseName}: ${it.first}") }
+      outline.forEach { spec.add("${offset + it.second + 1}=${sanitizeBookmarkTitle(f.baseName + ": " + it.first)}") }
     }
     offset += pages
   }

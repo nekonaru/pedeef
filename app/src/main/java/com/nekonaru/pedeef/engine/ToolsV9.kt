@@ -55,7 +55,7 @@ fun metadataFromJson(bytes: ByteArray, raw: String): ByteArray {
   return loadPdf(bytes).use { doc ->
     val info = doc.documentInformation
     for ((key, element) in values) {
-      val value = (element as? JsonPrimitive)?.contentOrNull ?: continue
+      val value = ((element as? JsonPrimitive)?.contentOrNull ?: continue).take(512)
       when (key.lowercase()) {
         "title" -> info.title = value
         "author" -> info.author = value
@@ -87,8 +87,10 @@ fun compareMetadata(aName: String, aBytes: ByteArray, bName: String, bBytes: Byt
 }
 
 fun setDocumentDate(bytes: ByteArray, date: String): ByteArray = loadPdf(bytes).use { doc ->
+  val format = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply { isLenient = false }
   val parsed = runCatching {
-    java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(date)
+    require(date.matches(Regex("\\d{4}-\\d{2}-\\d{2}")))
+    format.parse(date)
   }.getOrNull() ?: fail("Use a date like 2026-12-31.")
   val cal = java.util.Calendar.getInstance().apply { time = parsed }
   doc.documentInformation.creationDate = cal
@@ -101,6 +103,8 @@ private fun imagesGrid(images: List<Named>, columns: Int): ByteArray {
   val bitmaps = images.map { it.name to decodeScaled(it.bytes) }
   val cols = columns.coerceIn(1, 6)
   val rows = (bitmaps.size + cols - 1) / cols
+  // A PDF page is limited to 14400 pt per side: reject an oversized grid instead of producing an invalid page.
+  if (rows > 6 || cols > 6) fail("Too many images for one page. Use fewer images or more columns.")
   val cellW = 240
   val cellH = 240
   val W = (cols * cellW).toFloat()
@@ -175,18 +179,34 @@ fun zipImagesToChapters(zipBytes: ByteArray): ByteArray {
   }
   if (entries.isEmpty()) fail("No images were found in that ZIP.")
   val grouped = entries.groupBy({ it.first }, { it.second })
-  val pages = ArrayList<Pair<String, Bitmap>>()
   val chapterStart = LinkedHashMap<String, Int>()
-  grouped.forEach { (folder, list) ->
-    chapterStart[folder] = pages.size + 1
-    list.forEach { data -> runCatching { decodeScaled(data) }.getOrNull()?.let { pages.add(folder to it) } }
+  // Decode, embed and recycle one page at a time: decoded bitmaps never pile up.
+  val pdf = PDDocument().use { out ->
+    var pageIndex = 0
+    for ((folder, list) in grouped) {
+      if (pageIndex >= 200) break
+      chapterStart[folder] = pageIndex + 1
+      for (data in list) {
+        if (pageIndex >= 200) break
+        val bmp = runCatching { decodeScaled(data) }.getOrNull() ?: continue
+        try {
+          val img = LosslessFactory.createFromImage(out, bmp)
+          val page = PDPage(PDRectangle(bmp.width.toFloat(), bmp.height.toFloat()))
+          out.addPage(page)
+          PDPageContentStream(out, page).use { cs -> cs.drawImage(img, 0f, 0f, bmp.width.toFloat(), bmp.height.toFloat()) }
+          pageIndex++
+        } finally {
+          bmp.recycle()
+        }
+      }
+    }
+    if (pageIndex == 0) fail("No readable images were found.")
+    out.bytes()
   }
-  if (pages.isEmpty()) fail("No readable images were found.")
-  val pdf = imagesToPdf(pages)
-  pages.forEach { it.second.recycle() }
-  val spec = chapterStart.entries.joinToString("\n") { "${it.value}=${it.key}" }
+  val spec = chapterStart.entries.joinToString("\n") { "${it.value}=${sanitizeBookmarkTitle(it.key)}" }
   return runCatching { addBookmarks(pdf, spec) }.getOrDefault(pdf)
 }
+
 
 fun printPreparation(bytes: ByteArray, perSheet: String, bleed: Int): ByteArray {
   val imposed = nUp(bytes, perSheet, true)
