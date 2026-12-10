@@ -140,7 +140,7 @@ private sealed interface PageSizes {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMode: () -> Unit = {}, gesturesEnabled: Boolean = true, readingMode: String = "continuous", nightScheduleEnabled: Boolean = false, nightStart: Int = 19, nightEnd: Int = 6) {
+fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMode: () -> Unit = {}, gesturesEnabled: Boolean = true, readingMode: String = "continuous", nightScheduleEnabled: Boolean = false, nightStart: Int = 19, nightEnd: Int = 6, readerTheme: String = "white") {
   val s = LocalPedeefStrings.current
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
@@ -281,6 +281,31 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   var selectText by remember(payloadVersion) { mutableStateOf("") }
   var snippet by remember { mutableStateOf("") }
   var showMatchList by remember { mutableStateOf(false) }
+  var showDocInfo by remember { mutableStateOf(false) }
+  val pageBackground = when (readerTheme) {
+    "paper" -> androidx.compose.ui.graphics.Color(0xFFF6F0E4)
+    "dark" -> androidx.compose.ui.graphics.Color(0xFF101010)
+    else -> MaterialTheme.colorScheme.surfaceVariant
+  }
+  val docInfo by androidx.compose.runtime.produceState("", showDocInfo, working) {
+    if (!showDocInfo) return@produceState
+    value = withContext(Dispatchers.IO) {
+      runCatching {
+        com.tom_roush.pdfbox.pdmodel.PDDocument.load(working).use { d ->
+          val info = d.documentInformation
+          listOf(
+            name,
+            "${s.pageName}: ${d.numberOfPages}",
+            "Size: ${com.nekonaru.pedeef.ui.kit.fmtSize(working.size.toLong())}",
+            "Title: ${info.title ?: "-"}",
+            "Author: ${info.author ?: "-"}",
+            "Producer: ${info.producer ?: "-"}",
+            "Encrypted: ${mentionsEncrypt(working)}",
+          ).joinToString("\n")
+        }
+      }.getOrDefault(name)
+    }
+  }
   var showText by remember(payloadVersion) { mutableStateOf(false) }
   var reflowText by remember(payloadVersion) { mutableStateOf("") }
   var showReaderBookmarks by remember { mutableStateOf(false) }
@@ -573,6 +598,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
                   showMessage("${s.pageName} $currentPage / $n  -  ${s.readingStats}: ${pagesSeen.size}")
                   poke()
                 })
+                DropdownMenuItem(text = { Text(s.documentInfo) }, onClick = { menuExpanded = false; showDocInfo = true; poke() })
                 DropdownMenuItem(text = { Text(s.print) }, onClick = { menuExpanded = false; printPdf() })
                 DropdownMenuItem(text = { Text(s.copyPageText) }, enabled = n > 0, onClick = {
                   menuExpanded = false; copyToken++; pageTextIndex = (currentPage - 1).coerceAtLeast(0)
@@ -639,7 +665,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
         .fillMaxSize()
         .pointerInput(Unit) { detectTapGestures { poke() } }
         .padding(padding)
-        .background(MaterialTheme.colorScheme.surfaceVariant),
+        .background(pageBackground),
     ) {
       val viewport = maxWidth
       // Two pages share the width in spread mode.
@@ -764,6 +790,14 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
                 } else withContext(Dispatchers.Main) { showMessage(s.genericError) }
               }
             }, modifier = Modifier.padding(horizontal = 16.dp)) { Text(s.outlineReorder) }
+          }
+        }
+      }
+      if (showDocInfo) {
+        ModalBottomSheet(onDismissRequest = { showDocInfo = false }) {
+          Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.Xl, vertical = Dimens.Md).padding(bottom = Dimens.Xl)) {
+            Text(s.documentInfo, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(docInfo, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = Dimens.Md))
           }
         }
       }

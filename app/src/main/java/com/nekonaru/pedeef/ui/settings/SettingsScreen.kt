@@ -381,6 +381,19 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
             }
           }
           Column {
+            Text(s.readerTheme, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = Dimens.Sm)) {
+              listOf("white" to s.themeWhite, "paper" to s.themePaper, "dark" to s.themeDark).forEachIndexed { i, (key, label) ->
+                SegmentedButton(
+                  selected = settings.readerTheme == key,
+                  onClick = { update { it.copy(readerTheme = key) } },
+                  shape = SegmentedButtonDefaults.itemShape(i, 3),
+                  modifier = Modifier.weight(1f),
+                ) { Text(label) }
+              }
+            }
+          }
+          Column {
             Text(s.nightSchedule, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Dimens.Sm)) {
               Switch(checked = settings.nightScheduleEnabled, onCheckedChange = { v -> update { it.copy(nightScheduleEnabled = v) } })

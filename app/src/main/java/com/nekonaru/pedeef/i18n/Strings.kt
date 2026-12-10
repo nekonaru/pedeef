@@ -333,9 +333,20 @@ class Strings(private val map: Map<String, String>) {
   val signatureName: String get() = map["signatureName"]!!
 
   val enterPin: String get() = map["enterPin"]!!
+
+  val documentInfo: String get() = map["documentInfo"]!!
+  val readerTheme: String get() = map["readerTheme"]!!
+  val themeWhite: String get() = map["themeWhite"]!!
+  val themePaper: String get() = map["themePaper"]!!
+  val searchSettings: String get() = map["searchSettings"]!!
 }
 
 val En = Strings(mapOf(
+  "documentInfo" to "Document info",
+  "readerTheme" to "Reading background",
+  "themeWhite" to "White",
+  "themePaper" to "Paper",
+  "searchSettings" to "Search settings",
   "enterPin" to "Enter PIN",
   "readingList" to "Reading list",
   "recentOutputs" to "Recent results",
@@ -660,6 +671,11 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "documentInfo" to "Info dokumen",
+  "readerTheme" to "Latar baca",
+  "themeWhite" to "Putih",
+  "themePaper" to "Kertas",
+  "searchSettings" to "Cari pengaturan",
   "enterPin" to "Masukkan PIN",
   "readingList" to "Daftar bacaan",
   "recentOutputs" to "Hasil terbaru",

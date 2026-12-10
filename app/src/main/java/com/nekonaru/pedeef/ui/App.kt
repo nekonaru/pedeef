@@ -324,6 +324,7 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
             nightScheduleEnabled = settings.nightScheduleEnabled,
             nightStart = settings.nightStart,
             nightEnd = settings.nightEnd,
+            readerTheme = settings.readerTheme,
           )
         }
       }

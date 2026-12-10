@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -356,12 +357,41 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
     }
   }
 
+  // Inline validation: flag bad numbers and patterns before the run, not after.
+  val issues = remember(opts, tool) {
+    tool.opts.mapNotNull { def ->
+      if (def !is com.nekonaru.pedeef.tools.OptDef.Text) return@mapNotNull null
+      // Hidden options are never validated.
+      if (def.visible?.invoke(opts) == false) return@mapNotNull null
+      val v = opts.str(def.key)
+      if (v.isBlank()) return@mapNotNull null
+      when {
+        def.key.equals("pattern", true) && runCatching { Regex(v) }.isFailure -> s.invalidPattern
+        // Only a plain number field: page lists like "1-3, 5" are not numbers.
+        def.strip?.pattern == "[^0-9.]" && v.toFloatOrNull()?.isFinite() != true -> s.invalidNumber
+        else -> null
+      }
+    }.distinct()
+  }
+
   Scaffold(
     topBar = {
       TopAppBar(
         title = { Text(tool.title(indonesian), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = s.back) } },
       )
+    },
+    bottomBar = {
+      // The primary action stays reachable while the options scroll.
+      Surface(tonalElevation = 3.dp) {
+        Btn(
+          text = tool.cta(indonesian),
+          onClick = { run() },
+          enabled = (picked.size >= tool.min || tool.input == Input.None) && issues.isEmpty(),
+          busy = busy,
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        )
+      }
     },
   ) { padding ->
     Column(
@@ -372,6 +402,32 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
         .padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+      if (tool.id in setOf("organize", "redact", "fillSign", "crop")) {
+        val step = if (picked.isEmpty() && tool.input != Input.None) 0 else if (results == null) 1 else 2
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Sm), modifier = Modifier.fillMaxWidth()) {
+          listOf(s.pickFiles, s.preview, s.resultReady).forEachIndexed { i, label ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+              Box(
+                Modifier.size(22.dp).background(
+                  if (i <= step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                  androidx.compose.foundation.shape.CircleShape,
+                ),
+                contentAlignment = Alignment.Center,
+              ) {
+                Text("${i + 1}", style = MaterialTheme.typography.labelSmall, color = if (i <= step) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+              }
+              Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = if (i <= step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp),
+              )
+            }
+          }
+        }
+      }
       SECTIONS.getOrNull(tool.section)?.let { sec ->
         Text(
           (if (indonesian) sec.second.second else sec.second.first).uppercase(),
@@ -524,34 +580,10 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
         if (previewText.isNotEmpty()) Text(previewText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
 
-      // Inline validation: flag bad numbers and patterns before the run, not after.
-      val issues = remember(opts, tool) {
-        tool.opts.mapNotNull { def ->
-          if (def !is com.nekonaru.pedeef.tools.OptDef.Text) return@mapNotNull null
-          // Hidden options are never validated.
-          if (def.visible?.invoke(opts) == false) return@mapNotNull null
-          val v = opts.str(def.key)
-          if (v.isBlank()) return@mapNotNull null
-          when {
-            def.key.equals("pattern", true) && runCatching { Regex(v) }.isFailure -> s.invalidPattern
-            // Only a plain number field: page lists like "1-3, 5" are not numbers.
-            def.strip?.pattern == "[^0-9.]" && v.toFloatOrNull()?.isFinite() != true -> s.invalidNumber
-            else -> null
-          }
-        }.distinct()
-      }
+      // Validation messages (the flags are computed once, above the Scaffold).
       issues.forEach {
         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
       }
-
-      // CTA
-      Btn(
-        text = tool.cta(indonesian),
-        onClick = { run() },
-        enabled = (picked.size >= tool.min || tool.input == Input.None) && issues.isEmpty(),
-        busy = busy,
-        modifier = Modifier.fillMaxWidth(),
-      )
 
       // Results
       AnimatedVisibility(
