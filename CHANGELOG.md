@@ -2,6 +2,22 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v13.0.0
+
+Flow release: document tabs, searchable settings, a home screen widget and a handoff to page editing.
+
+### New features
+
+- **Document tabs.** Keep up to four documents open in the viewer, switch with the chip strip, close a tab, or open another PDF from the menu. Each tab remembers its last page.
+- **Searchable settings.** Type what you are looking for and the screen jumps to the matching section.
+- **Home screen widget.** Lists your three most recent PDFs and opens each one in the viewer, in the language you chose in the app.
+- **Edit pages from the viewer.** The viewer menu hands the open document to the Organize Pages tool.
+
+### Improvements
+
+- **Tab memory:** tabs share a 256 MB budget and the oldest is evicted, so several large PDFs cannot exhaust memory.
+- **Privacy:** tab contents are dropped when the viewer closes or the app locks, and the widget hides file names while the app lock is on.
+
 ## v12.0.0
 
 Major release: 30 more PDF tools, a document info sheet, reading background themes and a sticky run bar.
