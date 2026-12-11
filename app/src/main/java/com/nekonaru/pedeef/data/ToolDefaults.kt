@@ -3,6 +3,7 @@ package com.nekonaru.pedeef.data
 import android.content.Context
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import java.io.File
 
 /** Per-tool default options, separate from named presets. */
@@ -11,7 +12,13 @@ object ToolDefaults {
   private fun fileOf(context: Context) = File(context.filesDir, "tool-defaults.json")
 
   fun load(context: Context): Map<String, String> = runCatching {
-    json.decodeFromString<Map<String, String>>(fileOf(context).readText())
+    json.decodeFromString<Map<String, String>>(fileOf(context).readText()).mapValues { (_, raw) ->
+      // Stored defaults are JSON option objects: strip any secret left by older versions.
+      runCatching {
+        val obj = kotlinx.serialization.json.Json.parseToJsonElement(raw) as JsonObject
+        sanitizeOpts(obj).toString()
+      }.getOrDefault(raw)
+    }
   }.getOrDefault(emptyMap())
 
   fun save(context: Context, toolId: String, opts: String): Map<String, String> {

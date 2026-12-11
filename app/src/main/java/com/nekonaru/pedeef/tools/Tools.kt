@@ -168,7 +168,6 @@ private fun runWorkflow(files: List<Named>, steps: List<WorkflowStep>): List<Out
   return if (cur.size == 1) listOf(Output("processed", cur[0].bytes)) else cur.map { Output("${it.name}-processed", it.bytes, full = true) }
 }
 
-private fun imagesIn(files: List<Named>) = files.map { it.name to decodeScaled(it.bytes) }
 
 val TOOLS: List<Tool> = listOf(
   Tool(
@@ -407,7 +406,7 @@ val TOOLS: List<Tool> = listOf(
     "Images to PDF", "Gambar ke PDF",
     "Turn JPG and PNG images into one PDF, one page per image.", "Ubah gambar JPG dan PNG menjadi satu PDF, satu halaman per gambar.",
     "Create PDF", "Buat PDF", "Building PDF", "Membuat PDF", Input.Images, noPreview = true,
-  ) { files, _ -> listOf(Output("images", imagesToPdf(imagesIn(files)))) },
+  ) { files, _ -> listOf(Output("images", imagesToPdfStreaming(files))) },
   Tool(
     "pdfToImages", SECTION_NEW,
     "PDF to Images", "PDF ke Gambar",
@@ -927,7 +926,7 @@ val TOOLS: List<Tool> = listOf(
     "Images to PDF Fit", "Gambar ke PDF Pas",
     "Place images on pages while keeping their aspect ratio.", "Letakkan gambar di halaman dengan rasio tetap.",
     "Build PDF", "Buat PDF", "Building", "Membuat", Input.Images,
-    run = { files, _ -> listOf(Output("images", imagesToPdf(imagesIn(files)))) },
+    run = { files, _ -> listOf(Output("images", imagesToPdfStreaming(files))) },
   ),
   Tool(
     "mergePageRanges", SECTION_NEW,

@@ -3,6 +3,7 @@ package com.nekonaru.pedeef.ui.tool
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -76,11 +77,17 @@ fun OrganizeEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
       OutlinedButton(onClick = { apply(order.map { it.copy(rot = (it.rot + 90) % 360) }) }) { Text(s.rotateAll) }
       OutlinedButton(onClick = { apply((0 until count).map { PageOrder(it) }) }) { Text(s.reset) }
     }
+    // The tool screen is a vertical scroll, so the grid needs a bounded height: a lazy grid
+    // inside an infinite-height parent throws.
+    val gridHeight = ((order.size + 2) / 3) * 152
     LazyVerticalGrid(
       columns = GridCells.Fixed(3),
       horizontalArrangement = Arrangement.spacedBy(8.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
-      modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+      modifier = Modifier
+        .fillMaxWidth()
+        .height(gridHeight.coerceIn(96, 560).dp)
+        .padding(bottom = 4.dp),
     ) {
       itemsIndexed(order, key = { i, _ -> i }) { index, page ->
         val image = rememberSessionPageImage(session, page.i, 120)

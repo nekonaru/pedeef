@@ -194,8 +194,10 @@ fun ViewerScreen(
   var pageTextForIndex by remember(payloadVersion) { mutableStateOf(-1) }
   var pageText by remember(payloadVersion) { mutableStateOf<String?>(null) }
   var copyToken by remember { mutableStateOf(0) }
+  var copyPage by remember { mutableStateOf(-1) }
   var speaking by remember { mutableStateOf(false) }
   var speakToken by remember { mutableStateOf(0) }
+  var speakPage by remember { mutableStateOf(-1) }
   val speaker = remember { PageSpeaker(context, onDone = { speaking = false }) }
   androidx.compose.runtime.DisposableEffect(Unit) { onDispose { speaker.close() } }
 
@@ -371,15 +373,17 @@ fun ViewerScreen(
   val spreadNow by androidx.compose.runtime.rememberUpdatedState(spread)
   val resumedNow by androidx.compose.runtime.rememberUpdatedState(resumed)
   val persistedNow by androidx.compose.runtime.rememberUpdatedState(persisted)
-  androidx.compose.runtime.DisposableEffect(resumeKey) {
+  val activeTabForDispose = com.nekonaru.pedeef.ui.viewer.DocumentTabs.activeId
+  androidx.compose.runtime.DisposableEffect(resumeKey, activeTabForDispose) {
+    // Captured now: by dispose time activeId may already point at the next tab.
+    val tabId = activeTabForDispose
     onDispose {
       // Leaving quickly beats the 600 ms debounce, so the last page is saved here too,
       // off the main thread through a writer that survives this screen.
       if (resumedNow) {
         val page = if (spreadNow) listState.firstVisibleItemIndex * 2 + 1 else listState.firstVisibleItemIndex + 1
         // Remember the page for the tab, and for the file tree only for saved documents.
-        val active = com.nekonaru.pedeef.ui.viewer.DocumentTabs.activeId
-        if (active.isNotEmpty()) com.nekonaru.pedeef.ui.viewer.DocumentTabs.setPage(active, page)
+        if (tabId.isNotEmpty()) com.nekonaru.pedeef.ui.viewer.DocumentTabs.setPage(tabId, page)
         if (persistedNow) com.nekonaru.pedeef.data.ReadingPositions.saveAsync(context, resumeKey, page)
       }
     }
@@ -442,7 +446,7 @@ fun ViewerScreen(
   }
   LaunchedEffect(pageText, pageTextForIndex, pageTextIndex, speakToken) {
     if (!speaking || speakToken == 0) return@LaunchedEffect
-    if (pageTextForIndex != pageTextIndex) return@LaunchedEffect // still extracting the requested page
+    if (pageTextForIndex != speakPage) return@LaunchedEffect // still extracting the requested page
     val text = pageText
     if (text == null) {
       speaking = false
@@ -452,9 +456,10 @@ fun ViewerScreen(
     speakToken = 0
     speaker.speak(text)
   }
-  LaunchedEffect(pageText, pageTextForIndex, pageTextIndex, copyToken) {
+  LaunchedEffect(pageText, pageTextForIndex, copyPage, copyToken) {
     if (copyToken == 0) return@LaunchedEffect
-    if (pageTextForIndex != pageTextIndex) return@LaunchedEffect
+    // Compare against this request's own page: a later speak request must not redirect the copy.
+    if (pageTextForIndex != copyPage) return@LaunchedEffect
     val text = pageText ?: run { copyToken = 0; return@LaunchedEffect }
     clipboard.setText(AnnotatedString(text))
     showMessage(s.pageTextCopied)
@@ -502,6 +507,8 @@ fun ViewerScreen(
   }
 
   fun saveToFiles() {
+    // Capture now: a tab switch during the save must not mark another tab as saved.
+    val savingTabId = com.nekonaru.pedeef.ui.viewer.DocumentTabs.activeId
     scope.launch {
       val saved = withContext(Dispatchers.IO) {
         runCatching {
@@ -518,6 +525,7 @@ fun ViewerScreen(
       }
       persisted = true
       com.nekonaru.pedeef.ui.ViewerPayload.persisted = true
+      com.nekonaru.pedeef.ui.viewer.DocumentTabs.markPersisted(savingTabId)
       showMessage(saved)
     }
   }
@@ -639,12 +647,23 @@ fun ViewerScreen(
                 DropdownMenuItem(text = { Text(s.documentInfo) }, onClick = { menuExpanded = false; showDocInfo = true; poke() })
                 DropdownMenuItem(text = { Text(s.print) }, onClick = { menuExpanded = false; printPdf() })
                 DropdownMenuItem(text = { Text(s.copyPageText) }, enabled = n > 0, onClick = {
-                  menuExpanded = false; copyToken++; pageTextIndex = (currentPage - 1).coerceAtLeast(0)
+                  menuExpanded = false
+                  copyPage = (currentPage - 1).coerceAtLeast(0)
+                  speakToken = 0
+                  if (!speaker.speaking) speaking = false
+                  copyToken++
+                  pageTextIndex = copyPage
                 })
                 DropdownMenuItem(text = { Text(if (speaking) s.stopSpeech else s.speakPage) }, enabled = n > 0, onClick = {
                   menuExpanded = false
                   if (speaking) { speaker.stop(); speaking = false }
-                  else { speaking = true; speakToken++; pageTextIndex = (currentPage - 1).coerceAtLeast(0) }
+                  else {
+                    speaking = true
+                    speakPage = (currentPage - 1).coerceAtLeast(0)
+                    copyToken = 0
+                    speakToken++
+                    pageTextIndex = speakPage
+                  }
                 })
                 DropdownMenuItem(text = { Text(s.openAnother) }, onClick = { menuExpanded = false; tabPicker.launch("application/pdf") })
                 DropdownMenuItem(

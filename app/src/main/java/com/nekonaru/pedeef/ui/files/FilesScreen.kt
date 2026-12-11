@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -379,15 +380,21 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
               IconButton(onClick = {
                 val chosen = selected
                 scope.launch(Dispatchers.IO) {
-                  val removed = chosen.flatMap { path ->
-                    val target = java.io.File(path)
-                    if (target.isDirectory) target.walkTopDown().filter { it.isFile }.map { it.absolutePath }.toList() else listOf(path)
-                  }.toSet()
+                  val removed = HashSet<String>()
                   // Remember where each file came from, so Undo restores it to the same folder.
-                  val trashed = chosen.mapNotNull { path ->
-                    val source = runCatching { java.io.File(path) }.getOrNull() ?: return@mapNotNull null
-                    val parent = source.parentFile ?: return@mapNotNull null
-                    com.nekonaru.pedeef.data.RecycleBin.trashTo(context, root, source)?.let { it to parent }
+                  val trashed = ArrayList<Pair<java.io.File, java.io.File>>()
+                  for (path in chosen) {
+                    val source = runCatching { java.io.File(path) }.getOrNull() ?: continue
+                    val parent = source.parentFile ?: continue
+                    // Collect the contents before trashing; the walk afterwards would be empty.
+                    val contained = if (source.isDirectory) {
+                      source.walkTopDown().filter { it.isFile }.map { it.absolutePath }.toSet()
+                    } else setOf(path)
+                    val copy = com.nekonaru.pedeef.data.RecycleBin.trashTo(context, root, source)
+                    if (copy != null) {
+                      trashed.add(copy to parent)
+                      removed.addAll(contained)
+                    }
                   }
                   val next = com.nekonaru.pedeef.data.Starred.remove(context, removed)
                   runCatching { com.nekonaru.pedeef.data.SearchIndex.remove(context, removed) }
@@ -528,14 +535,21 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
         items(tagged, key = { entry -> entry.file.absolutePath }) { entry ->
           Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
-              if (selectionMode) {
-                val path = entry.file.absolutePath
-                selected = if (path in selected) selected - path else selected + path
-              } else {
-                openEntry(entry)
-              }
-            }.padding(horizontal = 10.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).combinedClickable(
+              onClick = {
+                if (selectionMode) {
+                  val path = entry.file.absolutePath
+                  selected = if (path in selected) selected - path else selected + path
+                } else {
+                  openEntry(entry)
+                }
+              },
+              // Native habit: long press starts a multi selection.
+              onLongClick = {
+                selectionMode = true
+                selected = selected + entry.file.absolutePath
+              },
+            ).padding(horizontal = 10.dp, vertical = 10.dp),
           ) {
             if (!hidePreview) {
               Box(
@@ -1063,9 +1077,15 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
             setOf(entry.file.absolutePath)
           }
           val trashed = com.nekonaru.pedeef.data.RecycleBin.trashTo(context, root, entry.file)
-          com.nekonaru.pedeef.data.ActivityLog.add(context, "trash", entry.name)
-          val next = com.nekonaru.pedeef.data.Starred.remove(context, removed)
-          runCatching { com.nekonaru.pedeef.data.SearchIndex.remove(context, removed) }
+          // Only drop the star and index entries when the file really left the tree.
+          val next = if (trashed != null) {
+            com.nekonaru.pedeef.data.ActivityLog.add(context, "trash", entry.name)
+            runCatching { com.nekonaru.pedeef.data.SearchIndex.remove(context, removed) }
+            com.nekonaru.pedeef.data.Starred.remove(context, removed)
+          } else {
+            withContext(Dispatchers.Main) { showMessage(s.genericError) }
+            com.nekonaru.pedeef.data.Starred.load(context)
+          }
           withContext(Dispatchers.Main) {
             starred = next.toSet(); deleteTarget = null; refreshTick++
             if (trashed != null) {

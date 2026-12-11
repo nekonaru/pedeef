@@ -90,6 +90,9 @@ import java.io.File
 /** Single source of truth for the displayed version (build.gradle.kts versionName). */
 val PEDEEF_VERSION: String = com.nekonaru.pedeef.BuildConfig.VERSION_NAME
 
+/** Backup files from other versions may carry fields this build does not know. */
+private val backupJsonReader = Json { ignoreUnknownKeys = true }
+
 private const val PRIVACY_EN = """Pedeef is built to be private:
 
 1. Every tool, the scanner and OCR run on your phone. No file ever leaves the device unless you share it yourself or save a copy through the system file picker.
@@ -170,8 +173,12 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
   val showMessage = LocalSnackbar.current ?: { _: String -> Unit }
   val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
     if (uri != null) scope.launch(Dispatchers.IO) {
-      runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(backupJson.toByteArray()) } }
-      withContext(Dispatchers.Main) { showMessage(s.done) }
+      val ok = runCatching {
+        val out = context.contentResolver.openOutputStream(uri) ?: return@runCatching false
+        out.use { it.write(backupJson.toByteArray()) }
+        true
+      }.getOrDefault(false)
+      withContext(Dispatchers.Main) { showMessage(if (ok) s.done else s.genericError) }
     }
   }
   val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -194,7 +201,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
       var restored: SettingsState? = null
       if (parsed != null) {
         com.nekonaru.pedeef.data.Workflows.importJson(context, raw!!)
-        restored = runCatching { parsed["settings"]?.let { Json.decodeFromString<SettingsState>(it.toString()) } }.getOrNull()
+        restored = runCatching { parsed["settings"]?.let { backupJsonReader.decodeFromString<SettingsState>(it.toString()) } }.getOrNull()
         runCatching {
           parsed["presets"]?.let { element ->
             val incoming = Json.decodeFromString<List<com.nekonaru.pedeef.data.Preset>>(element.toString())

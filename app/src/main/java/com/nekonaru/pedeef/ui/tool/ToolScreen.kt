@@ -514,7 +514,14 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
           val name = tool.title(indonesian) + " " + stamp
           scope.launch {
             presets = withContext(Dispatchers.IO) {
-              com.nekonaru.pedeef.data.Presets.save(context, com.nekonaru.pedeef.data.Preset("${tool.id}-${System.currentTimeMillis()}", name, tool.id, opts))
+              com.nekonaru.pedeef.data.Presets.save(
+                context,
+                com.nekonaru.pedeef.data.Preset(
+                  "${tool.id}-${System.currentTimeMillis()}", name, tool.id,
+                  // Never store passwords in a preset: they are also exported in backups.
+                  JsonObject(opts.filterKeys { it.lowercase() !in setOf("password", "owner", "open") }),
+                ),
+              )
             }
             showMessage(s.savedTo)
           }
@@ -526,7 +533,7 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
             if (mine.isEmpty()) androidx.compose.material3.DropdownMenuItem(text = { Text(s.presets) }, onClick = { presetMenu = false })
             mine.forEach { p ->
               androidx.compose.material3.DropdownMenuItem(text = { Text(p.name) }, onClick = {
-                opts = p.opts
+                opts = JsonObject(p.opts.filterKeys { it.lowercase() !in setOf("password", "owner", "open") })
                 results = null
                 presetMenu = false
               })

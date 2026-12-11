@@ -20,7 +20,8 @@ data class ViewerTab(
  */
 object DocumentTabs {
   const val MAX = 4
-  private const val MAX_TOTAL_BYTES = 256L * 1024 * 1024
+  /** Byte budget, set from the device heap at startup. */
+  var maxTotalBytes: Long = 256L * 1024 * 1024
   val tabs = mutableStateListOf<ViewerTab>()
   var activeId by mutableStateOf("")
 
@@ -37,7 +38,7 @@ object DocumentTabs {
       return existing
     }
     // Evict the oldest tabs until both the count and the byte budget allow the new one.
-    while (tabs.isNotEmpty() && (tabs.size >= MAX || tabs.sumOf { it.bytes.size.toLong() } + bytes.size > MAX_TOTAL_BYTES)) {
+    while (tabs.isNotEmpty() && (tabs.size >= MAX || tabs.sumOf { it.bytes.size.toLong() } + bytes.size > maxTotalBytes)) {
       tabs.removeAt(0)
     }
     val tab = ViewerTab("tab-${System.nanoTime()}", name, bytes, persisted)
@@ -52,6 +53,11 @@ object DocumentTabs {
     tabs.removeAt(index)
     if (wasActive) activeId = tabs.lastOrNull()?.id.orEmpty()
     return tabs.isNotEmpty()
+  }
+
+  fun markPersisted(id: String) {
+    val index = tabs.indexOfFirst { it.id == id }
+    if (index >= 0) tabs[index] = tabs[index].copy(persisted = true)
   }
 
   fun setPage(id: String, page: Int) {

@@ -87,15 +87,17 @@ fun merge(files: List<Named>): ByteArray {
 }
 
 fun alternate(files: List<Named>, reverse: Boolean): ByteArray {
-  val sources = files.map { loadPdf(it.bytes) }
+  // Load inside the guard: a corrupt later file would otherwise leak the earlier documents.
+  val sources = ArrayList<PDDocument>()
   try {
+    for (f in files) sources.add(loadPdf(f.bytes))
     val stacks = sources.mapIndexed { i, src -> src.pages.toList().let { if (reverse && i > 0) it.reversed() else it } }
     return PDDocument().use { out ->
       for (i in 0 until (stacks.maxOfOrNull { it.size } ?: 0)) for (s in stacks) s.getOrNull(i)?.let { out.adopt(it) }
       out.bytes()
     }
   } finally {
-    sources.forEach { it.close() }
+    sources.forEach { runCatching { it.close() } }
   }
 }
 
@@ -752,6 +754,34 @@ fun imagesToPdf(images: List<Pair<String, android.graphics.Bitmap>>): ByteArray 
       val xobject = LosslessFactory.createFromImage(doc, bitmap)
       PDPageContentStream(doc, page).use { cs -> cs.drawImage(xobject, 0f, 0f, w, h) }
     }
+    return doc.bytes()
+  }
+}
+
+/** Same result as imagesToPdf, but decodes, embeds and recycles one image at a time. */
+fun imagesToPdfStreaming(files: List<Named>): ByteArray {
+  if (files.isEmpty()) fail("Pick at least one image.")
+  PDDocument().use { doc ->
+    val maxSide = 2200f
+    var added = 0
+    var skipped = 0
+    for (f in files) {
+      val bitmap = runCatching { decodeScaled(f.bytes) }.getOrNull() ?: run { skipped++; continue }
+      try {
+        val k = min(1f, maxSide / max(bitmap.width, bitmap.height).toFloat())
+        val w = max(1f, bitmap.width * k)
+        val h = max(1f, bitmap.height * k)
+        val page = PDPage(PDRectangle(w, h))
+        doc.addPage(page)
+        val xobject = LosslessFactory.createFromImage(doc, bitmap)
+        PDPageContentStream(doc, page).use { cs -> cs.drawImage(xobject, 0f, 0f, w, h) }
+        added++
+      } finally {
+        bitmap.recycle()
+      }
+    }
+    if (added == 0) fail("Pick at least one image.")
+    if (skipped > 0) fail("Could not decode $skipped image(s).")
     return doc.bytes()
   }
 }

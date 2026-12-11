@@ -8,6 +8,16 @@ import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlinx.coroutines.CancellationException
+
+/** Page sizes, or null on a real failure. Cancellation is never turned into a failure. */
+private suspend fun pageSizesOrNull(s: PdfRenderSession): List<Pair<Int, Int>>? = try {
+  s.pageSizes()
+} catch (e: CancellationException) {
+  throw e
+} catch (_: Throwable) {
+  null
+}
 
 /** Page sizes of a PDF held in memory, as [w, h] in points. */
 suspend fun pageSizesOf(bytes: ByteArray, cacheDir: File): List<Pair<Int, Int>> = withContext(Dispatchers.IO) {
@@ -25,7 +35,7 @@ fun rememberPageSizes(bytes: ByteArray?, cacheDir: File): List<Pair<Int, Int>>? 
   val state = produceState<List<Pair<Int, Int>>?>(initialValue = null, session) {
     value = null
     val s = session ?: return@produceState
-    value = runCatching { s.pageSizes() }.getOrNull()
+    value = pageSizesOrNull(s)
   }
   return state.value
 }
@@ -48,7 +58,7 @@ fun rememberPageCount(bytes: ByteArray?, cacheDir: File): Int? {
   val state = produceState<Int?>(initialValue = null, session) {
     value = null
     val s = session ?: return@produceState
-    value = runCatching { s.pageSizes().size }.getOrNull()
+    value = pageSizesOrNull(s)?.size
   }
   return state.value
 }
@@ -59,7 +69,7 @@ fun rememberSessionPageSizes(session: PdfRenderSession?): List<Pair<Int, Int>>? 
   val state = produceState<List<Pair<Int, Int>>?>(initialValue = null, session) {
     value = null
     val s = session ?: return@produceState
-    value = runCatching { s.pageSizes() }.getOrNull()
+    value = pageSizesOrNull(s)
   }
   return state.value
 }
@@ -69,7 +79,7 @@ fun rememberSessionPageCount(session: PdfRenderSession?): Int? {
   val state = produceState<Int?>(initialValue = null, session) {
     value = null
     val s = session ?: return@produceState
-    value = runCatching { s.pageSizes().size }.getOrNull()
+    value = pageSizesOrNull(s)?.size
   }
   return state.value
 }

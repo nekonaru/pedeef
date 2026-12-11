@@ -120,6 +120,15 @@ fun FillSignEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
   }
 
   val pickerScope = androidx.compose.runtime.rememberCoroutineScope()
+  /** Deletes a placed picture, but only an item file inside this app's own signature folder. */
+  fun deletePlacedImage(uri: String) {
+    val f = runCatching { File(uri).canonicalFile }.getOrNull() ?: return
+    val dir = runCatching { File(context.filesDir, "sign-images").canonicalFile }.getOrNull() ?: return
+    // Saved signatures live in the same folder, so only item- files may go.
+    if (f.parentFile != dir || !f.name.startsWith("item-")) return
+    runCatching { f.delete() }
+  }
+
   val picturePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
     if (uri == null) return@rememberLauncherForActivityResult
     pickerScope.launch {
@@ -238,13 +247,26 @@ fun FillSignEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
             } else it
           })
         }) { Text(s.color, color = if (item.color != null) parseHex(item.color) else MaterialTheme.colorScheme.onSurface) }
-        androidx.compose.material3.IconButton(onClick = { apply(items.filterIndexed { i, _ -> i != index }) }) {
-          Icon(Icons.Default.Delete, contentDescription = null)
+        androidx.compose.material3.IconButton(onClick = {
+          val removed = items.getOrNull(index)
+          val remaining = items.filterIndexed { i, _ -> i != index }
+          apply(remaining)
+          // A placed picture keeps a PNG in sign-images: delete it with its item.
+          if (removed != null && removed.kind != "text" && remaining.none { it.uri == removed.uri }) {
+            deletePlacedImage(removed.uri)
+          }
+        }) {
+          Icon(Icons.Default.Delete, contentDescription = s.delete)
         }
       }
     }
     if (items.isNotEmpty()) {
-      OutlinedButton(onClick = { apply(emptyList()) }) { Text(if (indonesian) "Hapus semua" else "Clear all") }
+      OutlinedButton(onClick = {
+        val removed = items
+        apply(emptyList())
+        removed.filter { it.kind != "text" }.map { it.uri }.distinct()
+          .forEach { deletePlacedImage(it) }
+      }) { Text(if (indonesian) "Hapus semua" else "Clear all") }
     }
   }
 
@@ -265,10 +287,16 @@ fun FillSignEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
   if (showSignaturePad) {
     SignaturePad(
       onDone = { bitmap ->
-        pendingImage = bitmap
-        pendingUri = saveTempImage(bitmap)
-        pendingKind = "signature"
         showSignaturePad = false
+        // Clear first, then publish bitmap, URI and kind together: a tap in between must
+        // not place the previous image under the new kind.
+        pendingKind = null
+        pickerScope.launch {
+          val uri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { saveTempImage(bitmap) }
+          pendingImage = bitmap
+          pendingUri = uri
+          pendingKind = "signature"
+        }
       },
       onDismiss = { showSignaturePad = false },
       indonesian = indonesian,
