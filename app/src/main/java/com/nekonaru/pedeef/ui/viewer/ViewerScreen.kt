@@ -507,6 +507,8 @@ fun ViewerScreen(
   }
 
   fun saveToFiles() {
+    // Capture now: a tab switch during the save must not mark another tab as saved.
+    val savingTabId = com.nekonaru.pedeef.ui.viewer.DocumentTabs.activeId
     scope.launch {
       val saved = withContext(Dispatchers.IO) {
         runCatching {
@@ -523,7 +525,7 @@ fun ViewerScreen(
       }
       persisted = true
       com.nekonaru.pedeef.ui.ViewerPayload.persisted = true
-      com.nekonaru.pedeef.ui.viewer.DocumentTabs.markPersisted(com.nekonaru.pedeef.ui.viewer.DocumentTabs.activeId)
+      com.nekonaru.pedeef.ui.viewer.DocumentTabs.markPersisted(savingTabId)
       showMessage(saved)
     }
   }

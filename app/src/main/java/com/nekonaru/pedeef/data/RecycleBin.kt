@@ -39,8 +39,8 @@ object RecycleBin {
       }
       target
     }.getOrElse {
-      // The original is still there: drop the partial bin copy and report failure.
-      runCatching { target.deleteRecursively() }
+      // Keep the bin copy: a failed delete may have removed part of the original,
+      // and this copy is then the only way to recover it.
       null
     }
   }
