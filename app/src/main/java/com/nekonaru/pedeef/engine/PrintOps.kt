@@ -51,8 +51,14 @@ private class PdfPrintAdapter(private val file: File, private val displayName: S
     try {
       val total = pageCount()
       val all = pages.isEmpty() || (pages.size == 1 && pages[0].start == 0 && pages[0].end >= total - 1)
-      val outBytes = if (all) file.readBytes() else rewritePages(pages, total)
-      FileOutputStream(destination.fileDescriptor).use { it.write(outBytes) }
+      FileOutputStream(destination.fileDescriptor).use { out ->
+        if (all) {
+          // Stream the whole file instead of copying it into memory.
+          file.inputStream().use { it.copyTo(out) }
+        } else {
+          out.write(rewritePages(pages, total))
+        }
+      }
       file.delete()
       callback.onWriteFinished(pages)
     } catch (e: Exception) {

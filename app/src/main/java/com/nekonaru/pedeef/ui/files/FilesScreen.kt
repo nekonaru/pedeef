@@ -1083,6 +1083,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
             runCatching { com.nekonaru.pedeef.data.SearchIndex.remove(context, removed) }
             com.nekonaru.pedeef.data.Starred.remove(context, removed)
           } else {
+            withContext(Dispatchers.Main) { showMessage(s.genericError) }
             com.nekonaru.pedeef.data.Starred.load(context)
           }
           withContext(Dispatchers.Main) {

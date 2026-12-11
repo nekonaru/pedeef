@@ -55,6 +55,11 @@ object DocumentTabs {
     return tabs.isNotEmpty()
   }
 
+  fun markPersisted(id: String) {
+    val index = tabs.indexOfFirst { it.id == id }
+    if (index >= 0) tabs[index] = tabs[index].copy(persisted = true)
+  }
+
   fun setPage(id: String, page: Int) {
     val index = tabs.indexOfFirst { it.id == id }
     if (index < 0) return

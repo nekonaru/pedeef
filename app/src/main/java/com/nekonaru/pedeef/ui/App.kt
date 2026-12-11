@@ -151,7 +151,7 @@ fun App() {
   // The tab budget follows the device heap, like the render cache.
   LaunchedEffect(Unit) {
     val memoryClass = ((context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.memoryClass ?: 128)
-    com.nekonaru.pedeef.ui.viewer.DocumentTabs.maxTotalBytes = (memoryClass * 1024L * 1024).coerceAtMost(256L * 1024 * 1024)
+    com.nekonaru.pedeef.ui.viewer.DocumentTabs.maxTotalBytes = (memoryClass * 1024L * 1024 / 2).coerceAtMost(256L * 1024 * 1024)
   }
   var settings by remember { mutableStateOf(Settings.load(context)) }
   val systemLocales = LocalConfiguration.current.locales.toLanguageTags()
@@ -248,11 +248,10 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
     if (settings.onboardingDone) {
       ShortcutRoute.consume()
       if (nav.currentDestination?.route != "shell") {
-        // Leaving the viewer this way must also drop its payload and plaintext tabs.
-        if (nav.currentDestination?.route == "viewer") {
-          ViewerPayload.clear()
-          com.nekonaru.pedeef.ui.viewer.DocumentTabs.clear()
-        }
+        // The viewer may be further back in the stack, so always drop its payload and
+        // plaintext tabs before returning to the shell.
+        ViewerPayload.clear()
+        com.nekonaru.pedeef.ui.viewer.DocumentTabs.clear()
         nav.popBackStack("shell", false)
       }
       nav.navigate(target)

@@ -281,11 +281,13 @@ fun FillSignEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
     SignaturePad(
       onDone = { bitmap ->
         pendingImage = bitmap
-        pendingKind = "signature"
         showSignaturePad = false
-        // PNG compression and two file writes stay off the main thread.
+        // PNG compression and two file writes stay off the main thread, and the kind is
+        // published only once the URI exists, so a tap cannot place a stale image.
         pickerScope.launch {
-          pendingUri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { saveTempImage(bitmap) }
+          val uri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { saveTempImage(bitmap) }
+          pendingUri = uri
+          pendingKind = "signature"
         }
       },
       onDismiss = { showSignaturePad = false },

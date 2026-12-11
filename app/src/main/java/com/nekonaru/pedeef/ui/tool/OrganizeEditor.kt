@@ -79,7 +79,7 @@ fun OrganizeEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
     }
     // The tool screen is a vertical scroll, so the grid needs a bounded height: a lazy grid
     // inside an infinite-height parent throws.
-    val gridHeight = ((order.size + 2) / 3) * 96
+    val gridHeight = ((order.size + 2) / 3) * 152
     LazyVerticalGrid(
       columns = GridCells.Fixed(3),
       horizontalArrangement = Arrangement.spacedBy(8.dp),

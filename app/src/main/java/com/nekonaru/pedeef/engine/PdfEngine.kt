@@ -764,8 +764,9 @@ fun imagesToPdfStreaming(files: List<Named>): ByteArray {
   PDDocument().use { doc ->
     val maxSide = 2200f
     var added = 0
+    var skipped = 0
     for (f in files) {
-      val bitmap = runCatching { decodeScaled(f.bytes) }.getOrNull() ?: continue
+      val bitmap = runCatching { decodeScaled(f.bytes) }.getOrNull() ?: run { skipped++; continue }
       try {
         val k = min(1f, maxSide / max(bitmap.width, bitmap.height).toFloat())
         val w = max(1f, bitmap.width * k)
@@ -780,6 +781,7 @@ fun imagesToPdfStreaming(files: List<Named>): ByteArray {
       }
     }
     if (added == 0) fail("Pick at least one image.")
+    if (skipped > 0) fail("Could not decode $skipped image(s).")
     return doc.bytes()
   }
 }

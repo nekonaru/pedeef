@@ -32,13 +32,17 @@ object RecycleBin {
             child.copyTo(destination, overwrite = false)
           }
         }
-        file.deleteRecursively()
+        if (!file.deleteRecursively()) error("Could not remove the original folder.")
       } else {
         file.copyTo(target, overwrite = false)
-        file.delete()
+        if (!file.delete()) error("Could not remove the original file.")
       }
       target
-    }.getOrNull()
+    }.getOrElse {
+      // The original is still there: drop the partial bin copy and report failure.
+      runCatching { target.deleteRecursively() }
+      null
+    }
   }
 
   fun list(context: Context): List<File> =
