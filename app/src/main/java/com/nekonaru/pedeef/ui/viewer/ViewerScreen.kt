@@ -100,6 +100,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nekonaru.pedeef.engine.mentionsEncrypt
+import com.nekonaru.pedeef.engine.readCapped
 import com.nekonaru.pedeef.engine.unlockBytes
 import com.nekonaru.pedeef.engine.withTempPdf
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
@@ -140,11 +141,45 @@ private sealed interface PageSizes {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMode: () -> Unit = {}, gesturesEnabled: Boolean = true, readingMode: String = "continuous", nightScheduleEnabled: Boolean = false, nightStart: Int = 19, nightEnd: Int = 6, readerTheme: String = "white") {
+fun ViewerScreen(
+  onBack: () -> Unit,
+  nightMode: Boolean = false,
+  onToggleNightMode: () -> Unit = {},
+  gesturesEnabled: Boolean = true,
+  readingMode: String = "continuous",
+  nightScheduleEnabled: Boolean = false,
+  nightStart: Int = 19,
+  nightEnd: Int = 6,
+  readerTheme: String = "white",
+  onEditPages: () -> Unit = {},
+) {
   val s = LocalPedeefStrings.current
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val clipboard = LocalClipboardManager.current
+  // Leaving the viewer for the shell drops the open tabs (their bytes are held in memory).
+  fun leaveViewer() {
+    com.nekonaru.pedeef.ui.viewer.DocumentTabs.clear()
+    onBack()
+  }
+  // Opens another document as a new tab without leaving the viewer.
+  val tabPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+    androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+  ) { uri ->
+    if (uri == null) return@rememberLauncherForActivityResult
+    scope.launch {
+      val data = withContext(Dispatchers.IO) {
+        context.contentResolver.openInputStream(uri)?.use { it.readCapped(200L * 1024 * 1024) }
+      } ?: return@launch
+      val pickedName = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+        val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+        if (c.moveToFirst() && idx >= 0) c.getString(idx) else "document.pdf"
+      } ?: "document.pdf"
+      val safe = if (pickedName.endsWith(".pdf", true)) pickedName else "$pickedName.pdf"
+      com.nekonaru.pedeef.ui.viewer.DocumentTabs.open(safe, data, false)
+      com.nekonaru.pedeef.ui.ViewerPayload.set(data, safe, false)
+    }
+  }
   val initialBytes = com.nekonaru.pedeef.ui.ViewerPayload.bytes
   val payloadVersion = com.nekonaru.pedeef.ui.ViewerPayload.version
   var payload by remember(payloadVersion) { mutableStateOf(initialBytes) }
@@ -212,7 +247,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
   }
   // System back must also clear the in-memory payload. Register before any early return so it is
   // active during the decrypt spinner; the password dialog handles its own dismissal.
-  androidx.activity.compose.BackHandler(enabled = autoDecrypt !is AutoDecrypt.NeedsPassword, onBack = onBack)
+  androidx.activity.compose.BackHandler(enabled = autoDecrypt !is AutoDecrypt.NeedsPassword, onBack = { leaveViewer() })
   when (val a = autoDecrypt) {
     AutoDecrypt.Working -> {
       Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -340,9 +375,12 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     onDispose {
       // Leaving quickly beats the 600 ms debounce, so the last page is saved here too,
       // off the main thread through a writer that survives this screen.
-      if (resumedNow && persistedNow) {
+      if (resumedNow) {
         val page = if (spreadNow) listState.firstVisibleItemIndex * 2 + 1 else listState.firstVisibleItemIndex + 1
-        com.nekonaru.pedeef.data.ReadingPositions.saveAsync(context, resumeKey, page)
+        // Remember the page for the tab, and for the file tree only for saved documents.
+        val active = com.nekonaru.pedeef.ui.viewer.DocumentTabs.activeId
+        if (active.isNotEmpty()) com.nekonaru.pedeef.ui.viewer.DocumentTabs.setPage(active, page)
+        if (persistedNow) com.nekonaru.pedeef.data.ReadingPositions.saveAsync(context, resumeKey, page)
       }
     }
   }
@@ -526,7 +564,7 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
       Column(Modifier.pointerInput(Unit) { detectTapGestures { poke() } }) {
         TopAppBar(
           title = { Text(name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
-          navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = s.back) } },
+          navigationIcon = { IconButton(onClick = { leaveViewer() }) { Icon(Icons.Default.ArrowBack, contentDescription = s.back) } },
           actions = {
             TextButton(onClick = { poke(); zoomLevel = (zoomLevel + 1) % 3 }) {
               Text("${(zoomFactor * 100).toInt()}%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -608,11 +646,62 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
                   if (speaking) { speaker.stop(); speaking = false }
                   else { speaking = true; speakToken++; pageTextIndex = (currentPage - 1).coerceAtLeast(0) }
                 })
+                DropdownMenuItem(text = { Text(s.openAnother) }, onClick = { menuExpanded = false; tabPicker.launch("application/pdf") })
+                DropdownMenuItem(
+                  text = { Text(com.nekonaru.pedeef.tools.toolById("organize")?.title(s === com.nekonaru.pedeef.i18n.Id) ?: s.more) },
+                  enabled = n > 0,
+                  onClick = {
+                    menuExpanded = false
+                    // The tool reads the handed document, so the viewer payload is not involved.
+                    com.nekonaru.pedeef.ui.ToolInput.set(working, name)
+                    onEditPages()
+                  },
+                )
                 DropdownMenuItem(text = { Text(s.openElsewhere) }, onClick = { menuExpanded = false; shareExternally() })
               }
             }
           },
         )
+        // Open document tabs: switch without leaving the viewer.
+        val docTabs = com.nekonaru.pedeef.ui.viewer.DocumentTabs.tabs
+        if (docTabs.size > 1) {
+          Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            docTabs.forEachIndexed { i, tab ->
+              androidx.compose.material3.FilterChip(
+                selected = tab.id == com.nekonaru.pedeef.ui.viewer.DocumentTabs.activeId,
+                onClick = {
+                  if (tab.id != com.nekonaru.pedeef.ui.viewer.DocumentTabs.activeId) {
+                    com.nekonaru.pedeef.ui.viewer.DocumentTabs.setPage(com.nekonaru.pedeef.ui.viewer.DocumentTabs.activeId, currentPage)
+                    com.nekonaru.pedeef.ui.viewer.DocumentTabs.open(tab.name, tab.bytes, tab.persisted)
+                    // Continue a tab where it was left, unless it was on the first page.
+                    com.nekonaru.pedeef.ui.ViewerPayload.startPage = tab.lastPage.takeIf { it > 1 } ?: 0
+                    com.nekonaru.pedeef.ui.ViewerPayload.set(tab.bytes, tab.name, tab.persisted)
+                  }
+                },
+                label = { Text(tab.name, maxLines = 1) },
+                trailingIcon = {
+                  Icon(
+                    Icons.Outlined.Close,
+                    contentDescription = s.cancel,
+                    modifier = Modifier.size(16.dp).clickable {
+                      val wasActive = tab.id == com.nekonaru.pedeef.ui.viewer.DocumentTabs.activeId
+                      val remains = com.nekonaru.pedeef.ui.viewer.DocumentTabs.close(i)
+                      if (!remains) leaveViewer()
+                      else if (wasActive) {
+                        val next = com.nekonaru.pedeef.ui.viewer.DocumentTabs.tabs.last()
+                        com.nekonaru.pedeef.ui.ViewerPayload.startPage = next.lastPage.takeIf { it > 1 } ?: 0
+                        com.nekonaru.pedeef.ui.ViewerPayload.set(next.bytes, next.name, next.persisted)
+                      }
+                    },
+                  )
+                },
+              )
+            }
+          }
+        }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 12.dp)) {
           OutlinedTextField(
             value = query,

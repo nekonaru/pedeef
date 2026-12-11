@@ -91,6 +91,24 @@ object ViewerPayload {
   }
 }
 
+/** A document handed from the viewer to a tool, consumed once by the tool screen. */
+object ToolInput {
+  var bytes: ByteArray? = null
+  var name: String = "document.pdf"
+
+  fun set(data: ByteArray, fileName: String) {
+    bytes = data
+    name = fileName
+  }
+
+  fun consume(): Pair<String, ByteArray>? {
+    val data = bytes ?: return null
+    val fileName = name
+    bytes = null
+    return fileName to data
+  }
+}
+
 /** Images handed to the app by another app's share sheet, consumed once by an image tool. */
 object IncomingImages {
   var items: List<Pair<String, ByteArray>> = emptyList()
@@ -127,18 +145,13 @@ object ShortcutRoute {
   }
 }
 
-private fun resolveLanguage(settings: SettingsState, systemLocales: String): Strings = when (settings.language) {
-  "en" -> En
-  "id" -> Id
-  else -> if (systemLocales.contains("id")) Id else En
-}
-
 @Composable
 fun App() {
   val context = LocalContext.current
   var settings by remember { mutableStateOf(Settings.load(context)) }
   val systemLocales = LocalConfiguration.current.locales.toLanguageTags()
-  val strings = resolveLanguage(settings, systemLocales)
+  // One resolution rule, shared with the widget.
+  val strings = com.nekonaru.pedeef.i18n.stringsFor(settings.language, systemLocales)
   // One writer: overlapping saves to the same AtomicFile could interleave and leave invalid JSON.
   val saveScope = remember { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO.limitedParallelism(1)) }
   fun update(transform: (SettingsState) -> SettingsState) {
@@ -157,6 +170,10 @@ fun App() {
     } else {
       window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
     }
+  }
+  LaunchedEffect(lockState.unlocked) {
+    // Tab bytes are plaintext documents: drop them when the app locks.
+    if (!lockState.unlocked) com.nekonaru.pedeef.ui.viewer.DocumentTabs.clear()
   }
   LaunchedEffect(settings.appLockEnabled) {
     // No PIN on this device (for example a backup restored the flag but not the PIN): never lock out.
@@ -208,6 +225,8 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
     }
   }
   fun openViewer(bytes: ByteArray, name: String, persisted: Boolean = true) {
+    // Register the document as a tab before showing it.
+    com.nekonaru.pedeef.ui.viewer.DocumentTabs.open(name, bytes, persisted)
     ViewerPayload.set(bytes, name, persisted)
     nav.navigate("viewer")
   }
@@ -325,6 +344,7 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
             nightStart = settings.nightStart,
             nightEnd = settings.nightEnd,
             readerTheme = settings.readerTheme,
+            onEditPages = { nav.navigate("tool/organize") },
           )
         }
       }
