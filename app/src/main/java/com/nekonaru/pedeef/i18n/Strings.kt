@@ -345,9 +345,15 @@ class Strings(private val map: Map<String, String>) {
   val infoProducer: String get() = map["infoProducer"]!!
   val infoEncrypted: String get() = map["infoEncrypted"]!!
   val infoSize: String get() = map["infoSize"]!!
+
+  val openAnother: String get() = map["openAnother"]!!
+
+  val widgetEmpty: String get() = map["widgetEmpty"]!!
 }
 
 val En = Strings(mapOf(
+  "widgetEmpty" to "No recent PDFs",
+  "openAnother" to "Open another PDF",
   "infoTitle" to "Title",
   "infoAuthor" to "Author",
   "infoProducer" to "Producer",
@@ -682,6 +688,8 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "widgetEmpty" to "Belum ada PDF terbaru",
+  "openAnother" to "Buka PDF lain",
   "infoTitle" to "Judul",
   "infoAuthor" to "Penulis",
   "infoProducer" to "Produsen",
@@ -1016,3 +1024,10 @@ val Id = Strings(mapOf(
 ))
 
 val LocalPedeefStrings = staticCompositionLocalOf { En }
+
+/** Same rule the app uses, also available outside composition (for example the widget). */
+fun stringsFor(language: String, systemLocales: String): Strings = when (language) {
+  "en" -> En
+  "id" -> Id
+  else -> if (systemLocales.contains("id") || systemLocales.contains("in")) Id else En
+}

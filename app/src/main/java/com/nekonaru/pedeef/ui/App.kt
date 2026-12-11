@@ -208,6 +208,8 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
     }
   }
   fun openViewer(bytes: ByteArray, name: String, persisted: Boolean = true) {
+    // Register the document as a tab before showing it.
+    com.nekonaru.pedeef.ui.viewer.DocumentTabs.open(name, bytes, persisted)
     ViewerPayload.set(bytes, name, persisted)
     nav.navigate("viewer")
   }
@@ -325,6 +327,11 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
             nightStart = settings.nightStart,
             nightEnd = settings.nightEnd,
             readerTheme = settings.readerTheme,
+            onEditPages = { bytes, name ->
+              // Hand the open document to the Organize tool, then return to the result viewer.
+              ViewerPayload.set(bytes, name, true)
+              nav.navigate("tool/organize")
+            },
           )
         }
       }

@@ -45,7 +45,11 @@ class MainActivity : ComponentActivity() {
     FilesStore.root(applicationContext) // make sure the tree exists before any screen reads it
     Pins.load(applicationContext)
     // Walks the tree and talks to the shortcut service; never on the main thread.
-    scope.launch(kotlinx.coroutines.Dispatchers.IO) { com.nekonaru.pedeef.data.RecentShortcuts.refresh(applicationContext) }
+    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+      com.nekonaru.pedeef.data.RecentShortcuts.refresh(applicationContext)
+      // Keep the home screen widget in step with the file tree.
+      com.nekonaru.pedeef.data.RecentFilesWidget.refresh(applicationContext)
+    }
     // A recreated activity must not reprocess the original intent (reopening a closed PDF,
     // asking for the password again after rotation).
     if (savedInstanceState == null) consumeLaunchIntent(intent)

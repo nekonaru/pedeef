@@ -48,6 +48,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -242,10 +245,32 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
   }
 
+  val scroll = rememberScrollState()
+  var settingsQuery by remember { mutableStateOf("") }
+  val sectionPositions = remember { androidx.compose.runtime.mutableStateMapOf<String, Float>() }
+  val sectionKeywords = remember {
+    mapOf(
+      "appearance" to "theme color scheme dark light font size motion animation accent grid sections night schedule reading background",
+      "backupRestore" to "backup restore export import",
+      "language" to "language english indonesia",
+      "filesTitle" to "files storage cache index search permission",
+      "about" to "about version update sponsor developer github privacy license",
+      "appLock" to "lock pin password security timeout accent reading hide preview",
+      "activityLog" to "activity log history",
+      "more" to "privacy license open source",
+    )
+  }
+  LaunchedEffect(settingsQuery) {
+    val q = settingsQuery.trim()
+    if (q.isEmpty()) return@LaunchedEffect
+    kotlinx.coroutines.delay(200)
+    val key = sectionPositions.keys.firstOrNull { it.contains(q, true) || sectionKeywords[it]?.contains(q, true) == true } ?: return@LaunchedEffect
+    scroll.animateScrollTo((sectionPositions[key] ?: 0f).toInt())
+  }
   Scaffold(topBar = { TopAppBar(title = { Text(s.settingsTitle) }) }) { padding ->
     Column(
       Modifier
-        .verticalScroll(rememberScrollState())
+        .verticalScroll(scroll)
         .padding(padding)
         .padding(horizontal = Dimens.Lg),
       verticalArrangement = Arrangement.spacedBy(Dimens.Xs),
@@ -276,7 +301,15 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
         }
       }
 
-      GroupLabel(s.appearance)
+      OutlinedTextField(
+        value = settingsQuery,
+        onValueChange = { settingsQuery = it },
+        placeholder = { Text(s.searchSettings) },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.Sm),
+      )
+      SearchableLabel("appearance", s.appearance) { key, y -> sectionPositions[key] = y }
       Group {
         Column(Modifier.padding(Dimens.Lg), verticalArrangement = Arrangement.spacedBy(Dimens.Lg)) {
           Column {
@@ -403,7 +436,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
         }
       }
 
-      GroupLabel(s.backupRestore)
+      SearchableLabel("backupRestore", s.backupRestore) { k, y -> sectionPositions[k] = y }
       Group {
         ListRow(Icons.Default.SaveAlt, s.exportBackup, null, onClick = {
           scope.launch(Dispatchers.IO) {
@@ -424,7 +457,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
         })
       }
 
-      GroupLabel(s.language)
+      SearchableLabel("language", s.language) { k, y -> sectionPositions[k] = y }
       Group {
         Column(Modifier.padding(Dimens.Lg)) {
           Text(s.language, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
@@ -441,7 +474,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
         }
       }
 
-      GroupLabel(s.filesTitle)
+      SearchableLabel("filesTitle", s.filesTitle) { k, y -> sectionPositions[k] = y }
       Group {
         ListRow(
           Icons.Default.FolderOpen,
@@ -471,7 +504,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
         ListRow(Icons.Default.Delete, s.clearAppData, null, onClick = { showClear = true }, danger = true)
       }
 
-      GroupLabel(s.about)
+      SearchableLabel("about", s.about) { k, y -> sectionPositions[k] = y }
       Group {
         ListRow(
           Icons.Default.Info,
@@ -500,7 +533,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
         )
       }
 
-      GroupLabel(s.appLock)
+      SearchableLabel("appLock", s.appLock) { k, y -> sectionPositions[k] = y }
       Group {
         Column(Modifier.padding(Dimens.Lg)) {
           Row(verticalAlignment = Alignment.CenterVertically) {
@@ -555,7 +588,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
         }
       }
 
-      GroupLabel(s.activityLog)
+      SearchableLabel("activityLog", s.activityLog) { k, y -> sectionPositions[k] = y }
       Group {
         ListRow(Icons.Default.Delete, s.clearActivity, null, onClick = {
           scope.launch(Dispatchers.IO) {
@@ -565,7 +598,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
         })
       }
 
-      GroupLabel(if (indonesian) "Lainnya" else "More")
+      SearchableLabel("more", if (indonesian) "Lainnya" else "More") { k, y -> sectionPositions[k] = y }
       Group {
         ListRow(Icons.Default.PrivacyTip, s.privacyPolicy, null, onClick = { showPrivacy = true })
         ListRow(Icons.Default.Description, s.openSource, null, onClick = { showLicenses = true })
@@ -681,6 +714,11 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
 }
 
 private val File.depth: Int get() = absolutePath.count { it == '/' || it == '\\' }
+
+@Composable
+private fun SearchableLabel(key: String, text: String, onPosition: (String, Float) -> Unit) {
+  Box(Modifier.onGloballyPositioned { onPosition(key, it.positionInParent().y) }) { GroupLabel(text) }
+}
 
 @Composable
 private fun SchemeDot(color: Int, name: String, selected: Boolean, onClick: () -> Unit) {

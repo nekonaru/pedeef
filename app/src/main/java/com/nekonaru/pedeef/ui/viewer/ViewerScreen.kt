@@ -100,6 +100,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nekonaru.pedeef.engine.mentionsEncrypt
+import com.nekonaru.pedeef.engine.readCapped
 import com.nekonaru.pedeef.engine.unlockBytes
 import com.nekonaru.pedeef.engine.withTempPdf
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
@@ -140,11 +141,40 @@ private sealed interface PageSizes {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMode: () -> Unit = {}, gesturesEnabled: Boolean = true, readingMode: String = "continuous", nightScheduleEnabled: Boolean = false, nightStart: Int = 19, nightEnd: Int = 6, readerTheme: String = "white") {
+fun ViewerScreen(
+  onBack: () -> Unit,
+  nightMode: Boolean = false,
+  onToggleNightMode: () -> Unit = {},
+  gesturesEnabled: Boolean = true,
+  readingMode: String = "continuous",
+  nightScheduleEnabled: Boolean = false,
+  nightStart: Int = 19,
+  nightEnd: Int = 6,
+  readerTheme: String = "white",
+  onEditPages: (ByteArray, String) -> Unit = { _, _ -> },
+) {
   val s = LocalPedeefStrings.current
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val clipboard = LocalClipboardManager.current
+  // Opens another document as a new tab without leaving the viewer.
+  val tabPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+    androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+  ) { uri ->
+    if (uri == null) return@rememberLauncherForActivityResult
+    scope.launch {
+      val data = withContext(Dispatchers.IO) {
+        context.contentResolver.openInputStream(uri)?.use { it.readCapped(200L * 1024 * 1024) }
+      } ?: return@launch
+      val pickedName = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+        val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+        if (c.moveToFirst() && idx >= 0) c.getString(idx) else "document.pdf"
+      } ?: "document.pdf"
+      val safe = if (pickedName.endsWith(".pdf", true)) pickedName else "$pickedName.pdf"
+      com.nekonaru.pedeef.ui.viewer.DocumentTabs.open(safe, data, false)
+      com.nekonaru.pedeef.ui.ViewerPayload.set(data, safe, false)
+    }
+  }
   val initialBytes = com.nekonaru.pedeef.ui.ViewerPayload.bytes
   val payloadVersion = com.nekonaru.pedeef.ui.ViewerPayload.version
   var payload by remember(payloadVersion) { mutableStateOf(initialBytes) }
@@ -340,9 +370,12 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
     onDispose {
       // Leaving quickly beats the 600 ms debounce, so the last page is saved here too,
       // off the main thread through a writer that survives this screen.
-      if (resumedNow && persistedNow) {
+      if (resumedNow) {
         val page = if (spreadNow) listState.firstVisibleItemIndex * 2 + 1 else listState.firstVisibleItemIndex + 1
-        com.nekonaru.pedeef.data.ReadingPositions.saveAsync(context, resumeKey, page)
+        // Remember the page for the tab, and for the file tree only for saved documents.
+        val idx = com.nekonaru.pedeef.ui.viewer.DocumentTabs.tabs.indexOfFirst { it.name == name }
+        if (idx >= 0) com.nekonaru.pedeef.ui.viewer.DocumentTabs.setPage(idx, page)
+        if (persistedNow) com.nekonaru.pedeef.data.ReadingPositions.saveAsync(context, resumeKey, page)
       }
     }
   }
@@ -608,11 +641,54 @@ fun ViewerScreen(onBack: () -> Unit, nightMode: Boolean = false, onToggleNightMo
                   if (speaking) { speaker.stop(); speaking = false }
                   else { speaking = true; speakToken++; pageTextIndex = (currentPage - 1).coerceAtLeast(0) }
                 })
+                DropdownMenuItem(text = { Text(s.openAnother) }, onClick = { menuExpanded = false; tabPicker.launch("application/pdf") })
+                DropdownMenuItem(
+                  text = { Text(com.nekonaru.pedeef.tools.toolById("organize")?.title(s === com.nekonaru.pedeef.i18n.Id) ?: s.more) },
+                  enabled = n > 0,
+                  onClick = { menuExpanded = false; onEditPages(working, name) },
+                )
                 DropdownMenuItem(text = { Text(s.openElsewhere) }, onClick = { menuExpanded = false; shareExternally() })
               }
             }
           },
         )
+        // Open document tabs: switch without leaving the viewer.
+        val docTabs = com.nekonaru.pedeef.ui.viewer.DocumentTabs.tabs
+        if (docTabs.size > 1) {
+          Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            docTabs.forEachIndexed { i, tab ->
+              androidx.compose.material3.FilterChip(
+                selected = tab.name == name,
+                onClick = {
+                  if (tab.name != name) {
+                    val idx = docTabs.indexOfFirst { it.name == name }
+                    if (idx >= 0) com.nekonaru.pedeef.ui.viewer.DocumentTabs.setPage(idx, currentPage)
+                    com.nekonaru.pedeef.ui.ViewerPayload.set(tab.bytes, tab.name, tab.persisted)
+                  }
+                },
+                label = { Text(tab.name, maxLines = 1) },
+                trailingIcon = {
+                  Icon(
+                    Icons.Outlined.Close,
+                    contentDescription = s.cancel,
+                    modifier = Modifier.size(16.dp).clickable {
+                      val wasActive = tab.name == name
+                      val remains = com.nekonaru.pedeef.ui.viewer.DocumentTabs.close(i)
+                      if (!remains) onBack()
+                      else if (wasActive) {
+                        val next = com.nekonaru.pedeef.ui.viewer.DocumentTabs.tabs.last()
+                        com.nekonaru.pedeef.ui.ViewerPayload.set(next.bytes, next.name, next.persisted)
+                      }
+                    },
+                  )
+                },
+              )
+            }
+          }
+        }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 12.dp)) {
           OutlinedTextField(
             value = query,
