@@ -144,6 +144,12 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
   var showInfo by remember { mutableStateOf(false) }
   var previewText by remember { mutableStateOf("") }
 
+  // A document handed over from the viewer (for example "edit pages") is consumed once.
+  LaunchedEffect(Unit) {
+    val handed = com.nekonaru.pedeef.ui.ToolInput.consume() ?: return@LaunchedEffect
+    if (picked.isEmpty()) picked = listOf(PickedFile(handed.first, handed.second))
+  }
+
   val incomingVersion = com.nekonaru.pedeef.ui.IncomingImages.version
   LaunchedEffect(incomingVersion) {
     if (tool.input == Input.Images && com.nekonaru.pedeef.ui.IncomingImages.items.isNotEmpty()) {

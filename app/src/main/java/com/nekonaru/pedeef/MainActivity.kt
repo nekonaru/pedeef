@@ -57,6 +57,14 @@ class MainActivity : ComponentActivity() {
     setContent { App() }
   }
 
+  override fun onStop() {
+    super.onStop()
+    // Leaving the app is the natural moment to bring the widget up to date.
+    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+      com.nekonaru.pedeef.data.RecentFilesWidget.refresh(applicationContext)
+    }
+  }
+
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)

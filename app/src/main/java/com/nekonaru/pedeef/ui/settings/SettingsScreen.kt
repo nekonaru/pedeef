@@ -264,17 +264,39 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
     val q = settingsQuery.trim()
     if (q.isEmpty()) return@LaunchedEffect
     kotlinx.coroutines.delay(200)
-    val key = sectionPositions.keys.firstOrNull { it.contains(q, true) || sectionKeywords[it]?.contains(q, true) == true } ?: return@LaunchedEffect
+    val labels = mapOf(
+      "appearance" to "Appearance Tampilan",
+      "backupRestore" to "Backup and restore Cadangan",
+      "language" to "Language Bahasa",
+      "filesTitle" to "Files File",
+      "about" to "About Tentang",
+      "appLock" to "App lock Kunci",
+      "activityLog" to "Activity log Aktivitas",
+      "more" to "More Lainnya",
+    )
+    val key = sectionPositions.entries
+      .filter { (k, _) -> k.contains(q, true) || sectionKeywords[k]?.contains(q, true) == true || labels[k]?.contains(q, true) == true }
+      .minByOrNull { it.value }?.key ?: return@LaunchedEffect
     scroll.animateScrollTo((sectionPositions[key] ?: 0f).toInt())
   }
   Scaffold(topBar = { TopAppBar(title = { Text(s.settingsTitle) }) }) { padding ->
-    Column(
-      Modifier
-        .verticalScroll(scroll)
-        .padding(padding)
-        .padding(horizontal = Dimens.Lg),
-      verticalArrangement = Arrangement.spacedBy(Dimens.Xs),
-    ) {
+    Column(Modifier.padding(padding)) {
+      // Pinned above the scrolling content, so it stays visible while searching.
+      OutlinedTextField(
+        value = settingsQuery,
+        onValueChange = { settingsQuery = it },
+        placeholder = { Text(s.searchSettings) },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.Lg).padding(bottom = Dimens.Sm),
+      )
+      Column(
+        Modifier
+          .weight(1f)
+          .verticalScroll(scroll)
+          .padding(horizontal = Dimens.Lg),
+        verticalArrangement = Arrangement.spacedBy(Dimens.Xs),
+      ) {
       // Header card: app identity
       ElevatedCard(
         shape = RoundedCornerShape(Dimens.CardRadius),
@@ -301,14 +323,6 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
         }
       }
 
-      OutlinedTextField(
-        value = settingsQuery,
-        onValueChange = { settingsQuery = it },
-        placeholder = { Text(s.searchSettings) },
-        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.Sm),
-      )
       SearchableLabel("appearance", s.appearance) { key, y -> sectionPositions[key] = y }
       Group {
         Column(Modifier.padding(Dimens.Lg), verticalArrangement = Arrangement.spacedBy(Dimens.Lg)) {
@@ -604,6 +618,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
         ListRow(Icons.Default.Description, s.openSource, null, onClick = { showLicenses = true })
       }
       Box(Modifier.padding(bottom = Dimens.Xl))
+      }
     }
   }
 
