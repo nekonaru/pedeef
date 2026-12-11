@@ -374,14 +374,15 @@ fun ViewerScreen(
   val resumedNow by androidx.compose.runtime.rememberUpdatedState(resumed)
   val persistedNow by androidx.compose.runtime.rememberUpdatedState(persisted)
   androidx.compose.runtime.DisposableEffect(resumeKey) {
+    // Captured now: by dispose time activeId may already point at the next tab.
+    val tabId = com.nekonaru.pedeef.ui.viewer.DocumentTabs.activeId
     onDispose {
       // Leaving quickly beats the 600 ms debounce, so the last page is saved here too,
       // off the main thread through a writer that survives this screen.
       if (resumedNow) {
         val page = if (spreadNow) listState.firstVisibleItemIndex * 2 + 1 else listState.firstVisibleItemIndex + 1
         // Remember the page for the tab, and for the file tree only for saved documents.
-        val active = com.nekonaru.pedeef.ui.viewer.DocumentTabs.activeId
-        if (active.isNotEmpty()) com.nekonaru.pedeef.ui.viewer.DocumentTabs.setPage(active, page)
+        if (tabId.isNotEmpty()) com.nekonaru.pedeef.ui.viewer.DocumentTabs.setPage(tabId, page)
         if (persistedNow) com.nekonaru.pedeef.data.ReadingPositions.saveAsync(context, resumeKey, page)
       }
     }
@@ -644,6 +645,7 @@ fun ViewerScreen(
                 DropdownMenuItem(text = { Text(s.copyPageText) }, enabled = n > 0, onClick = {
                   menuExpanded = false
                   copyPage = (currentPage - 1).coerceAtLeast(0)
+                  speakToken = 0
                   copyToken++
                   pageTextIndex = copyPage
                 })
@@ -653,6 +655,7 @@ fun ViewerScreen(
                   else {
                     speaking = true
                     speakPage = (currentPage - 1).coerceAtLeast(0)
+                    copyToken = 0
                     speakToken++
                     pageTextIndex = speakPage
                   }

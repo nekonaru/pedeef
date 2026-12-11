@@ -304,7 +304,7 @@ private suspend fun runBatchV2(
     index++
     if (index < startIndex) continue
     processed++
-    if (skipProcessed && file.name in processedNames) {
+    if (skipProcessed && file.absolutePath in processedNames) {
       skipped++
       reportRows.add("${escapeCsv(file.name)},SKIPPED,,0,already processed")
       onFile(file.name, "SKIPPED", index)
@@ -321,7 +321,7 @@ private suspend fun runBatchV2(
         reportRows.add("${escapeCsv(file.name)},OK,${escapeCsv(written.name)},${out.bytes.size},")
         saved++
       }
-      processedNames.add(file.name)
+      processedNames.add(file.absolutePath)
       runCatching { processedFile.writeText(processedNames.joinToString("\n")) }
       onFile(file.name, "OK", index)
     } catch (e: Throwable) {

@@ -172,9 +172,11 @@ fun pageToImage(bytes: ByteArray, pageNumber: Int, format: String, cacheDir: Fil
     PdfRenderer(fd).use { r ->
       if (pageNumber < 1 || pageNumber > r.pageCount) fail("Page number is outside this document.")
       r.openPage(pageNumber - 1).use { page ->
-        val w = minOf(1600, maxOf(1, page.width * 2))
-        val h = maxOf(1, (page.height * (w.toFloat() / maxOf(1, page.width))).toInt())
-        val bmp = Bitmap.createBitmap(w, minOf(h, 3200), Bitmap.Config.ARGB_8888)
+        // Scale both sides by one factor: clamping only the height would squash the image.
+        val scale = minOf(2f, 1600f / maxOf(1, page.width), 3200f / maxOf(1, page.height))
+        val w = maxOf(1, (page.width * scale).toInt())
+        val h = maxOf(1, (page.height * scale).toInt())
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         bmp.eraseColor(Color.WHITE)
         page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
         ByteArrayOutputStream().use { out ->
@@ -269,8 +271,9 @@ fun thumbnailZip(bytes: ByteArray, cacheDir: File): ByteArray = withTempPdf(byte
       ZipOutputStream(out).use { zip ->
         for (i in 0 until minOf(r.pageCount, 300)) {
           r.openPage(i).use { page ->
-            val w = 200
-            val h = maxOf(1, (page.height * (w.toFloat() / maxOf(1, page.width))).toInt().coerceAtMost(400))
+            val scale = minOf(200f / maxOf(1, page.width), 400f / maxOf(1, page.height))
+            val w = maxOf(1, (page.width * scale).toInt())
+            val h = maxOf(1, (page.height * scale).toInt())
             // PdfRenderer only accepts ARGB_8888; RGB_565 throws on most devices.
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             bmp.eraseColor(Color.WHITE)

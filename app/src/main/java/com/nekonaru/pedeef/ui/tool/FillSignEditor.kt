@@ -281,9 +281,12 @@ fun FillSignEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
     SignaturePad(
       onDone = { bitmap ->
         pendingImage = bitmap
-        pendingUri = saveTempImage(bitmap)
         pendingKind = "signature"
         showSignaturePad = false
+        // PNG compression and two file writes stay off the main thread.
+        pickerScope.launch {
+          pendingUri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { saveTempImage(bitmap) }
+        }
       },
       onDismiss = { showSignaturePad = false },
       indonesian = indonesian,
