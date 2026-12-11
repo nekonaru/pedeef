@@ -238,13 +238,28 @@ fun FillSignEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
             } else it
           })
         }) { Text(s.color, color = if (item.color != null) parseHex(item.color) else MaterialTheme.colorScheme.onSurface) }
-        androidx.compose.material3.IconButton(onClick = { apply(items.filterIndexed { i, _ -> i != index }) }) {
-          Icon(Icons.Default.Delete, contentDescription = null)
+        androidx.compose.material3.IconButton(onClick = {
+          val removed = items.getOrNull(index)
+          val remaining = items.filterIndexed { i, _ -> i != index }
+          apply(remaining)
+          // A placed picture keeps a PNG in sign-images: delete it with its item.
+          if (removed != null && removed.kind != "text" && remaining.none { it.uri == removed.uri }) {
+            val f = File(removed.uri)
+            if (f.parentFile?.name == "sign-images") runCatching { f.delete() }
+          }
+        }) {
+          Icon(Icons.Default.Delete, contentDescription = s.delete)
         }
       }
     }
     if (items.isNotEmpty()) {
-      OutlinedButton(onClick = { apply(emptyList()) }) { Text(if (indonesian) "Hapus semua" else "Clear all") }
+      OutlinedButton(onClick = {
+        val removed = items
+        apply(emptyList())
+        removed.filter { it.kind != "text" }.map { File(it.uri) }.distinctBy { it.absolutePath }
+          .filter { it.parentFile?.name == "sign-images" }
+          .forEach { runCatching { it.delete() } }
+      }) { Text(if (indonesian) "Hapus semua" else "Clear all") }
     }
   }
 

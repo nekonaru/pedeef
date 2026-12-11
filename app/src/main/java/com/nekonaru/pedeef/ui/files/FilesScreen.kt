@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -528,14 +529,21 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
         items(tagged, key = { entry -> entry.file.absolutePath }) { entry ->
           Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
-              if (selectionMode) {
-                val path = entry.file.absolutePath
-                selected = if (path in selected) selected - path else selected + path
-              } else {
-                openEntry(entry)
-              }
-            }.padding(horizontal = 10.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).combinedClickable(
+              onClick = {
+                if (selectionMode) {
+                  val path = entry.file.absolutePath
+                  selected = if (path in selected) selected - path else selected + path
+                } else {
+                  openEntry(entry)
+                }
+              },
+              // Native habit: long press starts a multi selection.
+              onLongClick = {
+                selectionMode = true
+                selected = selected + entry.file.absolutePath
+              },
+            ).padding(horizontal = 10.dp, vertical = 10.dp),
           ) {
             if (!hidePreview) {
               Box(

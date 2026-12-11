@@ -194,8 +194,10 @@ fun ViewerScreen(
   var pageTextForIndex by remember(payloadVersion) { mutableStateOf(-1) }
   var pageText by remember(payloadVersion) { mutableStateOf<String?>(null) }
   var copyToken by remember { mutableStateOf(0) }
+  var copyPage by remember { mutableStateOf(-1) }
   var speaking by remember { mutableStateOf(false) }
   var speakToken by remember { mutableStateOf(0) }
+  var speakPage by remember { mutableStateOf(-1) }
   val speaker = remember { PageSpeaker(context, onDone = { speaking = false }) }
   androidx.compose.runtime.DisposableEffect(Unit) { onDispose { speaker.close() } }
 
@@ -442,7 +444,7 @@ fun ViewerScreen(
   }
   LaunchedEffect(pageText, pageTextForIndex, pageTextIndex, speakToken) {
     if (!speaking || speakToken == 0) return@LaunchedEffect
-    if (pageTextForIndex != pageTextIndex) return@LaunchedEffect // still extracting the requested page
+    if (pageTextForIndex != speakPage) return@LaunchedEffect // still extracting the requested page
     val text = pageText
     if (text == null) {
       speaking = false
@@ -452,9 +454,10 @@ fun ViewerScreen(
     speakToken = 0
     speaker.speak(text)
   }
-  LaunchedEffect(pageText, pageTextForIndex, pageTextIndex, copyToken) {
+  LaunchedEffect(pageText, pageTextForIndex, copyPage, copyToken) {
     if (copyToken == 0) return@LaunchedEffect
-    if (pageTextForIndex != pageTextIndex) return@LaunchedEffect
+    // Compare against this request's own page: a later speak request must not redirect the copy.
+    if (pageTextForIndex != copyPage) return@LaunchedEffect
     val text = pageText ?: run { copyToken = 0; return@LaunchedEffect }
     clipboard.setText(AnnotatedString(text))
     showMessage(s.pageTextCopied)
@@ -639,12 +642,20 @@ fun ViewerScreen(
                 DropdownMenuItem(text = { Text(s.documentInfo) }, onClick = { menuExpanded = false; showDocInfo = true; poke() })
                 DropdownMenuItem(text = { Text(s.print) }, onClick = { menuExpanded = false; printPdf() })
                 DropdownMenuItem(text = { Text(s.copyPageText) }, enabled = n > 0, onClick = {
-                  menuExpanded = false; copyToken++; pageTextIndex = (currentPage - 1).coerceAtLeast(0)
+                  menuExpanded = false
+                  copyPage = (currentPage - 1).coerceAtLeast(0)
+                  copyToken++
+                  pageTextIndex = copyPage
                 })
                 DropdownMenuItem(text = { Text(if (speaking) s.stopSpeech else s.speakPage) }, enabled = n > 0, onClick = {
                   menuExpanded = false
                   if (speaking) { speaker.stop(); speaking = false }
-                  else { speaking = true; speakToken++; pageTextIndex = (currentPage - 1).coerceAtLeast(0) }
+                  else {
+                    speaking = true
+                    speakPage = (currentPage - 1).coerceAtLeast(0)
+                    speakToken++
+                    pageTextIndex = speakPage
+                  }
                 })
                 DropdownMenuItem(text = { Text(s.openAnother) }, onClick = { menuExpanded = false; tabPicker.launch("application/pdf") })
                 DropdownMenuItem(
