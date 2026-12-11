@@ -2,6 +2,22 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v13.0.0
+
+Rilis alur: tab dokumen, pengaturan yang bisa dicari, widget layar utama, dan jalan pintas ke edit halaman.
+
+### Fitur baru
+
+- **Tab dokumen.** Simpan hingga empat dokumen terbuka di viewer, berpindah lewat strip chip, tutup tab, atau buka PDF lain dari menu. Tiap tab mengingat halaman terakhirnya.
+- **Pengaturan yang bisa dicari.** Ketik yang kamu cari dan layar langsung menuju seksi yang cocok.
+- **Widget layar utama.** Menampilkan tiga PDF terbaru dan membuka masing-masing di viewer, memakai bahasa yang kamu pilih di aplikasi.
+- **Edit halaman dari viewer.** Menu viewer menyerahkan dokumen yang terbuka ke alat Atur Halaman.
+
+### Peningkatan
+
+- **Memori tab:** tab berbagi anggaran 256 MB dan yang tertua dikeluarkan, sehingga beberapa PDF besar tidak menghabiskan memori.
+- **Privasi:** isi tab dibuang saat viewer ditutup atau aplikasi dikunci, dan widget menyembunyikan nama file selama kunci aplikasi aktif.
+
 ## v12.0.0
 
 Rilis mayor: 30 alat PDF tambahan, lembar info dokumen, tema latar baca, dan run bar yang menetap.
