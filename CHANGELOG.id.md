@@ -2,6 +2,30 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v14.0.0
+
+Rilis penyempurnaan dari audit mendalam keempat. Tanpa alat baru; katalog tetap 217.
+
+### Peningkatan
+
+- **Stabilitas:** Atur Halaman tidak lagi crash saat dibuka, dan render halaman yang gagal menampilkan pesan, bukan spinner.
+- **Hasil alat:** dibuka di viewer sebagai belum tersimpan, jadi Simpan ke file ditawarkan dan tidak ada posisi baca yang ditulis untuk dokumen tanpa file.
+- **Memori:** Gambar ke PDF mendekode, menyisipkan, dan membebaskan satu gambar sekaligus.
+- **Privasi:** preset tidak pernah menyimpan kata sandi, dan preset, default, serta cadangan lama dibersihkan saat dibaca.
+- **Tab:** halaman disimpan ke tab pemiliknya, anggaran memori mengikuti heap perangkat, tab dibersihkan saat shortcut keluar dari viewer, dan permintaan salin atau bicara tidak saling tertukar.
+- **Files:** tahan lama memulai pilihan banyak, dan bintang atau entri indeks hanya dihapus saat penghapusan benar-benar terjadi.
+- **Cetak:** dokumen dialirkan ke layanan cetak, bukan disalin ke memori.
+- **Android 10:** penyimpanan jatuh ke file privat aplikasi karena scoped storage tidak memberi akses langsung.
+- **Cadangan:** pemulihan menerima file dari versi lebih baru, dan ekspor melaporkan kegagalan alih-alih mengaku sukses.
+
+### Perbaikan bug
+
+- **Engine:** pemisah orientasi, kebocoran merge selang-seling, rasio halaman ke gambar, dan BBox halaman tertanam diperbaiki.
+- **Batch:** lewati yang sudah diproses memakai path lengkap, bukan hanya nama file.
+- **Tempat sampah:** penghapusan yang gagal tidak lagi melapor sukses, menghapus metadata file yang masih ada, atau membuang satu-satunya salinan yang bisa dipulihkan.
+- **Isi dan Tanda Tangan:** pad tanda tangan menyimpan di luar main thread, tidak bisa menaruh gambar lama, dan tidak pernah menghapus tanda tangan tersimpan.
+- **Viewer:** salin dan bicara melacak halamannya sendiri, dan pergantian tab menandai tab yang benar sebagai tersimpan.
+
 ## v13.0.0
 
 Rilis alur: tab dokumen, pengaturan yang bisa dicari, widget layar utama, dan jalan pintas ke edit halaman.
