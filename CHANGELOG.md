@@ -2,6 +2,30 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v14.0.0
+
+Polish release from a fourth deep audit. No new tools; the catalog stays at 217.
+
+### Improvements
+
+- **Stability:** Organize Pages no longer crashes on open, and a failed page render shows a message instead of a spinner.
+- **Tool results:** they open in the viewer as unsaved, so Save to files is offered and no reading position is written for a document without a file.
+- **Memory:** Images to PDF decodes, embeds and frees one image at a time.
+- **Privacy:** presets never store passwords, and old presets, defaults and backups are cleaned when read.
+- **Tabs:** pages are saved into the tab that owned them, the memory budget follows the device heap, tabs are cleared when a shortcut leaves the viewer, and copy or speak requests cannot cross-fire.
+- **Files:** long press starts a multi selection, and stars or index entries are only dropped when the delete really happened.
+- **Printing:** the document is streamed to the print service instead of copied into memory.
+- **Android 10:** storage falls back to app-private files, since scoped storage gives no direct access there.
+- **Backup:** restore accepts files from newer versions, and export reports a failure instead of claiming success.
+
+### Bug fixes
+
+- **Engine:** orientation split, the alternate merge leak, page to image aspect ratio and the embedded page BBox are corrected.
+- **Batch:** skip processed keys on the full path, not just the file name.
+- **Recycle bin:** a failed delete no longer reports success, removes metadata for a file that is still there, or discards the only recoverable copy.
+- **Fill and Sign:** the signature pad saves off the main thread, cannot place a stale image, and never deletes a saved signature.
+- **Viewer:** copy and speak track their own page, and a tab switch marks the right tab as saved.
+
 ## v13.0.0
 
 Flow release: document tabs, searchable settings, a home screen widget and a handoff to page editing.
