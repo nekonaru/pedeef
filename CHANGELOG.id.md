@@ -2,6 +2,25 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v15.0.0
+
+Akses penyimpanan kini wajib: Pedeef memintanya tepat setelah layar sambutan.
+
+### Peningkatan
+
+- **Gerbang penyimpanan yang memblokir.** Layar jelas menjelaskan alasan akses, menawarkan izin sistem, coba lagi, dan jalan pintas ke pengaturan aplikasi.
+- **Tanpa cadangan.** Tab Files tidak lagi menawarkan "pakai penyimpanan aplikasi"; dokumen selalu ke Download/Pedeef.
+- **Gerbang stabil.** Ditampilkan di atas aplikasi, sehingga state navigasi bertahan saat akses dicabut lalu diberikan lagi.
+
+### Kompatibilitas
+
+- **Android 10:** memakai penyimpanan aplikasi karena tidak ada akses penyimpanan langsung dengan target SDK modern.
+
+### Perbaikan Bug
+
+- **Intent pengaturan:** dijaga dan jatuh ke layar semua file global lalu pengaturan aplikasi.
+- **Penolakan permanen:** gerbang selalu bisa membuka pengaturan aplikasi, jadi izin masih bisa diberikan setelah "jangan tanya lagi".
+
 ## v14.0.0
 
 Rilis penyempurnaan dari audit mendalam keempat. Tanpa alat baru; katalog tetap 217.

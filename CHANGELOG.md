@@ -2,6 +2,25 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v15.0.0
+
+Storage access is now required: Pedeef asks for it right after the welcome screen.
+
+### Improvements
+
+- **Blocking storage gate.** A clear screen explains why access is needed, offers the system grant, a retry and a shortcut to app settings.
+- **No fallback.** The Files tab no longer offers "use app storage instead"; documents always go to Download/Pedeef.
+- **Stable gate.** It is drawn over the app, so navigation state survives a revoke and regrant.
+
+### Compatibility
+
+- **Android 10:** it uses app storage, since it has no direct-storage grant with a modern target SDK.
+
+### Bug Fixes
+
+- **Settings intent:** it is guarded and falls back to the global all-files screen and app settings.
+- **Permanent denial:** the gate can always reach app settings, so the permission can still be granted after "don't ask again".
+
 ## v14.0.0
 
 Polish release from a fourth deep audit. No new tools; the catalog stays at 217.
