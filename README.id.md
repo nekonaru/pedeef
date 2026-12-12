@@ -34,15 +34,17 @@
 - [Struktur Proyek](#struktur-proyek)
 - [Pengembangan](#pengembangan)
 - [Pengujian](#pengujian)
+- [Keamanan](#keamanan)
 - [Integrasi Berkelanjutan](#integrasi-berkelanjutan)
 - [Tanya Jawab](#tanya-jawab)
+- [Penulis](#penulis)
 - [Lisensi](#lisensi)
 
 ---
 
 ## Tentang
 
-Pedeef adalah peralatan PDF gratis untuk Android. Pedeef menggabungkan, memisahkan, mengompres, memindai, melakukan OCR, meredaksi, menandatangani dan melindungi file PDF, semuanya di perangkat, tanpa akun dan tanpa akses jaringan.
+Pedeef adalah peralatan PDF gratis untuk Android. Pedeef menggabungkan, memisahkan, mengompres, memindai, melakukan OCR, meredaksi, menandatangani dan melindungi file PDF, semuanya di perangkat, tanpa akun dan tanpa pelacakan. Satu-satunya panggilan jaringan adalah cek pembaruan opsional.
 
 Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, (c) 2026 SammyZi), dengan arsitektur yang dibangun ulang, UI dwibahasa dan alat-alat baru miliknya sendiri.
 
@@ -82,6 +84,9 @@ Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, 
 | **Balik** | Cerminkan halaman secara horizontal, vertikal atau keduanya. |
 | **Beberapa Halaman per Lembar** | 2, 4, 6, 9 atau 16 halaman per lembar untuk dicetak. |
 | **Pangkas & Ubah Ukuran** | Seret bingkai pangkas per halaman, atau muat setiap halaman ke A4, A5, Letter atau Legal. |
+| **Putar Rentang** | Putar hanya halaman yang kamu sebut, misalnya `1, 3-5`. |
+| **Tukar Halaman** | Tukar posisi dua halaman. |
+| **Pisah Orientasi** | Pisahkan halaman portrait dan landscape menjadi dua file. |
 
 ### Isi dan tandai
 
@@ -91,6 +96,10 @@ Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, 
 | **Watermark** | Teks diagonal seperti CONFIDENTIAL pada setiap halaman, ukuran dan opasitas bisa diatur. |
 | **Nomor Halaman** | Bawah kiri, tengah atau kanan; format `1, 2, 3` atau `Halaman 1 dari N`. |
 | **Redaksi** | Hitamkan area sehingga isinya benar-benar dihapus, bukan sekadar ditutup. |
+| **Redaksi Frasa atau Pola** | Hitamkan setiap kemunculan frasa atau ekspresi reguler. |
+| **Tambah Teks & Cap** | Tulis teks atau letakkan gambar di posisi tertentu pada halaman. |
+| **Garis Bawah & Coret** | Gambar garis di bawah atau menembus setiap kemunculan frasa. |
+| **Catatan Tempel & Tautan** | Tambah anotasi catatan dan tautan yang bisa diketuk. |
 | **Edit Detail PDF** | Judul, penulis, subjek dan kata kunci. |
 
 ### Lindungi dan perkecil
@@ -102,6 +111,8 @@ Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, 
 | **Setel Kata Sandi** | Enkripsi AES-256; PDF meminta kata sandi sebelum terbuka. |
 | **Hapus Kata Sandi** | Simpan salinan yang terbuka tanpa kata sandi, batasan juga dihapus. |
 | **Hapus Metadata** | Hapus judul, penulis, subjek, kata kunci, creator, producer, dan XMP dari PDF. |
+| **Bersihkan Semua** | Satu langkah menghapus metadata, anotasi, lampiran, JavaScript, dan XMP. |
+| **Cek Integritas** | Baca setiap halaman dan laporkan isi yang tidak terbaca. |
 
 ### Otomatisasi
 
@@ -198,6 +209,9 @@ Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, 
 | **Penyimpanan Aman** | Semua pengaturan, tag, dan bookmark lokal ditulis secara atomik. |
 | **Alat v10** | 31 alat tambahan untuk form, anotasi, struktur, cetak, dan ekspor. |
 | **Cari di Dalam** | Temukan frasa di seluruh PDF dan langsung ke halamannya. |
+| **Tautan Internal & Daftar Hasil** | Ikuti tautan halaman di dalam PDF dan lompat antarhasil pencarian. |
+| **Pratinjau File & Urungkan** | Pratinjau PDF dari Files dan urungkan hapus dari Snackbar. |
+| **Manajer Tanda Tangan** | Simpan beberapa tanda tangan bernama dan pakai ulang di Isi & Tanda Tangan. |
 | **Daftar Bacaan & Tanda Tangan** | Antre dokumen dan pakai ulang tanda tangan tersimpan. |
 
 ---
@@ -313,29 +327,57 @@ Kamu butuh JDK 17 dan Android SDK (platform 36). Android Studio membawa keduanya
 2. Pilih **Sistem**, **Terang** atau **Gelap**, lalu salah satu dari tiga skema warna: **Ember**, **Black Cherry** atau **Arctic Blue**.
 3. Di Android 12+, aktifkan **Warna dinamis** untuk mengikuti wallpaper.
 
+### Penyimpanan
+
+1. Buka **Pengaturan**.
+2. Di **Files**, berikan akses file agar hasil tersimpan di **Download/Pedeef**.
+3. Tanpa akses, file tetap di penyimpanan privat aplikasi dan tab Files tetap berfungsi.
+
+### Privasi dan kunci
+
+1. Buka **Pengaturan**, lalu **Kunci aplikasi**.
+2. Nyalakan kunci dan atur PIN 4 sampai 8 angka.
+3. Pilih waktu kunci otomatis. Saat kunci aktif, pratinjau recents dan screenshot diblokir.
+
+### Membaca
+
+1. Buka **Pengaturan**, lalu **Tampilan**.
+2. Pilih latar baca (**Putih**, **Kertas**, atau **Gelap**), jadwal malam, ukuran teks, dan jumlah kolom grid Home.
+
 ---
 
 ## Struktur Proyek
 
 ```
 pedeef/
-  app/                      modul aplikasi Android
+  app/                      Modul aplikasi Android
     src/main/java/com/nekonaru/pedeef/
-      MainActivity.kt       titik masuk
-      engine/               mesin PDF (PdfBox), operasi murni + operasi android
+      MainActivity.kt       titik masuk, intent, penyegaran widget
+      engine/               Engine PDF di atas PDFBox: operasi inti plus ToolsV2 sampai ToolsV9
       tools/                katalog alat (217 alat, EN + ID)
-      ui/                   layar: home, tool, files, viewer, settings, scan
-      ui/theme/             tema (Ember, Cherry, Arctic) + tipografi
-      i18n/                 string English dan Bahasa Indonesia
-      data/                 penyimpanan file, pengaturan, alat tersemat
-    src/test/               unit test JVM
-  assets/                   karya seni logo dan ikon
+      ui/                   shell, lock screen, onboarding
+        home/               Layar Home, aksi cepat
+        files/              Workspace Files, pratinjau, pencarian mendalam
+        viewer/             viewer, pembaca halaman, tab dokumen
+        tool/               layar alat dan editor (atur, redaksi, isi, potong)
+        batch/              runner batch
+        scan/               pemindai
+        settings/           pengaturan
+        kit/                komponen bersama, sesi render, helper halaman
+        theme/              tema, tipografi, ikon alat
+      i18n/                 String bahasa Inggris dan Bahasa Indonesia
+      data/                 file store, pengaturan, preset, indeks pencarian, tempat sampah, kunci
+    src/main/res/           layout, ikon launcher, widget layar utama
+    src/test/               Unit test JVM (19 kelas)
+  assets/                   Lampiran karya logo dan ikon
   docs/specs/               spesifikasi
-  .github/workflows/        CI (build, test, pemindaian rahasia)
-  README.md                 dokumentasi English (sumber kebenaran)
-  README.id.md              dokumentasi Bahasa Indonesia
-  CHANGELOG.md              riwayat rilis (English)
-  CHANGELOG.id.md           riwayat rilis (Bahasa Indonesia)
+  .github/workflows/        CI (build, tes, pemindaian rahasia)
+  README.md                 Dokumentasi bahasa Inggris (sumber acuan)
+  README.id.md              Dokumentasi Bahasa Indonesia
+  CHANGELOG.md              Riwayat rilis (bahasa Inggris)
+  CHANGELOG.id.md           Riwayat rilis (Bahasa Indonesia)
+  SECURITY.md               Kebijakan keamanan
+  THIRD_PARTY_NOTICES.md     Lisensi pihak ketiga
 ```
 
 ---
@@ -344,12 +386,12 @@ pedeef/
 
 ### Menambah alat
 
-1. Implementasikan operasinya di `engine/PdfEngine.kt` (bytes masuk, bytes keluar, tanpa UI Android).
+1. Implementasikan operasinya di `engine/` (misalnya `ToolsV9.kt`): bytes masuk, bytes keluar, tanpa UI Android.
 2. Tambahkan entri dwibahasa di `tools/Tools.kt` (daftar `TOOLS`) dengan judul, deskripsi dan CTA EN dan ID.
 3. Jika butuh editor kustom, tambahkan di bawah `ui/tool/` dan panggil dari `ToolScreen.kt`.
 4. Tambahkan unit test di `app/src/test/` (logika murni) atau catat alasannya kalau hanya untuk perangkat.
-5. Tambahkan alat ke ikon katalog Home (`ui/home/HomeScreen.kt`).
-6. Perbarui `README.md` dan `README.id.md` bersamaan.
+5. Tambahkan unit test di `app/src/test/` (logika murni) atau sebutkan alasan hanya bisa diuji di perangkat.
+6. Perbarui jumlah alat di `ToolCatalogTest.kt`, lalu `README.md` dan `README.id.md` bersamaan.
 
 > [!WARNING]
 > Jangan edit JAR Gradle wrapper yang ter-generate. Perbarui lewat tugas Gradle wrapper.
@@ -376,6 +418,15 @@ pedeef/
 | APK debug | Berhasil dibangun |
 | Lint | Nol error |
 | Pemindaian rahasia | gitleaks melaporkan nol temuan |
+
+---
+
+## Keamanan
+
+Pedeef menyimpan dokumenmu di ponsel: file hanya ditulis ke Download/Pedeef atau penyimpanan privat aplikasi, dan satu-satunya panggilan jaringan adalah cek pembaruan opsional lewat HTTPS. File yang dibagikan dari aplikasi lain dibatasi ke sumber `content://` dan batas ukuran, file provider tidak diekspor, dan rahasia dipindai di CI pada setiap push dan rilis.
+
+> [!NOTE]
+> Untuk melaporkan kerentanan, gunakan jalur privat yang dijelaskan di [SECURITY.md](SECURITY.md). Mohon jangan membuka issue publik.
 
 ---
 

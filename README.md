@@ -34,15 +34,17 @@
 - [Project Structure](#project-structure)
 - [Development](#development)
 - [Testing](#testing)
+- [Security](#security)
 - [Continuous Integration](#continuous-integration)
 - [FAQ](#faq)
+- [Author](#author)
 - [License](#license)
 
 ---
 
 ## About
 
-Pedeef is a free PDF toolkit for Android. It merges, splits, compresses, scans, OCRs, redacts, signs and protects PDF files, and it does all of that on the device, with no account and no network access.
+Pedeef is a free PDF toolkit for Android. It merges, splits, compresses, scans, OCRs, redacts, signs and protects PDF files, and it does all of that on the device, with no account and no tracking. The only network call is the optional update check.
 
 It is an original reimplementation of the open-source PDF Tools app (MIT, (c) 2026 SammyZi), with a rebuilt architecture, a bilingual UI and new tools of its own.
 
@@ -82,6 +84,9 @@ It is an original reimplementation of the open-source PDF Tools app (MIT, (c) 20
 | **Flip** | Mirror pages horizontally, vertically or both. |
 | **Multiple Pages per Sheet** | 2, 4, 6, 9 or 16 pages per sheet when printing. |
 | **Crop & Resize** | Drag a crop frame per page, or fit every page to A4, A5, Letter or Legal. |
+| **Rotate a Range** | Rotate only the pages you list, for example `1, 3-5`. |
+| **Swap Pages** | Exchange the position of two pages. |
+| **Split by Orientation** | Separate portrait and landscape pages into two files. |
 
 ### Fill and mark up
 
@@ -91,6 +96,10 @@ It is an original reimplementation of the open-source PDF Tools app (MIT, (c) 20
 | **Watermark** | Diagonal CONFIDENTIAL-style text across every page, adjustable size and opacity. |
 | **Page Numbers** | Bottom left, center or right; `1, 2, 3` or `Page 1 of N`. |
 | **Redact** | Black out areas so their content is actually removed, not just covered. |
+| **Redact Phrase or Pattern** | Black out every occurrence of a phrase or a regular expression. |
+| **Add Text & Stamps** | Write text or place an image at a position on a page. |
+| **Underline & Strike** | Draw a line under or through every occurrence of a phrase. |
+| **Sticky Notes & Links** | Add note annotations and clickable links. |
 | **Edit PDF Details** | Title, author, subject and keywords. |
 
 ### Protect and shrink
@@ -102,6 +111,8 @@ It is an original reimplementation of the open-source PDF Tools app (MIT, (c) 20
 | **Set Password** | AES-256 encryption; the PDF asks for a password before it opens. |
 | **Remove Password** | Save a copy that opens without a password, restrictions removed too. |
 | **Remove Metadata** | Strip title, author, subject, keywords, creator, producer and XMP from a PDF. |
+| **Sanitize Everything** | One pass that removes metadata, annotations, attachments, JavaScript and XMP. |
+| **Check Integrity** | Read every page and report unreadable content. |
 
 ### Automate
 
@@ -198,6 +209,9 @@ It is an original reimplementation of the open-source PDF Tools app (MIT, (c) 20
 | **Crash-Safe Stores** | Every local setting, tag and bookmark is written atomically. |
 | **v10 Tool Set** | 31 more tools for forms, annotations, structure, print and export. |
 | **Search Inside** | Find a phrase across your PDFs and jump to the page. |
+| **Internal Links & Match List** | Follow page links inside a PDF and jump between every search match. |
+| **File Preview & Undo** | Preview a PDF from Files and undo a delete from the Snackbar. |
+| **Signature Manager** | Save several named signatures and reuse them in Fill & Sign. |
 | **Reading List & Signatures** | Queue documents and reuse saved signatures. |
 
 ---
@@ -313,6 +327,23 @@ You need JDK 17 and the Android SDK (platform 36). Android Studio bundles both.
 2. Choose **System**, **Light** or **Dark**, then one of the three color schemes: **Ember**, **Black Cherry** or **Arctic Blue**.
 3. On Android 12+, turn on **Dynamic color** to follow your wallpaper.
 
+### Storage
+
+1. Open **Settings**.
+2. Under **Files**, grant file access so saved files land in **Download/Pedeef**.
+3. Without access, files stay in the app's private storage; the Files tab still works.
+
+### Privacy and lock
+
+1. Open **Settings**, then **App lock**.
+2. Turn the lock on and set a 4 to 8 digit PIN.
+3. Pick the auto lock timeout. While the lock is on, the recents preview and screenshots are blocked.
+
+### Reading
+
+1. Open **Settings**, then **Appearance**.
+2. Choose the reading background (**White**, **Paper** or **Dark**), the night schedule, the text size and the Home grid columns.
+
 ---
 
 ## Project Structure
@@ -321,14 +352,23 @@ You need JDK 17 and the Android SDK (platform 36). Android Studio bundles both.
 pedeef/
   app/                      Android app module
     src/main/java/com/nekonaru/pedeef/
-      MainActivity.kt       entry point
-      engine/               PDF engine (PdfBox), pure ops + android ops
+      MainActivity.kt       entry point, intents, widget refresh
+      engine/               PDF engine on PDFBox: core ops plus ToolsV2 to ToolsV9
       tools/                tool catalog (217 tools, EN + ID)
-      ui/                   screens: home, tool, files, viewer, settings, scan
-      ui/theme/             themes (Ember, Cherry, Arctic) + typography
+      ui/                   shell, lock screen, onboarding
+        home/               Home screen, quick actions
+        files/              Files workspace, preview, deep search
+        viewer/             viewer, page speaker, document tabs
+        tool/               tool screen and editors (organize, redact, fill, crop)
+        batch/              batch runner
+        scan/               scanner
+        settings/           settings
+        kit/                shared components, render session, page helpers
+        theme/              themes, typography, tool icons
       i18n/                 English and Bahasa Indonesia strings
-      data/                 files store, settings, pinned tools
-    src/test/               JVM unit tests
+      data/                 file store, settings, presets, search index, recycle bin, lock
+    src/main/res/           layouts, launcher icons, home screen widget
+    src/test/               JVM unit tests (19 classes)
   assets/                   logo and icon artwork
   docs/specs/               specs
   .github/workflows/        CI (build, tests, secret scan)
@@ -336,6 +376,8 @@ pedeef/
   README.id.md              Bahasa Indonesia documentation
   CHANGELOG.md              release history (English)
   CHANGELOG.id.md           release history (Bahasa Indonesia)
+  SECURITY.md               security policy
+  THIRD_PARTY_NOTICES.md     third-party licenses
 ```
 
 ---
@@ -344,12 +386,12 @@ pedeef/
 
 ### Adding a tool
 
-1. Implement the operation in `engine/PdfEngine.kt` (bytes in, bytes out, no Android UI).
+1. Implement the operation in `engine/` (for example `ToolsV9.kt`): bytes in, bytes out, no Android UI.
 2. Add a bilingual entry in `tools/Tools.kt` (`TOOLS` list) with EN and ID title, description and CTA.
-3. If it needs a custom editor, add one under `ui/tool/` and dispatch it from `ToolScreen.kt`.
-4. Add a unit test in `app/src/test/` (pure logic) or note why it is device-only.
-5. Add the tool to the Home catalog icons (`ui/home/HomeScreen.kt`).
-6. Update `README.md` and `README.id.md` together.
+3. Add an icon for the tool id in `ui/theme/ToolIcons.kt`; a test fails without one.
+4. If it needs a custom editor, add one under `ui/tool/` and dispatch it from `ToolScreen.kt`.
+5. Add a unit test in `app/src/test/` (pure logic) or note why it is device-only.
+6. Update the tool count in `ToolCatalogTest.kt`, then `README.md` and `README.id.md` together.
 
 > [!WARNING]
 > Do not edit the generated Gradle wrapper JAR. Update it with the Gradle wrapper task instead.
@@ -376,6 +418,15 @@ pedeef/
 | Debug APK | Builds successfully |
 | Lint | Zero errors |
 | Secret scan | gitleaks reports zero findings |
+
+---
+
+## Security
+
+Pedeef keeps your documents on your phone: files are written only to Download/Pedeef or the app's private storage, and the single network call is the optional update check over HTTPS. Incoming shared files are limited to `content://` sources and size caps, the file provider is not exported, and secrets are scanned in CI on every push and release.
+
+> [!NOTE]
+> To report a vulnerability, use the private route described in [SECURITY.md](SECURITY.md). Please do not open a public issue.
 
 ---
 
