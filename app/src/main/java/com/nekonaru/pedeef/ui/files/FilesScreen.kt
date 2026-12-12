@@ -124,17 +124,12 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   val showAction = LocalSnackbarAction.current
   val privateRoot = remember { FilesStore.root(context) }
   var granted by remember { mutableStateOf(PublicFiles.hasAccess(context)) }
-  // Android 10 has no direct-storage grant with a modern targetSdk, so start in private storage.
-  var usePrivate by remember { mutableStateOf(android.os.Build.VERSION.SDK_INT == android.os.Build.VERSION_CODES.Q) }
-  val root = remember(granted, usePrivate) {
-    if (granted && !usePrivate) PublicFiles.root(context) ?: privateRoot else privateRoot
+  // The app-wide storage gate guarantees access, except on Android 10 which has no grant.
+  val root = remember(granted) {
+    if (granted) PublicFiles.root(context) ?: privateRoot else privateRoot
   }
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
     granted = PublicFiles.hasAccess(context)
-    if (granted) scope.launch(Dispatchers.IO) { PublicFiles.migrateOnceSuspended(context) }
-  }
-  val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { grantedPerm ->
-    granted = grantedPerm || PublicFiles.hasAccess(context)
     if (granted) scope.launch(Dispatchers.IO) { PublicFiles.migrateOnceSuspended(context) }
   }
 
@@ -309,39 +304,6 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       return
     }
     shareFile(entry)
-  }
-
-  // Storage gate: without it, files land in Download/Pedeef and the user can find them.
-  if (!granted && !usePrivate) {
-    Scaffold(
-      topBar = { TopAppBar(title = { Text(s.storageAccessTitle) }, navigationIcon = {}) },
-    ) { padding ->
-      Column(
-        Modifier
-          .fillMaxSize()
-          .padding(padding)
-          .padding(28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-      ) {
-        Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(88.dp).background(MaterialTheme.colorScheme.primaryContainer, androidx.compose.foundation.shape.CircleShape).padding(18.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
-        Text(s.storageAccessTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp))
-        Text(s.storageAccessBody, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-        Text(s.storageAccessDenied, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 20.dp))
-        // Storage access is mandatory: no private-storage fallback is offered.
-        androidx.compose.material3.Button(
-          onClick = {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-              PublicFiles.requestManageAllFilesAccess(context)
-            } else {
-              permLauncher.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            }
-          },
-          modifier = Modifier.fillMaxWidth(),
-        ) { Text(s.storageAccessButton) }
-      }
-    }
-    return
   }
 
   Scaffold(

@@ -207,12 +207,18 @@ fun App() {
   }
   PedeefTheme(settings) {
     androidx.compose.runtime.CompositionLocalProvider(LocalPedeefStrings provides strings) {
-      if (settings.appLockEnabled && !lockState.unlocked) LockScreen(onUnlocked = { lockState.unlocked = true })
-      else if (settings.onboardingDone && storageRequired && !storageGranted) {
-        StorageGate(onGranted = { storageGranted = true })
+      if (settings.appLockEnabled && !lockState.unlocked) {
+        LockScreen(onUnlocked = { lockState.unlocked = true })
       } else {
-        val nav = rememberNavController()
-        AppShell(nav, strings, settings, ::update)
+        androidx.compose.foundation.layout.Box {
+          val nav = rememberNavController()
+          AppShell(nav, strings, settings, ::update)
+          // Drawn over the app instead of replacing it, so navigation state survives a
+          // revoke and regrant.
+          if (settings.onboardingDone && storageRequired && !storageGranted) {
+            StorageGate(onGranted = { storageGranted = true })
+          }
+        }
       }
     }
   }

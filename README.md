@@ -249,7 +249,7 @@ It is an original reimplementation of the open-source PDF Tools app (MIT, (c) 20
 1. Open the [latest release](https://github.com/nekonaru/pedeef/releases/latest).
 2. Download `pedeef-14.0.0.apk` (signed with the app's built-in debug key).
 3. Tap the file to install. If Android warns about unknown sources, allow installing from your browser or file manager.
-4. Open Pedeef. On first use of the Files tab, allow the file access it asks for so your files land in Download/Pedeef.
+4. Open Pedeef. Right after the welcome screen, allow the file access it asks for so your files land in Download/Pedeef.
 
 > [!IMPORTANT]
 > These APKs are signed with the app's built-in debug key, not a store upload key yet. If you use Google Play later, you may need to uninstall this build first.
@@ -449,7 +449,7 @@ Yes. All tools, the scanner and OCR run on your phone. The app declares the INTE
 <details>
 <summary><b>Where are my files?</b></summary>
 
-In Download/Pedeef, visible to any file manager. If you deny storage access, they stay inside the app and the Files tab tells you how to grant it.
+In Download/Pedeef, visible to any file manager. Pedeef asks for storage access right after the welcome screen and needs it to save and open files. Android 10 uses app storage, because it has no direct-storage grant.
 </details>
 
 <details>

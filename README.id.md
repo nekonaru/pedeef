@@ -249,7 +249,7 @@ Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, 
 1. Buka [rilis terbaru](https://github.com/nekonaru/pedeef/releases/latest).
 2. Unduh `pedeef-14.0.0.apk` (ditandatangani dengan key debug bawaan aplikasi).
 3. Ketuk file untuk memasang. Jika Android memperingatkan sumber tidak dikenal, izinkan pemasangan dari browser atau file manager.
-4. Buka Pedeef. Pada pemakaian pertama tab Files, izinkan akses file yang diminta supaya file-mu masuk ke Download/Pedeef.
+4. Buka Pedeef. Tepat setelah layar sambutan, izinkan akses file yang diminta supaya file-mu masuk ke Download/Pedeef.
 
 > [!IMPORTANT]
 > APK ini ditandatangani dengan key debug bawaan aplikasi, belum dengan key upload toko. Jika kamu nanti memasang versi Google Play, kamu mungkin perlu menghapus build ini lebih dulu.
@@ -449,7 +449,7 @@ Ya. Semua alat, pemindai dan OCR berjalan di ponselmu. Aplikasi mendeklarasikan 
 <details>
 <summary><b>Di mana file saya?</b></summary>
 
-Di Download/Pedeef, terlihat oleh file manager mana pun. Jika akses penyimpanan ditolak, file tetap di dalam aplikasi dan tab Files memberitahu cara memberikannya.
+Di Download/Pedeef, terlihat oleh file manager mana pun. Pedeef meminta akses penyimpanan tepat setelah layar sambutan dan membutuhkannya untuk menyimpan dan membuka file. Android 10 memakai penyimpanan aplikasi karena tidak ada akses langsung.
 </details>
 
 <details>
