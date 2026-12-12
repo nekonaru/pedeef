@@ -41,10 +41,28 @@ object PublicFiles {
   /** Opens the system screen where the user grants "All files access" (Android 11+). */
   fun requestManageAllFilesAccess(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return // nothing to request on older versions
-    val intent = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+    val appIntent = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
       data = Uri.parse("package:${context.packageName}")
     }
-    context.startActivity(intent)
+    // Some devices have no per-app screen: fall back to the global list, and never crash.
+    val opened = runCatching { context.startActivity(appIntent); true }.getOrDefault(false)
+    if (!opened) {
+      runCatching {
+        context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+      }
+    }
+  }
+
+  /** Opens this app's system settings page, the way out when a permission was denied for good. */
+  fun openAppSettings(context: Context) {
+    runCatching {
+      context.startActivity(
+        Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+          data = Uri.parse("package:${context.packageName}")
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        },
+      )
+    }
   }
 
   /**

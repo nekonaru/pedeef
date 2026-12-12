@@ -165,6 +165,14 @@ fun App() {
     val snapshot = settings
     saveScope.launch { Settings.save(context, snapshot) }
   }
+  // Storage access is required to use the app. Android 10 has no direct grant, so it is the
+  // only version that runs on private storage.
+  var storageGranted by remember { mutableStateOf(com.nekonaru.pedeef.data.PublicFiles.hasAccess(context)) }
+  val storageRequired = android.os.Build.VERSION.SDK_INT != android.os.Build.VERSION_CODES.Q
+  androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+    // Recheck after the user returns from the system permission screen.
+    storageGranted = com.nekonaru.pedeef.data.PublicFiles.hasAccess(context)
+  }
   val lockState: LockState = androidx.lifecycle.viewmodel.compose.viewModel()
   // While the lock is on, keep the last page out of the recents thumbnail and screenshots.
   val activity = context as? android.app.Activity
@@ -199,10 +207,18 @@ fun App() {
   }
   PedeefTheme(settings) {
     androidx.compose.runtime.CompositionLocalProvider(LocalPedeefStrings provides strings) {
-      if (settings.appLockEnabled && !lockState.unlocked) LockScreen(onUnlocked = { lockState.unlocked = true })
-      else {
-        val nav = rememberNavController()
-        AppShell(nav, strings, settings, ::update)
+      if (settings.appLockEnabled && !lockState.unlocked) {
+        LockScreen(onUnlocked = { lockState.unlocked = true })
+      } else {
+        androidx.compose.foundation.layout.Box {
+          val nav = rememberNavController()
+          AppShell(nav, strings, settings, ::update)
+          // Drawn over the app instead of replacing it, so navigation state survives a
+          // revoke and regrant.
+          if (settings.onboardingDone && storageRequired && !storageGranted) {
+            StorageGate(onGranted = { storageGranted = true })
+          }
+        }
       }
     }
   }

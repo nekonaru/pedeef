@@ -110,7 +110,6 @@ class Strings(private val map: Map<String, String>) {
   val storageAccessButton: String get() = map["storageAccessButton"]!!
   val storageAccessHint: String get() = map["storageAccessHint"]!!
   val storageAccessDenied: String get() = map["storageAccessDenied"]!!
-  val storagePrivateFallback: String get() = map["storagePrivateFallback"]!!
   val savedToDownload: String get() = map["savedToDownload"]!!
   val savedToApp: String get() = map["savedToApp"]!!
   val saveToFiles: String get() = map["saveToFiles"]!!
@@ -351,9 +350,15 @@ class Strings(private val map: Map<String, String>) {
   val widgetEmpty: String get() = map["widgetEmpty"]!!
 
   val widgetLocked: String get() = map["widgetLocked"]!!
+
+  val storageRequired: String get() = map["storageRequired"]!!
+
+  val openSettings: String get() = map["openSettings"]!!
 }
 
 val En = Strings(mapOf(
+  "openSettings" to "Open settings",
+  "storageRequired" to "Pedeef needs storage access to continue.",
   "widgetLocked" to "Locked",
   "widgetEmpty" to "No recent PDFs",
   "openAnother" to "Open another PDF",
@@ -528,7 +533,6 @@ val En = Strings(mapOf(
   "storageAccessButton" to "Allow file access",
   "storageAccessHint" to "You can find every file Pedeef saves in Download/Pedeef with your file manager.",
   "storageAccessDenied" to "Without access, files stay inside the app.",
-  "storagePrivateFallback" to "Use app storage instead",
   "savedToDownload" to "Download/Pedeef",
   "savedToApp" to "app storage",
   "saveToFiles" to "Save to files",
@@ -691,6 +695,8 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "openSettings" to "Buka pengaturan",
+  "storageRequired" to "Pedeef membutuhkan akses penyimpanan untuk melanjutkan.",
   "widgetLocked" to "Terkunci",
   "widgetEmpty" to "Belum ada PDF terbaru",
   "openAnother" to "Buka PDF lain",
@@ -865,7 +871,6 @@ val Id = Strings(mapOf(
   "storageAccessButton" to "Izinkan akses file",
   "storageAccessHint" to "Kamu bisa menemukan semua file yang disimpan Pedeef di Download/Pedeef lewat file manager.",
   "storageAccessDenied" to "Tanpa akses, file tersimpan di dalam aplikasi.",
-  "storagePrivateFallback" to "Pakai penyimpanan aplikasi saja",
   "savedToDownload" to "Download/Pedeef",
   "savedToApp" to "penyimpanan aplikasi",
   "saveToFiles" to "Simpan ke file",
