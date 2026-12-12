@@ -213,6 +213,7 @@ Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, 
 | **Pratinjau File & Urungkan** | Pratinjau PDF dari Files dan urungkan hapus dari Snackbar. |
 | **Manajer Tanda Tangan** | Simpan beberapa tanda tangan bernama dan pakai ulang di Isi & Tanda Tangan. |
 | **Daftar Bacaan & Tanda Tangan** | Antre dokumen dan pakai ulang tanda tangan tersimpan. |
+| **Banding Berdampingan** | Dua PDF halaman per halaman dalam satu tampilan sinkron. |
 
 ---
 
@@ -247,7 +248,7 @@ Pedeef adalah implementasi ulang asli dari aplikasi open source PDF Tools (MIT, 
 ### Opsi A: Unduh APK (paling mudah)
 
 1. Buka [rilis terbaru](https://github.com/nekonaru/pedeef/releases/latest).
-2. Unduh `pedeef-15.0.0.apk` (ditandatangani dengan key debug bawaan aplikasi).
+2. Unduh `pedeef-16.0.0.apk` (ditandatangani dengan key debug bawaan aplikasi).
 3. Ketuk file untuk memasang. Jika Android memperingatkan sumber tidak dikenal, izinkan pemasangan dari browser atau file manager.
 4. Buka Pedeef. Tepat setelah layar sambutan, izinkan akses file yang diminta supaya file-mu masuk ke Download/Pedeef.
 
@@ -414,7 +415,7 @@ pedeef/
 | Pengecekan | Persyaratan |
 |------------|-------------|
 | Kompilasi Kotlin | Nol error |
-| Unit test | Semua lulus (99 test) |
+| Unit test | Semua lulus (100 test) |
 | APK debug | Berhasil dibangun |
 | Lint | Nol error |
 | Pemindaian rahasia | gitleaks melaporkan nol temuan |
