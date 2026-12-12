@@ -109,6 +109,7 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
     return
   }
   val scope = rememberCoroutineScope()
+  val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
   var picked by remember { mutableStateOf<List<PickedFile>>(emptyList()) }
   var opts by remember { mutableStateOf(defaults(tool.opts)) }
@@ -298,6 +299,7 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
           results = null
           error = s.genericError
         } else {
+        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
         results = outs
         history = withContext(Dispatchers.IO) { OperationHistory.add(
           context,

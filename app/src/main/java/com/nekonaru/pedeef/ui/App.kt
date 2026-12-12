@@ -341,7 +341,14 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
                 coachMarksDone = settings.coachMarksDone,
                 onCoachDone = { update { it.copy(coachMarksDone = true) } },
               )
-              Tab.Files -> FilesScreen(onOpenViewer = { bytes, name -> openViewer(bytes, name) }, hidePreview = settings.hidePreview)
+              Tab.Files -> FilesScreen(
+                onOpenViewer = { bytes, name -> openViewer(bytes, name) },
+                hidePreview = settings.hidePreview,
+                onCompare = { a, an, b, bn ->
+                  com.nekonaru.pedeef.ui.compare.ComparePayload.set(an, a, bn, b)
+                  nav.navigate("compare")
+                },
+              )
               Tab.Settings -> SettingsScreen(settings = settings, update = update)
             }
           }
@@ -356,6 +363,7 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
             onOpenViewer = { bytes, name -> openViewer(bytes, name, persisted = false) },
           )
         }
+        composable("compare") { com.nekonaru.pedeef.ui.compare.CompareScreen(onBack = { nav.popBackStack() }) }
         composable("scan") { ScannerScreen(onBack = { nav.popBackStack() }, onOpenViewer = { bytes, name -> openViewer(bytes, name) }) }
         composable("viewer") {
           ViewerScreen(

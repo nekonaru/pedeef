@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Compare
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Star
@@ -115,11 +116,16 @@ private fun iconFor(entry: FileEntry) = when {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean = false) {
+fun FilesScreen(
+  onOpenViewer: (ByteArray, String) -> Unit,
+  hidePreview: Boolean = false,
+  onCompare: (ByteArray, String, ByteArray, String) -> Unit = { _, _, _, _ -> },
+) {
   val s = LocalPedeefStrings.current
   // (language is handled by the localizer; no other per-locale branches here)
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
+  val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
   val showMessage = LocalSnackbar.current ?: { _: String -> Unit }
   val showAction = LocalSnackbarAction.current
   val privateRoot = remember { FilesStore.root(context) }
@@ -408,6 +414,20 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
                   withContext(Dispatchers.Main) { showMessage(s.done) }
                 }
               }) { Icon(Icons.Default.Print, contentDescription = s.printSelected) }
+              if (selected.size == 2) IconButton(onClick = {
+                val paths = selected.sorted()
+                scope.launch(Dispatchers.IO) {
+                  val one = java.io.File(paths[0])
+                  val two = java.io.File(paths[1])
+                  val b1 = runCatching { one.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull()
+                  val b2 = runCatching { two.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull()
+                  if (b1 == null || b2 == null) {
+                    withContext(Dispatchers.Main) { showMessage(s.fileTooLarge) }
+                  } else {
+                    withContext(Dispatchers.Main) { onCompare(b1, one.name, b2, two.name) }
+                  }
+                }
+              }) { Icon(Icons.Default.Compare, contentDescription = s.compareSideBySide) }
             }
             IconButton(onClick = { showTags = true }) { Icon(Icons.Default.Label, contentDescription = s.tags) }
             if (!selectionMode) {
@@ -1026,6 +1046,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       dismiss = s.cancel,
       danger = true,
       onConfirm = {
+        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
         scope.launch(Dispatchers.IO) {
           val removed = if (entry.isDir) {
             entry.file.walkTopDown().filter { it.isFile }.map { it.absolutePath }.toSet()

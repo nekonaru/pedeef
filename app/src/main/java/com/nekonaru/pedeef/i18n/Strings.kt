@@ -354,9 +354,12 @@ class Strings(private val map: Map<String, String>) {
   val storageRequired: String get() = map["storageRequired"]!!
 
   val openSettings: String get() = map["openSettings"]!!
+
+  val compareSideBySide: String get() = map["compareSideBySide"]!!
 }
 
 val En = Strings(mapOf(
+  "compareSideBySide" to "Compare side by side",
   "openSettings" to "Open settings",
   "storageRequired" to "Pedeef needs storage access to continue.",
   "widgetLocked" to "Locked",
@@ -695,6 +698,7 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "compareSideBySide" to "Bandingkan berdampingan",
   "openSettings" to "Buka pengaturan",
   "storageRequired" to "Pedeef membutuhkan akses penyimpanan untuk melanjutkan.",
   "widgetLocked" to "Terkunci",
