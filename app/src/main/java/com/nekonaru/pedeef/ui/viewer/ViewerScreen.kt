@@ -291,7 +291,7 @@ fun ViewerScreen(
   val effectiveNight = nightOverride ?: (nightMode || scheduledNight)
 
   var sessionFailed by remember(working) { mutableStateOf(false) }
-  val session = rememberPdfSession(working, ToolContext.cacheDir, "viewer") { sessionFailed = true }
+  val session = rememberPdfSession(working, ToolContext.cacheDir, "viewer", onFailure = { sessionFailed = true })
   val density = LocalDensity.current.density
   val sizesState = produceState<PageSizes?>(initialValue = null, session) {
     value = null

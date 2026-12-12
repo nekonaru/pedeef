@@ -19,6 +19,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -37,7 +41,7 @@ import com.nekonaru.pedeef.ui.viewer.PageItem
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CompareScreen(onBack: () -> Unit) {
+fun CompareScreen(onBack: () -> Unit, nightMode: Boolean = false) {
   val s = LocalPedeefStrings.current
   val density = LocalDensity.current.density
   val first = ComparePayload.firstBytes
@@ -55,8 +59,26 @@ fun CompareScreen(onBack: () -> Unit) {
       Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text(s.cannotOpenPdf) }
       return@Scaffold
     }
-    val sessionA = rememberPdfSession(first, ToolContext.cacheDir, "compareA")
-    val sessionB = rememberPdfSession(second, ToolContext.cacheDir, "compareB")
+    var failed by remember { mutableStateOf(false) }
+    // Leaving the screen must not keep two documents in memory.
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { ComparePayload.clear() } }
+    // Two sessions at once: give each half the usual bitmap budget.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val halfCache = remember {
+      val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+      com.nekonaru.pedeef.ui.kit.cacheBytesFor(am?.memoryClass ?: 128) / 2
+    }
+    val sessionA = rememberPdfSession(first, ToolContext.cacheDir, "compareA", onFailure = { failed = true }, cacheBytes = halfCache)
+    val sessionB = rememberPdfSession(second, ToolContext.cacheDir, "compareB", onFailure = { failed = true }, cacheBytes = halfCache)
+    if (failed) {
+      Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          Text(s.cannotOpenPdf)
+          androidx.compose.material3.TextButton(onClick = onBack) { Text(s.back) }
+        }
+      }
+      return@Scaffold
+    }
     val sizesA = rememberSessionPageSizes(sessionA)
     val sizesB = rememberSessionPageSizes(sessionB)
     if (sizesA == null || sizesB == null) {
@@ -71,13 +93,13 @@ fun CompareScreen(onBack: () -> Unit) {
         items((0 until pages).toList()) { i ->
           Row(Modifier.padding(vertical = 4.dp)) {
             if (i < sizesA.size) {
-              PageItem(sessionA, i, sizesA[i], half, 1f, targetWidth, false)
+              PageItem(sessionA, i, sizesA[i], half, 1f, targetWidth, false, nightMode = nightMode)
             } else {
               Spacer(Modifier.width(half))
             }
             Spacer(Modifier.width(8.dp))
             if (i < sizesB.size) {
-              PageItem(sessionB, i, sizesB[i], half, 1f, targetWidth, false)
+              PageItem(sessionB, i, sizesB[i], half, 1f, targetWidth, false, nightMode = nightMode)
             }
           }
         }

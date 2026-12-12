@@ -363,7 +363,7 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
             onOpenViewer = { bytes, name -> openViewer(bytes, name, persisted = false) },
           )
         }
-        composable("compare") { com.nekonaru.pedeef.ui.compare.CompareScreen(onBack = { nav.popBackStack() }) }
+        composable("compare") { com.nekonaru.pedeef.ui.compare.CompareScreen(onBack = { nav.popBackStack() }, nightMode = settings.nightMode) }
         composable("scan") { ScannerScreen(onBack = { nav.popBackStack() }, onOpenViewer = { bytes, name -> openViewer(bytes, name) }) }
         composable("viewer") {
           ViewerScreen(

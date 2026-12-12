@@ -51,5 +51,7 @@ class StringsTest {
     assertEquals("Save preset", En.savePreset)
     assertEquals("Run on folder", En.batchRun)
     assertEquals("Two pages", En.spread)
+    assertEquals("Compare side by side", En.compareSideBySide)
+    assertEquals("Bandingkan berdampingan", Id.compareSideBySide)
   }
 }

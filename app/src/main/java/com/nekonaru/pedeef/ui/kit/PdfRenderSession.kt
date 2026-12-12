@@ -124,18 +124,20 @@ class PdfRenderSession(bytes: ByteArray, cacheDir: File, tag: String, cacheBytes
 
 /** Remembers one render session for the given bytes, built off the main thread and closed on dispose. */
 @Composable
-fun rememberPdfSession(bytes: ByteArray?, cacheDir: File, tag: String, onFailure: (() -> Unit)? = null): PdfRenderSession? {
+fun rememberPdfSession(bytes: ByteArray?, cacheDir: File, tag: String, onFailure: (() -> Unit)? = null, cacheBytes: Int? = null): PdfRenderSession? {
   var session by remember { mutableStateOf<PdfRenderSession?>(null) }
   val scope = remember { CoroutineScope(Dispatchers.IO + SupervisorJob()) }
   val context = androidx.compose.ui.platform.LocalContext.current
-  val cacheBytes = remember {
-    val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
-    cacheBytesFor(am?.memoryClass ?: 128)
+  val budget = remember(cacheBytes) {
+    cacheBytes ?: run {
+      val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+      cacheBytesFor(am?.memoryClass ?: 128)
+    }
   }
   DisposableEffect(bytes, tag) {
     var createdRef: PdfRenderSession? = null
     val job = scope.launch {
-      val created = bytes?.let { runCatching { PdfRenderSession(it, cacheDir, tag, cacheBytes) }.getOrNull() }
+      val created = bytes?.let { runCatching { PdfRenderSession(it, cacheDir, tag, budget) }.getOrNull() }
       createdRef = created
       if (!isActive) {
         created?.close()

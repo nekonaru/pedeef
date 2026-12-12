@@ -13,4 +13,10 @@ object ComparePayload {
     secondName = bName
     secondBytes = bBytes
   }
+
+  /** Drops both documents: they must not outlive the compare screen. */
+  fun clear() {
+    firstBytes = null
+    secondBytes = null
+  }
 }
