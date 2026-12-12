@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Compare
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Star
@@ -115,11 +116,16 @@ private fun iconFor(entry: FileEntry) = when {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean = false) {
+fun FilesScreen(
+  onOpenViewer: (ByteArray, String) -> Unit,
+  hidePreview: Boolean = false,
+  onCompare: (ByteArray, String, ByteArray, String) -> Unit = { _, _, _, _ -> },
+) {
   val s = LocalPedeefStrings.current
   // (language is handled by the localizer; no other per-locale branches here)
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
+  val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
   val showMessage = LocalSnackbar.current ?: { _: String -> Unit }
   val showAction = LocalSnackbarAction.current
   val privateRoot = remember { FilesStore.root(context) }
@@ -207,6 +213,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
   var moveTarget by remember { mutableStateOf<FileEntry?>(null) }
   var moveError by remember { mutableStateOf<String?>(null) }
   var busy by remember { mutableStateOf(false) }
+  var comparing by remember { mutableStateOf(false) }
 
   val items by produceState<List<FileEntry>?>(initialValue = null, currentDir, query, refreshTick, sort, com.nekonaru.pedeef.data.FilesStore.version) {
     value = withContext(Dispatchers.IO) {
@@ -408,6 +415,33 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
                   withContext(Dispatchers.Main) { showMessage(s.done) }
                 }
               }) { Icon(Icons.Default.Print, contentDescription = s.printSelected) }
+              if (selected.size == 2) {
+                val pair = selected.sorted().map { java.io.File(it) }
+                val bothPdfs = pair.all { it.isFile && it.name.endsWith(".pdf", true) }
+                IconButton(
+                  enabled = bothPdfs && !comparing,
+                  onClick = {
+                    comparing = true
+                    scope.launch {
+                      // Both documents are held in memory at once, so the cap covers the pair.
+                      val cap = 64L * 1024 * 1024
+                      val first = withContext(Dispatchers.IO) {
+                        runCatching { pair[0].inputStream().use { it.readCapped(cap) } }.getOrNull()
+                      }
+                      val second = withContext(Dispatchers.IO) {
+                        val left = cap - (first?.size ?: 0)
+                        if (left <= 0) null else runCatching { pair[1].inputStream().use { it.readCapped(left) } }.getOrNull()
+                      }
+                      comparing = false
+                      if (first == null || second == null) {
+                        showMessage(s.fileTooLarge)
+                      } else {
+                        onCompare(first, pair[0].name, second, pair[1].name)
+                      }
+                    }
+                  },
+                ) { Icon(Icons.Default.Compare, contentDescription = s.compareSideBySide) }
+              }
             }
             IconButton(onClick = { showTags = true }) { Icon(Icons.Default.Label, contentDescription = s.tags) }
             if (!selectionMode) {
@@ -1026,6 +1060,7 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
       dismiss = s.cancel,
       danger = true,
       onConfirm = {
+        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
         scope.launch(Dispatchers.IO) {
           val removed = if (entry.isDir) {
             entry.file.walkTopDown().filter { it.isFile }.map { it.absolutePath }.toSet()

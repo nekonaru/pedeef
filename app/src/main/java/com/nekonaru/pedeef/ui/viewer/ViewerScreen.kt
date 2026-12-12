@@ -291,7 +291,7 @@ fun ViewerScreen(
   val effectiveNight = nightOverride ?: (nightMode || scheduledNight)
 
   var sessionFailed by remember(working) { mutableStateOf(false) }
-  val session = rememberPdfSession(working, ToolContext.cacheDir, "viewer") { sessionFailed = true }
+  val session = rememberPdfSession(working, ToolContext.cacheDir, "viewer", onFailure = { sessionFailed = true })
   val density = LocalDensity.current.density
   val sizesState = produceState<PageSizes?>(initialValue = null, session) {
     value = null
@@ -1056,7 +1056,7 @@ fun ViewerScreen(
 }
 
 @Composable
-private fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, Int>, viewport: androidx.compose.ui.unit.Dp, zoomFactor: Float, targetWidthPx: Int, isMatch: Boolean, highlights: List<android.graphics.RectF> = emptyList(), nightMode: Boolean = false, rotation: Int = 0) {
+internal fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, Int>, viewport: androidx.compose.ui.unit.Dp, zoomFactor: Float, targetWidthPx: Int, isMatch: Boolean, highlights: List<android.graphics.RectF> = emptyList(), nightMode: Boolean = false, rotation: Int = 0) {
   val s = LocalPedeefStrings.current
   var failed by remember(session, index, targetWidthPx) { mutableStateOf(false) }
   val image by produceState<android.graphics.Bitmap?>(initialValue = null, session, index, targetWidthPx, zoomFactor) {
