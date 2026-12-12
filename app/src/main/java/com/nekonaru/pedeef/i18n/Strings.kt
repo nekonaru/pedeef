@@ -351,9 +351,12 @@ class Strings(private val map: Map<String, String>) {
   val widgetEmpty: String get() = map["widgetEmpty"]!!
 
   val widgetLocked: String get() = map["widgetLocked"]!!
+
+  val storageRequired: String get() = map["storageRequired"]!!
 }
 
 val En = Strings(mapOf(
+  "storageRequired" to "Pedeef needs storage access to continue.",
   "widgetLocked" to "Locked",
   "widgetEmpty" to "No recent PDFs",
   "openAnother" to "Open another PDF",
@@ -691,6 +694,7 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "storageRequired" to "Pedeef membutuhkan akses penyimpanan untuk melanjutkan.",
   "widgetLocked" to "Terkunci",
   "widgetEmpty" to "Belum ada PDF terbaru",
   "openAnother" to "Buka PDF lain",

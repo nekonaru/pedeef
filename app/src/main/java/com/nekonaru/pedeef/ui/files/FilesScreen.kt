@@ -328,23 +328,17 @@ fun FilesScreen(onOpenViewer: (ByteArray, String) -> Unit, hidePreview: Boolean 
         Text(s.storageAccessTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp))
         Text(s.storageAccessBody, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         Text(s.storageAccessDenied, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 20.dp))
-        // On Android 10 with a modern targetSdk there is no direct-storage grant, so only the
-        // private fallback is offered there.
-        val canRequest = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R ||
-          android.os.Build.VERSION.SDK_INT <= android.os.Build.VERSION_CODES.P
-        if (canRequest) {
-          androidx.compose.material3.Button(
-            onClick = {
-              if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                PublicFiles.requestManageAllFilesAccess(context)
-              } else {
-                permLauncher.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-              }
-            },
-            modifier = Modifier.fillMaxWidth(),
-          ) { Text(s.storageAccessButton) }
-        }
-        TextButton(onClick = { usePrivate = true }) { Text(s.storagePrivateFallback) }
+        // Storage access is mandatory: no private-storage fallback is offered.
+        androidx.compose.material3.Button(
+          onClick = {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+              PublicFiles.requestManageAllFilesAccess(context)
+            } else {
+              permLauncher.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
+          },
+          modifier = Modifier.fillMaxWidth(),
+        ) { Text(s.storageAccessButton) }
       }
     }
     return
