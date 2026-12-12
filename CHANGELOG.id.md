@@ -2,6 +2,19 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v16.0.0
+
+Menambah tampilan banding berdampingan dan sentuhan native kecil.
+
+### Fitur baru
+
+- **Bandingkan berdampingan.** Pilih tepat dua file di Files dan buka berdampingan: halaman N dari kedua dokumen dalam satu baris gulir, jadi kedua kolom selalu sinkron.
+
+### Peningkatan
+
+- **Haptic.** Getaran singkat mengonfirmasi hapus dan selesainya proses alat.
+- **Memori:** tampilan banding memakai satu sesi render per dokumen dengan anggaran bitmap setengah masing-masing, pasangan dibatasi 64 MB dan dibersihkan saat keluar.
+
 ## v15.0.0
 
 Akses penyimpanan kini wajib: Pedeef memintanya tepat setelah layar sambutan.

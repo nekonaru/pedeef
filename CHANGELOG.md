@@ -2,6 +2,19 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v16.0.0
+
+Adds a side by side compare view and small native touches.
+
+### New features
+
+- **Compare side by side.** Select exactly two files in Files and open them next to each other: page N of both documents in one scrolling row, so the columns always stay in sync.
+
+### Improvements
+
+- **Haptics.** A short vibration confirms a delete and a finished tool run.
+- **Memory:** the compare view uses one render session per document with a halved bitmap budget each, and the pair is capped at 64 MB and cleared on exit.
+
 ## v15.0.0
 
 Storage access is now required: Pedeef asks for it right after the welcome screen.
