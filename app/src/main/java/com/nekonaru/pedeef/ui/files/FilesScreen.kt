@@ -523,6 +523,53 @@ fun FilesScreen(
       }
       LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items(tagged, key = { entry -> entry.file.absolutePath }) { entry ->
+          // Swipe like a native list: right to star, left to delete (with Undo).
+          val swipeState = androidx.compose.material3.rememberSwipeToDismissBoxState(
+            confirmValueChange = { value ->
+              if (selectionMode) return@rememberSwipeToDismissBoxState false
+              when (value) {
+                androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> {
+                  if (!entry.isDir) {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    starredTouched = true
+                    scope.launch(Dispatchers.IO) {
+                      val next = com.nekonaru.pedeef.data.Starred.toggle(context, entry.file.absolutePath).toSet()
+                      withContext(Dispatchers.Main) { starred = next }
+                    }
+                  }
+                }
+                androidx.compose.material3.SwipeToDismissBoxValue.EndToStart -> {
+                  haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                  deleteTarget = entry
+                }
+                else -> Unit
+              }
+              // Never remove the row: the action either toggles or asks for confirmation.
+              false
+            },
+          )
+          androidx.compose.material3.SwipeToDismissBox(
+            state = swipeState,
+            backgroundContent = {
+              val direction = swipeState.dismissDirection
+              val fromStart = direction == androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd
+              Row(
+                Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                horizontalArrangement = if (fromStart) Arrangement.Start else Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                if (direction != androidx.compose.material3.SwipeToDismissBoxValue.Settled) {
+                  Icon(
+                    if (fromStart) Icons.Default.Star else Icons.Default.Delete,
+                    contentDescription = if (fromStart) s.star else s.delete,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                  )
+                }
+              }
+            },
+            enableDismissFromStartToEnd = !selectionMode && !entry.isDir,
+            enableDismissFromEndToStart = !selectionMode,
+          ) {
           Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).combinedClickable(
@@ -614,6 +661,7 @@ fun FilesScreen(
                 DropdownMenuItem(text = { Text(s.delete) }, leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) }, onClick = { menu = false; deleteTarget = entry })
               }
             }
+          }
           }
         }
       }
