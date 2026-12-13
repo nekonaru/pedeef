@@ -2,6 +2,19 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v17.0.0
+
+Makes the Files list feel native with swipe actions.
+
+### New features
+
+- **Swipe actions.** Swipe a file right to star or unstar it, or left to delete it. Delete still asks first and still offers Undo.
+
+### Improvements
+
+- **Clear rules:** swipe is off for folders and while selecting several files, and a short vibration confirms each action.
+- **Safe writes:** starred paths are written under one lock, so two quick actions cannot lose a star.
+
 ## v16.0.0
 
 Adds a side by side compare view and small native touches.

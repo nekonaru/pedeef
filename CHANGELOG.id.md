@@ -2,6 +2,19 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v17.0.0
+
+Membuat daftar Files terasa native dengan aksi geser.
+
+### Fitur baru
+
+- **Aksi geser.** Geser file ke kanan untuk membintanginya, atau ke kiri untuk menghapus. Hapus tetap meminta konfirmasi dan tetap menawarkan Urungkan.
+
+### Peningkatan
+
+- **Aturan jelas:** geser nonaktif untuk folder dan saat memilih beberapa file, dan getaran singkat mengonfirmasi setiap aksi.
+- **Penulisan aman:** path berbintang ditulis di bawah satu lock, jadi dua aksi cepat tidak menghilangkan bintang.
+
 ## v16.0.0
 
 Menambah tampilan banding berdampingan dan sentuhan native kecil.
