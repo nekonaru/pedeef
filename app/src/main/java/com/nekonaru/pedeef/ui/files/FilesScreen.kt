@@ -524,30 +524,37 @@ fun FilesScreen(
       LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items(tagged, key = { entry -> entry.file.absolutePath }) { entry ->
           // Swipe like a native list: right to star, left to delete (with Undo).
-          val swipeState = androidx.compose.material3.rememberSwipeToDismissBoxState(
-            confirmValueChange = { value ->
-              if (selectionMode) return@rememberSwipeToDismissBoxState false
-              when (value) {
-                androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> {
-                  if (!entry.isDir) {
-                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                    starredTouched = true
-                    scope.launch(Dispatchers.IO) {
-                      val next = com.nekonaru.pedeef.data.Starred.toggle(context, entry.file.absolutePath).toSet()
-                      withContext(Dispatchers.Main) { starred = next }
-                    }
+          val swipeState = androidx.compose.material3.rememberSwipeToDismissBoxState()
+          val entryRef = androidx.compose.runtime.rememberUpdatedState(entry)
+          val selectionRef = androidx.compose.runtime.rememberUpdatedState(selectionMode)
+          // The action runs once per settled swipe, never inside the drag predicate:
+          // confirmValueChange is called on every pointer move past the threshold.
+          LaunchedEffect(swipeState.currentValue, swipeState.targetValue) {
+            val settled = swipeState.currentValue
+            if (settled != swipeState.targetValue || settled == androidx.compose.material3.SwipeToDismissBoxValue.Settled) return@LaunchedEffect
+            val current = entryRef.value
+            when (settled) {
+              androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> {
+                if (!selectionRef.value && !current.isDir) {
+                  haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                  starredTouched = true
+                  scope.launch(Dispatchers.IO) {
+                    val next = com.nekonaru.pedeef.data.Starred.toggle(context, current.file.absolutePath).toSet()
+                    withContext(Dispatchers.Main) { starred = next }
                   }
                 }
-                androidx.compose.material3.SwipeToDismissBoxValue.EndToStart -> {
-                  haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                  deleteTarget = entry
-                }
-                else -> Unit
               }
-              // Never remove the row: the action either toggles or asks for confirmation.
-              false
-            },
-          )
+              androidx.compose.material3.SwipeToDismissBoxValue.EndToStart -> {
+                if (!selectionRef.value) {
+                  haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                  deleteTarget = current
+                }
+              }
+              else -> Unit
+            }
+            // Put the row back: the action itself never removes it.
+            swipeState.reset()
+          }
           androidx.compose.material3.SwipeToDismissBox(
             state = swipeState,
             backgroundContent = {
@@ -559,9 +566,10 @@ fun FilesScreen(
                 verticalAlignment = Alignment.CenterVertically,
               ) {
                 if (direction != androidx.compose.material3.SwipeToDismissBoxValue.Settled) {
+                  val starredNow = entry.file.absolutePath in starred
                   Icon(
-                    if (fromStart) Icons.Default.Star else Icons.Default.Delete,
-                    contentDescription = if (fromStart) s.star else s.delete,
+                    if (fromStart) (if (starredNow) Icons.Default.StarBorder else Icons.Default.Star) else Icons.Default.Delete,
+                    contentDescription = if (fromStart) (if (starredNow) s.unstar else s.star) else s.delete,
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                   )
                 }
@@ -572,7 +580,10 @@ fun FilesScreen(
           ) {
           Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).combinedClickable(
+            // Opaque, or the swipe background icons show through the row.
+            modifier = Modifier.fillMaxWidth()
+              .background(MaterialTheme.colorScheme.surface)
+              .clip(RoundedCornerShape(14.dp)).combinedClickable(
               onClick = {
                 if (selectionMode) {
                   val path = entry.file.absolutePath
