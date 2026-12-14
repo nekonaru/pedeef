@@ -55,6 +55,7 @@ import com.nekonaru.pedeef.ui.theme.LocalMotionSpec
 import com.nekonaru.pedeef.ui.theme.PedeefTheme
 import com.nekonaru.pedeef.ui.viewer.ViewerScreen
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Bytes handed to the viewer between navigation calls (too big for route arguments). */
 object ViewerPayload {
@@ -308,10 +309,12 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
           // The resolved language, so "system" on an Indonesian phone checks the Indonesian chip.
           language = if (strings === Id) "id" else "en",
           onTrySample = {
-            // Leaving onboarding first, then handing the sample to the viewer.
-            val sample = com.nekonaru.pedeef.engine.textToPdf(
-              if (strings === Id) {
-                """Selamat datang di Pedeef!
+            // Generate off the main thread, then hand the sample to the viewer.
+            scope.launch {
+              val sample = withContext(kotlinx.coroutines.Dispatchers.Default) {
+                com.nekonaru.pedeef.engine.textToPdf(
+                  if (strings === Id) {
+                    """Selamat datang di Pedeef!
 
 File ini adalah contoh yang dibuat di perangkatmu.
 
@@ -321,8 +324,8 @@ Coba:
 - pilih teks dari menu
 
 Semua alat berjalan tanpa jaringan."""
-              } else {
-                """Welcome to Pedeef!
+                  } else {
+                    """Welcome to Pedeef!
 
 This file is a sample generated on your device.
 
@@ -332,12 +335,14 @@ Try:
 - selecting text from the menu
 
 Every tool runs without a network."""
-              },
-              "A4",
-              14,
-            )
-            com.nekonaru.pedeef.ui.ViewerPayload.set(sample, "Pedeef sample.pdf", persisted = false)
-            update { it.copy(onboardingDone = true) }
+                  },
+                  "A4",
+                  14,
+                )
+              }
+              com.nekonaru.pedeef.ui.ViewerPayload.set(sample, "Pedeef sample.pdf", persisted = false)
+              update { it.copy(onboardingDone = true) }
+            }
           },
         )
         return@Box

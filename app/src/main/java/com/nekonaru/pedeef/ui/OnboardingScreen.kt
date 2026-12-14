@@ -46,6 +46,10 @@ fun OnboardingScreen(onDone: () -> Unit, onLanguage: (String) -> Unit, language:
   val indonesian = s === Id
   val pager = rememberPagerState(pageCount = { 3 })
   val pagerScope = androidx.compose.runtime.rememberCoroutineScope()
+  // System back goes one page back instead of leaving the app.
+  androidx.activity.compose.BackHandler(enabled = pager.currentPage > 0) {
+    pagerScope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
+  }
 
   Column(
     Modifier
@@ -114,13 +118,17 @@ fun OnboardingScreen(onDone: () -> Unit, onLanguage: (String) -> Unit, language:
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
       if (pager.currentPage > 0) {
         OutlinedButton(
-          onClick = { pagerScope.launch { pager.animateScrollToPage(pager.currentPage - 1) } },
-          modifier = Modifier.weight(1f),
+          onClick = {
+            if (!pager.isScrollInProgress) pagerScope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
+          },
+          modifier = Modifier.weight(1f).height(52.dp),
         ) { Text(s.back) }
       }
       Btn(
         text = if (pager.currentPage == 2) s.onboardingStart else s.onboardingNext,
         onClick = {
+          // A tap during the animation would target the same page twice.
+          if (pager.isScrollInProgress) return@Btn
           if (pager.currentPage == 2) onDone() else pagerScope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
         },
         modifier = Modifier.weight(1f),

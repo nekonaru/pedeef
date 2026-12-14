@@ -356,9 +356,9 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
               horizontalArrangement = Arrangement.spacedBy(20.dp),
               modifier = Modifier.fillMaxWidth().padding(top = Dimens.Md),
             ) {
-              SchemeCard(0xFFB8471F.toInt(), s.schemeEmber, settings.scheme == "ember") { update { it.copy(scheme = "ember") } }
-              SchemeCard(0xFF8E2A3E.toInt(), s.schemeCherry, settings.scheme == "cherry") { update { it.copy(scheme = "cherry") } }
-              SchemeCard(0xFF17567E.toInt(), s.schemeArctic, settings.scheme == "arctic") { update { it.copy(scheme = "arctic") } }
+              SchemeCard(0xFFB8471F.toInt(), s.schemeEmber, settings.scheme == "ember", Modifier.weight(1f)) { update { it.copy(scheme = "ember") } }
+              SchemeCard(0xFF8E2A3E.toInt(), s.schemeCherry, settings.scheme == "cherry", Modifier.weight(1f)) { update { it.copy(scheme = "cherry") } }
+              SchemeCard(0xFF17567E.toInt(), s.schemeArctic, settings.scheme == "arctic", Modifier.weight(1f)) { update { it.copy(scheme = "arctic") } }
             }
           }
           if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
@@ -747,7 +747,7 @@ private fun SearchableLabel(key: String, text: String, onPosition: (String, Floa
 }
 
 @Composable
-private fun SchemeCard(color: Int, name: String, selected: Boolean, onClick: () -> Unit) {
+private fun SchemeCard(color: Int, name: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
   // A small preview of the app in that scheme, better than a bare dot.
   val accent = androidx.compose.ui.graphics.Color(color)
   val container = accent.copy(alpha = 0.18f)
@@ -757,9 +757,9 @@ private fun SchemeCard(color: Int, name: String, selected: Boolean, onClick: () 
       shape = RoundedCornerShape(12.dp),
       tonalElevation = 1.dp,
       border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, accent) else null,
-      modifier = Modifier.width(92.dp).height(60.dp),
+      modifier = modifier.height(60.dp),
     ) {
-      Column(Modifier.fillMaxSize()) {
+      Column(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))) {
         Box(Modifier.fillMaxWidth().height(14.dp).background(accent))
         Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Box(Modifier.fillMaxWidth(0.8f).height(5.dp).background(container, RoundedCornerShape(3.dp)))
