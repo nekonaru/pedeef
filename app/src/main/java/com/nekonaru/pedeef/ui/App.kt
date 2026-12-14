@@ -307,6 +307,38 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
           onLanguage = { lang -> update { it.copy(language = lang) } },
           // The resolved language, so "system" on an Indonesian phone checks the Indonesian chip.
           language = if (strings === Id) "id" else "en",
+          onTrySample = {
+            // Leaving onboarding first, then handing the sample to the viewer.
+            val sample = com.nekonaru.pedeef.engine.textToPdf(
+              if (strings === Id) {
+                """Selamat datang di Pedeef!
+
+File ini adalah contoh yang dibuat di perangkatmu.
+
+Coba:
+- buka menu titik tiga di viewer untuk info dokumen
+- geser antar halaman
+- pilih teks dari menu
+
+Semua alat berjalan tanpa jaringan."""
+              } else {
+                """Welcome to Pedeef!
+
+This file is a sample generated on your device.
+
+Try:
+- the overflow menu in the viewer for document info
+- swiping between pages
+- selecting text from the menu
+
+Every tool runs without a network."""
+              },
+              "A4",
+              14,
+            )
+            com.nekonaru.pedeef.ui.ViewerPayload.set(sample, "Pedeef sample.pdf", persisted = false)
+            update { it.copy(onboardingDone = true) }
+          },
         )
         return@Box
       }
@@ -340,6 +372,7 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
                 hiddenSections = settings.hiddenSections.split(',').mapNotNull { it.trim().toIntOrNull() }.toSet(),
                 coachMarksDone = settings.coachMarksDone,
                 onCoachDone = { update { it.copy(coachMarksDone = true) } },
+                onToggleColumns = { update { it.copy(gridColumns = if (it.gridColumns == 2) 3 else 2) } },
               )
               Tab.Files -> FilesScreen(
                 onOpenViewer = { bytes, name -> openViewer(bytes, name) },

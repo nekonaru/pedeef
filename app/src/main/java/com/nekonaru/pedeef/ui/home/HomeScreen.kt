@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -91,6 +92,7 @@ fun HomeScreen(
   hiddenSections: Set<Int> = emptySet(),
   coachMarksDone: Boolean = false,
   onCoachDone: () -> Unit = {},
+  onToggleColumns: () -> Unit = {},
 ) {
   val s = LocalPedeefStrings.current
   val indonesian = s === Id
@@ -172,9 +174,12 @@ fun HomeScreen(
             contentDescription = null,
             modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)),
           )
-          Column(Modifier.padding(start = 12.dp)) {
+          Column(Modifier.padding(start = 12.dp).weight(1f)) {
             Text("Pedeef", style = CaveatBrand, color = MaterialTheme.colorScheme.primary)
             Text(s.homeTagline, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          IconButton(onClick = onToggleColumns, modifier = Modifier.size(Dimens.TouchMin)) {
+            Icon(Icons.Default.GridView, contentDescription = s.gridColumns, modifier = Modifier.size(Dimens.IconSm))
           }
         }
         Box(Modifier.height(14.dp))
@@ -404,7 +409,7 @@ fun HomeScreen(
 
     if (rest.isEmpty() && pinned.isEmpty()) {
       item(span = { GridItemSpan(maxLineSpan) }) {
-        Text(s.noMatches, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))
+        com.nekonaru.pedeef.ui.kit.EmptyState(Icons.Default.Search, s.noMatches, s.noResultsBody, Modifier.fillMaxWidth())
       }
     } else {
       items(rest, key = { it.id }) { tool ->

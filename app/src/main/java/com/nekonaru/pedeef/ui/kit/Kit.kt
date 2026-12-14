@@ -56,6 +56,47 @@ fun fmtSize(bytes: Long): String = when {
   else -> "%.2f GB".format(bytes / (1024.0 * 1024 * 1024))
 }
 
+/** Shared empty state: a soft drawn illustration with an icon, a title and an optional line. */
+@Composable
+fun EmptyState(icon: ImageVector, title: String, body: String? = null, modifier: Modifier = Modifier) {
+  Column(
+    modifier.padding(Dimens.Xl),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.Center,
+  ) {
+    // Colors are read in composition; the Canvas draw scope is not composable.
+    val container = MaterialTheme.colorScheme.primaryContainer
+    val accent = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+    Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
+      androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(96.dp)) {
+        drawCircle(color = container, radius = size.minDimension / 2f)
+        drawCircle(
+          color = accent,
+          radius = size.minDimension / 2.8f,
+          center = androidx.compose.ui.geometry.Offset(size.width * 0.66f, size.height * 0.34f),
+        )
+      }
+      Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(40.dp))
+    }
+    Text(
+      title,
+      style = MaterialTheme.typography.titleMedium,
+      fontWeight = FontWeight.SemiBold,
+      textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+      modifier = Modifier.padding(top = Dimens.Md),
+    )
+    if (body != null) {
+      Text(
+        body,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = Modifier.padding(top = Dimens.Xs),
+      )
+    }
+  }
+}
+
 @Composable
 fun GroupLabel(text: String) {
   Text(

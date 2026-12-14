@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,6 +38,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -352,9 +356,9 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
               horizontalArrangement = Arrangement.spacedBy(20.dp),
               modifier = Modifier.fillMaxWidth().padding(top = Dimens.Md),
             ) {
-              SchemeDot(0xFFB8471F.toInt(), s.schemeEmber, settings.scheme == "ember") { update { it.copy(scheme = "ember") } }
-              SchemeDot(0xFF8E2A3E.toInt(), s.schemeCherry, settings.scheme == "cherry") { update { it.copy(scheme = "cherry") } }
-              SchemeDot(0xFF17567E.toInt(), s.schemeArctic, settings.scheme == "arctic") { update { it.copy(scheme = "arctic") } }
+              SchemeCard(0xFFB8471F.toInt(), s.schemeEmber, settings.scheme == "ember") { update { it.copy(scheme = "ember") } }
+              SchemeCard(0xFF8E2A3E.toInt(), s.schemeCherry, settings.scheme == "cherry") { update { it.copy(scheme = "cherry") } }
+              SchemeCard(0xFF17567E.toInt(), s.schemeArctic, settings.scheme == "arctic") { update { it.copy(scheme = "arctic") } }
             }
           }
           if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
@@ -743,17 +747,26 @@ private fun SearchableLabel(key: String, text: String, onPosition: (String, Floa
 }
 
 @Composable
-private fun SchemeDot(color: Int, name: String, selected: Boolean, onClick: () -> Unit) {
+private fun SchemeCard(color: Int, name: String, selected: Boolean, onClick: () -> Unit) {
+  // A small preview of the app in that scheme, better than a bare dot.
+  val accent = androidx.compose.ui.graphics.Color(color)
+  val container = accent.copy(alpha = 0.18f)
   Column(horizontalAlignment = Alignment.CenterHorizontally) {
-    Box(
-      Modifier
-        .size(Dimens.TouchMin)
-        .background(androidx.compose.ui.graphics.Color(color), CircleShape)
-        .clip(CircleShape)
-        .clickable(onClick = onClick),
-      contentAlignment = Alignment.Center,
+    Surface(
+      onClick = onClick,
+      shape = RoundedCornerShape(12.dp),
+      tonalElevation = 1.dp,
+      border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, accent) else null,
+      modifier = Modifier.width(92.dp).height(60.dp),
     ) {
-      if (selected) Icon(androidx.compose.material.icons.Icons.Default.Check, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(20.dp))
+      Column(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().height(14.dp).background(accent))
+        Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Box(Modifier.fillMaxWidth(0.8f).height(5.dp).background(container, RoundedCornerShape(3.dp)))
+          Box(Modifier.fillMaxWidth(0.55f).height(5.dp).background(container, RoundedCornerShape(3.dp)))
+          Box(Modifier.fillMaxWidth(0.7f).height(5.dp).background(accent.copy(alpha = 0.4f), RoundedCornerShape(3.dp)))
+        }
+      }
     }
     Text(name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Dimens.Xs))
   }
