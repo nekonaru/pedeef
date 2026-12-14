@@ -2,6 +2,26 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v18.0.0
+
+Polishes the first run and the visual identity.
+
+### New features
+
+- **Three-step onboarding.** Welcome and language, what the app does, then privacy. A Try a sample PDF button generates a sample on device and opens it in the viewer.
+
+### Improvements
+
+- **Empty states.** Files and search results show a drawn illustration with a clear title instead of a bare line.
+- **Theme previews.** Settings shows a tiny app preview for each scheme instead of a color dot.
+- **Grid density.** A Home button switches between two and three columns and remembers the choice.
+
+### Bug Fixes
+
+- **Onboarding layout:** every step scrolls, and system back goes one step back instead of leaving.
+- **Home copy:** the no-match state no longer shows the Files empty-state text.
+- **Narrow screens:** theme cards share the row width, and compact tool cards keep a circular icon.
+
 ## v17.0.0
 
 Makes the Files list feel native with swipe actions.
