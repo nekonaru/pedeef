@@ -409,7 +409,7 @@ fun HomeScreen(
 
     if (rest.isEmpty() && pinned.isEmpty()) {
       item(span = { GridItemSpan(maxLineSpan) }) {
-        com.nekonaru.pedeef.ui.kit.EmptyState(Icons.Default.Search, s.noMatches, s.noResultsBody, Modifier.fillMaxWidth())
+        com.nekonaru.pedeef.ui.kit.EmptyState(Icons.Default.Search, s.noMatches, null, Modifier.fillMaxWidth())
       }
     } else {
       items(rest, key = { it.id }) { tool ->
