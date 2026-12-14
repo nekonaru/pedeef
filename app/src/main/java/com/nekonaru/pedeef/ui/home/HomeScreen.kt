@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -91,6 +92,7 @@ fun HomeScreen(
   hiddenSections: Set<Int> = emptySet(),
   coachMarksDone: Boolean = false,
   onCoachDone: () -> Unit = {},
+  onToggleColumns: () -> Unit = {},
 ) {
   val s = LocalPedeefStrings.current
   val indonesian = s === Id
@@ -172,9 +174,12 @@ fun HomeScreen(
             contentDescription = null,
             modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)),
           )
-          Column(Modifier.padding(start = 12.dp)) {
+          Column(Modifier.padding(start = 12.dp).weight(1f)) {
             Text("Pedeef", style = CaveatBrand, color = MaterialTheme.colorScheme.primary)
             Text(s.homeTagline, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          IconButton(onClick = onToggleColumns, modifier = Modifier.size(Dimens.TouchMin)) {
+            Icon(Icons.Default.GridView, contentDescription = s.gridColumns, modifier = Modifier.size(Dimens.IconSm))
           }
         }
         Box(Modifier.height(14.dp))
@@ -395,7 +400,7 @@ fun HomeScreen(
         }
       }
       items(pinned, key = { "pin-${it.id}" }) { tool ->
-        ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier, onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } })
+        ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier, compact = gridColumns >= 3, onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } })
       }
       item(span = { GridItemSpan(maxLineSpan) }) {
         Text(s.allTools.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
@@ -404,11 +409,11 @@ fun HomeScreen(
 
     if (rest.isEmpty() && pinned.isEmpty()) {
       item(span = { GridItemSpan(maxLineSpan) }) {
-        Text(s.noMatches, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))
+        com.nekonaru.pedeef.ui.kit.EmptyState(Icons.Default.Search, s.noMatches, null, Modifier.fillMaxWidth())
       }
     } else {
       items(rest, key = { it.id }) { tool ->
-        ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier, onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } })
+        ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier, compact = gridColumns >= 3, onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } })
       }
     }
   }
@@ -484,7 +489,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, onOpen: (String) -> Unit, modifier: Modifier = Modifier, onTogglePin: () -> Unit) {
+private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, onOpen: (String) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false, onTogglePin: () -> Unit) {
   val pinned = tool.id in pinnedIds
   val icon = toolIcon(tool.id)
   val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
@@ -501,14 +506,14 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
     Column(Modifier.padding(12.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-          Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
+          Box(Modifier.size(if (compact) 32.dp else 40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(if (compact) 18.dp else 22.dp))
           }
         }
         IconButton(onClick = {
           haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
           onTogglePin()
-        }, modifier = Modifier.size(Dimens.TouchMin)) {
+        }, modifier = Modifier.size(if (compact) 32.dp else Dimens.TouchMin)) {
           Icon(
             if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
             contentDescription = if (pinned) (if (indonesian) "Lepas sematan" else "Unpin") else (if (indonesian) "Sematkan" else "Pin"),

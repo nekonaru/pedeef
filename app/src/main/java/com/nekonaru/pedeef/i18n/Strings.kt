@@ -356,9 +356,16 @@ class Strings(private val map: Map<String, String>) {
   val openSettings: String get() = map["openSettings"]!!
 
   val compareSideBySide: String get() = map["compareSideBySide"]!!
+
+  val onboardingNext: String get() = map["onboardingNext"]!!
+  val onboardingTrySample: String get() = map["onboardingTrySample"]!!
+  val noResultsBody: String get() = map["noResultsBody"]!!
 }
 
 val En = Strings(mapOf(
+  "onboardingNext" to "Next",
+  "onboardingTrySample" to "Try a sample PDF",
+  "noResultsBody" to "Saved files and tool results appear here.",
   "compareSideBySide" to "Compare side by side",
   "openSettings" to "Open settings",
   "storageRequired" to "Pedeef needs storage access to continue.",
@@ -698,6 +705,9 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "onboardingNext" to "Lanjut",
+  "onboardingTrySample" to "Coba PDF contoh",
+  "noResultsBody" to "File tersimpan dan hasil alat muncul di sini.",
   "compareSideBySide" to "Bandingkan berdampingan",
   "openSettings" to "Buka pengaturan",
   "storageRequired" to "Pedeef membutuhkan akses penyimpanan untuk melanjutkan.",
