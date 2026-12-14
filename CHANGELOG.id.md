@@ -2,6 +2,26 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v18.0.0
+
+Menyempurnakan pengalaman pertama dan identitas visual.
+
+### Fitur baru
+
+- **Onboarding tiga langkah.** Sambutan dan bahasa, apa yang bisa dilakukan aplikasi, lalu privasi. Tombol Coba PDF contoh membuat contoh di perangkat dan membukanya di viewer.
+
+### Peningkatan
+
+- **Empty state.** Files dan hasil pencarian menampilkan ilustrasi bergambar dengan judul jelas, bukan satu baris kosong.
+- **Pratinjau tema.** Pengaturan menampilkan pratinjau kecil aplikasi untuk tiap skema, bukan titik warna.
+- **Kerapatan grid.** Tombol di Home beralih antara dua dan tiga kolom dan mengingat pilihannya.
+
+### Perbaikan Bug
+
+- **Tata letak onboarding:** setiap langkah bisa digulir, dan tombol back sistem mundur satu langkah, bukan keluar.
+- **Teks Home:** status tanpa hasil tidak lagi menampilkan teks empty state milik Files.
+- **Layar sempit:** kartu tema berbagi lebar baris, dan kartu alat ringkas tetap bulat ikonnya.
+
 ## v17.0.0
 
 Membuat daftar Files terasa native dengan aksi geser.
