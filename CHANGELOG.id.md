@@ -2,6 +2,26 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v19.0.0
+
+Lanjutkan dari tempat terakhir: folder terbaru, sapaan, dan tata letak daftar.
+
+### Fitur baru
+
+- **Folder terbaru.** Folder yang kamu buka di Files muncul sebagai chip di Home; satu ketukan kembali ke sana. Daftarnya bisa dihapus sekali ketuk.
+- **Tata letak daftar alat.** Pilih grid atau daftar di Pengaturan; daftar menampilkan satu baris lebar per alat.
+
+### Peningkatan
+
+- **Sapaan.** Home menyapa sesuai waktu.
+- **Keamanan folder.** Folder yang sudah tidak ada dibuang dengan pesan, bukan diam-diam membuka root.
+
+### Perbaikan Bug
+
+- **Chip Home:** disembunyikan saat mencari, dan tombol kolom disembunyikan di mode daftar.
+- **Lompat folder:** bertahan saat rotasi, dan folder terbaru ditulis di bawah lock.
+- **Pembatasan:** pengecekan folder sadar pemisah, jadi folder sebelah dengan nama mirip ditolak.
+
 ## v18.0.0
 
 Menyempurnakan pengalaman pertama dan identitas visual.

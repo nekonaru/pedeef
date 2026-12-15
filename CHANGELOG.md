@@ -2,6 +2,26 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v19.0.0
+
+Keep working where you left off: recent folders, a greeting and a list layout.
+
+### New features
+
+- **Recent folders.** Folders you open in Files appear as chips on Home; one tap returns there. The list can be cleared in one tap.
+- **Tool list layout.** Choose grid or list in Settings; the list shows one wide row per tool.
+
+### Improvements
+
+- **Greeting.** Home greets you by time of day.
+- **Folder safety.** A folder that no longer exists is dropped with a message instead of silently opening the root.
+
+### Bug Fixes
+
+- **Home chips:** they hide while you search, and the column toggle hides in list mode.
+- **Folder jump:** it survives rotation, and recent folders are written under a lock.
+- **Containment:** the folder check is separator-aware, so a sibling folder with a similar name is rejected.
+
 ## v18.0.0
 
 Polishes the first run and the visual identity.
