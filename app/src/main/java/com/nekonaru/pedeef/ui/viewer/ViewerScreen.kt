@@ -13,6 +13,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -846,7 +847,11 @@ fun ViewerScreen(
               }
             }
           } else {
-            items(sizes.size) { i -> PageItem(session, i, sizes[i], pageViewport, zoomFactor, pageWidthPx, matches?.contains(i) == true, highlights?.get(i) ?: emptyList(), effectiveNight, rotations[i] ?: 0) }
+            items(sizes.size) { i ->
+              Box(Modifier.animateItem()) {
+                PageItem(session, i, sizes[i], pageViewport, zoomFactor, pageWidthPx, matches?.contains(i) == true, highlights?.get(i) ?: emptyList(), effectiveNight, rotations[i] ?: 0)
+              }
+            }
           }
         }
       }
@@ -1075,6 +1080,16 @@ internal fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, In
     animationSpec = tween(180),
     label = "pageFade",
   )
+  // A soft pulse reads as "loading" better than a spinner on a full page.
+  val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "pagePulse").animateFloat(
+    initialValue = 0.3f,
+    targetValue = 0.7f,
+    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+      animation = tween(900),
+      repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+    ),
+    label = "pagePulseAlpha",
+  )
   Box(Modifier.width(viewport * zoomFactor).aspectRatio(shownRatio)) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
       // The slot already has the displayed ratio. The inner box keeps the page's own ratio so
@@ -1101,7 +1116,11 @@ internal fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, In
           Text(s.cannotOpenPdf, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
         }
       } else {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(strokeWidth = 2.dp) }
+        Box(
+          Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = pulse)),
+        )
       }
     }
     if (highlights.isNotEmpty()) {

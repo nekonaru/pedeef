@@ -238,6 +238,7 @@ fun FilesScreen(
   var moveError by remember { mutableStateOf<String?>(null) }
   var busy by remember { mutableStateOf(false) }
   var comparing by remember { mutableStateOf(false) }
+  var refreshing by remember { mutableStateOf(false) }
 
   val items by produceState<List<FileEntry>?>(initialValue = null, currentDir, query, refreshTick, sort, com.nekonaru.pedeef.data.FilesStore.version) {
     value = withContext(Dispatchers.IO) {
@@ -546,6 +547,11 @@ fun FilesScreen(
         EmptyState(Icons.Default.Folder, s.filesEmpty, s.noResultsBody, Modifier.fillMaxSize())
         return@Box
       }
+      LaunchedEffect(items) { refreshing = false }
+      androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = { refreshing = true; refreshTick++ },
+      ) {
       LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items(tagged, key = { entry -> entry.file.absolutePath }) { entry ->
           // Swipe like a native list: right to star, left to delete (with Undo).
@@ -582,6 +588,7 @@ fun FilesScreen(
           }
           androidx.compose.material3.SwipeToDismissBox(
             state = swipeState,
+            modifier = Modifier.animateItem(),
             backgroundContent = {
               val direction = swipeState.dismissDirection
               val fromStart = direction == androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd
@@ -700,6 +707,7 @@ fun FilesScreen(
           }
           }
         }
+      }
       }
     }
   }

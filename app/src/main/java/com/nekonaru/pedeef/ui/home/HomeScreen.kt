@@ -1,5 +1,7 @@
 package com.nekonaru.pedeef.ui.home
 
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -22,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
@@ -60,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -423,7 +427,15 @@ fun HomeScreen(
           SECTIONS.forEachIndexed { i, sec ->
             if (i in hiddenSections) return@forEachIndexed
             val count = TOOLS.count { it.section == i }
-            FilterChip(selected = section == i, onClick = { section = i }, label = { Text("${if (indonesian) sec.second.second else sec.second.first} $count") })
+            FilterChip(
+              selected = section == i,
+              onClick = { section = i },
+              label = { Text("${if (indonesian) sec.second.second else sec.second.first} $count") },
+              leadingIcon = {
+                val icon = com.nekonaru.pedeef.ui.theme.SECTION_ICONS.getOrNull(i)
+                if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(Dimens.IconSm))
+              },
+            )
           }
         }
       }
@@ -532,6 +544,9 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
   val pinned = tool.id in pinnedIds
   val icon = toolIcon(tool.id)
   val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+  val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+  val pressed by interaction.collectIsPressedAsState()
+  val pressScale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.97f else 1f, label = "pressScale")
   val pinTint by animateColorAsState(
     if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
     label = "pinTint",
@@ -542,7 +557,8 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
       onClick = { onOpen(tool.id) },
       shape = RoundedCornerShape(Dimens.CardRadius),
       tonalElevation = 2.dp,
-      modifier = modifier.fillMaxWidth(),
+      interactionSource = interaction,
+      modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = pressScale; scaleY = pressScale },
     ) {
       Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(36.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
@@ -570,7 +586,8 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
     onClick = { onOpen(tool.id) },
     shape = RoundedCornerShape(Dimens.CardRadius),
     tonalElevation = 2.dp,
-    modifier = modifier.fillMaxWidth(),
+    interactionSource = interaction,
+    modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = pressScale; scaleY = pressScale },
   ) {
     Column(Modifier.padding(12.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
