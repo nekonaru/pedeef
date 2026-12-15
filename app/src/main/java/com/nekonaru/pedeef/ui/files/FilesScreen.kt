@@ -121,6 +121,8 @@ fun FilesScreen(
   onOpenViewer: (ByteArray, String) -> Unit,
   hidePreview: Boolean = false,
   onCompare: (ByteArray, String, ByteArray, String) -> Unit = { _, _, _, _ -> },
+  initialDir: String? = null,
+  onInitialDirUsed: () -> Unit = {},
 ) {
   val s = LocalPedeefStrings.current
   // (language is handled by the localizer; no other per-locale branches here)
@@ -141,6 +143,14 @@ fun FilesScreen(
   }
 
   var currentDir by remember(root) { mutableStateOf(root) }
+  // A folder picked on Home opens here, once.
+  LaunchedEffect(initialDir, root) {
+    val dir = initialDir?.let { java.io.File(it) } ?: return@LaunchedEffect
+    runCatching {
+      if (dir.isDirectory && dir.canonicalPath.startsWith(root.canonicalPath)) currentDir = dir
+    }
+    onInitialDirUsed()
+  }
   var queryInput by remember { mutableStateOf("") }
   var query by remember { mutableStateOf("") }
   // Debounce: a tree walk per keystroke is wasted work on large folders.
@@ -301,7 +311,13 @@ fun FilesScreen(
   ) { uri -> uri?.let { u -> exportTargetHolder?.let { entry -> exportCopy(entry, u) } } }
 
   fun openEntry(entry: FileEntry) {
-    if (entry.isDir) { currentDir = entry.file; query = ""; queryInput = ""; return }
+    if (entry.isDir) {
+      currentDir = entry.file
+      query = ""
+      queryInput = ""
+      scope.launch(Dispatchers.IO) { com.nekonaru.pedeef.data.RecentFolders.add(context, entry.file.absolutePath) }
+      return
+    }
     if (entry.name.endsWith(".pdf", true)) {
       busy = true
       scope.launch {

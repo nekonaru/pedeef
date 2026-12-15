@@ -31,6 +31,7 @@ data class SettingsState(
   val gridColumns: Int = 2,
   val hiddenSections: String = "", // comma separated section indices
   val readerTheme: String = "white", // white | paper | dark
+  val toolView: String = "grid", // grid | list
 )
 
 object Settings {

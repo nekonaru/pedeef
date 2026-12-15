@@ -360,9 +360,24 @@ class Strings(private val map: Map<String, String>) {
   val onboardingNext: String get() = map["onboardingNext"]!!
   val onboardingTrySample: String get() = map["onboardingTrySample"]!!
   val noResultsBody: String get() = map["noResultsBody"]!!
+
+  val goodMorning: String get() = map["goodMorning"]!!
+  val goodAfternoon: String get() = map["goodAfternoon"]!!
+  val goodEvening: String get() = map["goodEvening"]!!
+  val recentFolders: String get() = map["recentFolders"]!!
+  val toolView: String get() = map["toolView"]!!
+  val viewGrid: String get() = map["viewGrid"]!!
+  val viewList: String get() = map["viewList"]!!
 }
 
 val En = Strings(mapOf(
+  "goodMorning" to "Good morning",
+  "goodAfternoon" to "Good afternoon",
+  "goodEvening" to "Good evening",
+  "recentFolders" to "Recent folders",
+  "toolView" to "Tool layout",
+  "viewGrid" to "Grid",
+  "viewList" to "List",
   "onboardingNext" to "Next",
   "onboardingTrySample" to "Try a sample PDF",
   "noResultsBody" to "Saved files and tool results appear here.",
@@ -705,6 +720,13 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "goodMorning" to "Selamat pagi",
+  "goodAfternoon" to "Selamat siang",
+  "goodEvening" to "Selamat malam",
+  "recentFolders" to "Folder terbaru",
+  "toolView" to "Tata letak alat",
+  "viewGrid" to "Grid",
+  "viewList" to "Daftar",
   "onboardingNext" to "Lanjut",
   "onboardingTrySample" to "Coba PDF contoh",
   "noResultsBody" to "File tersimpan dan hasil alat muncul di sini.",

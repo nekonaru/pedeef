@@ -230,6 +230,7 @@ private enum class Tab { Tools, Files, Settings }
 @Composable
 private fun AppShell(nav: NavHostController, strings: Strings, settings: SettingsState, update: ((SettingsState) -> SettingsState) -> Unit) {
   var tab by rememberSaveable { mutableStateOf(Tab.Tools) }
+  var filesInitialDir by remember { mutableStateOf<String?>(null) }
   val onTab: (Tab) -> Unit = { tab = it }
   val backStack by nav.currentBackStackEntryAsState()
   val showBar = backStack?.destination?.route == "shell"
@@ -378,6 +379,8 @@ Every tool runs without a network."""
                 coachMarksDone = settings.coachMarksDone,
                 onCoachDone = { update { it.copy(coachMarksDone = true) } },
                 onToggleColumns = { update { it.copy(gridColumns = if (it.gridColumns == 2) 3 else 2) } },
+                onOpenFolder = { path -> filesInitialDir = path; tab = Tab.Files },
+                toolView = settings.toolView,
               )
               Tab.Files -> FilesScreen(
                 onOpenViewer = { bytes, name -> openViewer(bytes, name) },
@@ -386,6 +389,8 @@ Every tool runs without a network."""
                   com.nekonaru.pedeef.ui.compare.ComparePayload.set(an, a, bn, b)
                   nav.navigate("compare")
                 },
+                initialDir = filesInitialDir,
+                onInitialDirUsed = { filesInitialDir = null },
               )
               Tab.Settings -> SettingsScreen(settings = settings, update = update)
             }
