@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FormatAlignLeft
 import androidx.compose.material.icons.filled.Info
@@ -287,6 +288,17 @@ val TOOL_ICONS: Map<String, ImageVector> = mapOf(
   "setTrimBox" to Icons.Default.Crop,
   "cardImposition" to Icons.Default.GridOn,
   "imageWatermark" to Icons.Default.FormatColorText,
+)
+
+// Keyed by the section string key, so reordering SECTIONS cannot mismatch them.
+val SECTION_ICONS: Map<String, ImageVector> = mapOf(
+  "secCapture" to Icons.Default.DocumentScanner,
+  "secCombineSplit" to Icons.Default.MergeType,
+  "secArrange" to Icons.Default.Reorder,
+  "secFillMarkup" to Icons.Default.Draw,
+  "secProtectShrink" to Icons.Default.Lock,
+  "secAutomate" to Icons.Default.AccountTree,
+  "secNew" to Icons.Default.Add,
 )
 
 fun toolIcon(id: String): ImageVector = TOOL_ICONS[id] ?: Icons.Default.Description
