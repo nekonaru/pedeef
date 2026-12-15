@@ -230,7 +230,7 @@ private enum class Tab { Tools, Files, Settings }
 @Composable
 private fun AppShell(nav: NavHostController, strings: Strings, settings: SettingsState, update: ((SettingsState) -> SettingsState) -> Unit) {
   var tab by rememberSaveable { mutableStateOf(Tab.Tools) }
-  var filesInitialDir by remember { mutableStateOf<String?>(null) }
+  var filesInitialDir by rememberSaveable { mutableStateOf<String?>(null) }
   val onTab: (Tab) -> Unit = { tab = it }
   val backStack by nav.currentBackStackEntryAsState()
   val showBar = backStack?.destination?.route == "shell"

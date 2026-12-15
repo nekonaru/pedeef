@@ -131,11 +131,9 @@ fun HomeScreen(
     }
   }
   val quickPins = TOOLS.filter { it.id in pinnedIds }.sortedByDescending { usage[it.id] ?: 0 }.take(4)
-  val recentFolders by androidx.compose.runtime.produceState<List<String>>(
-    initialValue = emptyList(),
-    com.nekonaru.pedeef.data.FilesStore.version,
-  ) {
-    value = withContext(Dispatchers.IO) {
+  var recentFolders by remember { mutableStateOf(emptyList<String>()) }
+  LaunchedEffect(com.nekonaru.pedeef.data.FilesStore.version) {
+    recentFolders = withContext(Dispatchers.IO) {
       com.nekonaru.pedeef.data.RecentFolders.load(context).filter { java.io.File(it).isDirectory }
     }
   }
@@ -195,8 +193,10 @@ fun HomeScreen(
             Text("Pedeef", style = CaveatBrand, color = MaterialTheme.colorScheme.primary)
             Text(greeting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
-          IconButton(onClick = onToggleColumns, modifier = Modifier.size(Dimens.TouchMin)) {
-            Icon(Icons.Default.GridView, contentDescription = s.gridColumns, modifier = Modifier.size(Dimens.IconSm))
+          if (toolView != "list") {
+            IconButton(onClick = onToggleColumns, modifier = Modifier.size(Dimens.TouchMin)) {
+              Icon(Icons.Default.GridView, contentDescription = s.gridColumns, modifier = Modifier.size(Dimens.IconSm))
+            }
           }
         }
         Box(Modifier.height(14.dp))
@@ -373,7 +373,7 @@ fun HomeScreen(
           }
         }
         // Recent folders: the same list Files shows, one tap to continue there.
-        if (recentFolders.isNotEmpty()) {
+        if (query.isBlank() && recentFolders.isNotEmpty()) {
           Text(s.recentFolders.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Dimens.Sm, bottom = Dimens.Xs))
           Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Dimens.Sm)) {
             recentFolders.forEach { path ->
@@ -383,6 +383,15 @@ fun HomeScreen(
                 leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(Dimens.IconSm)) },
               )
             }
+            // The folder list is local history: one tap clears it.
+            androidx.compose.material3.AssistChip(
+              onClick = {
+                recentFolders = emptyList()
+                scope.launch(Dispatchers.IO) { com.nekonaru.pedeef.data.RecentFolders.clear(context) }
+              },
+              label = { Text(s.clearHistory) },
+              leadingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(Dimens.IconSm)) },
+            )
           }
         }
         // Recent files strip

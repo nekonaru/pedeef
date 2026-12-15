@@ -145,9 +145,22 @@ fun FilesScreen(
   var currentDir by remember(root) { mutableStateOf(root) }
   // A folder picked on Home opens here, once.
   LaunchedEffect(initialDir, root) {
-    val dir = initialDir?.let { java.io.File(it) } ?: return@LaunchedEffect
-    runCatching {
-      if (dir.isDirectory && dir.canonicalPath.startsWith(root.canonicalPath)) currentDir = dir
+    val requested = initialDir ?: return@LaunchedEffect
+    val opened = withContext(Dispatchers.IO) {
+      val dir = java.io.File(requested)
+      val target = runCatching { dir.canonicalPath }.getOrNull()
+      val base = runCatching { root.canonicalPath }.getOrNull()
+      // Separator-aware: a sibling like PedeefBackup is not inside Pedeef.
+      val inside = target != null && base != null && (target == base || target.startsWith(base + java.io.File.separator))
+      if (dir.isDirectory && inside) {
+        withContext(Dispatchers.Main) { currentDir = dir }
+        true
+      } else false
+    }
+    if (!opened) {
+      // A stale chip is dropped instead of silently opening the root.
+      withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.RecentFolders.remove(context, requested) }
+      showMessage(s.genericError)
     }
     onInitialDirUsed()
   }

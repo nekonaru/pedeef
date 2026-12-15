@@ -16,15 +16,23 @@ object RecentFolders {
     json.decodeFromString<List<String>>(fileOf(context).readText()).take(MAX)
   }.getOrDefault(emptyList())
 
-  fun add(context: Context, path: String): List<String> {
+  // Read-modify-write on one file: serialize it, or two opens can lose an entry.
+  private val lock = Any()
+
+  fun add(context: Context, path: String): List<String> = synchronized(lock) {
     val next = (listOf(path) + load(context).filterNot { it == path }).take(MAX)
     runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }
-    return next
+    next
   }
 
-  fun remove(context: Context, path: String): List<String> {
+  fun remove(context: Context, path: String): List<String> = synchronized(lock) {
     val next = load(context).filterNot { it == path }
     runCatching { writeAtomic(fileOf(context), json.encodeToString(next)) }
-    return next
+    next
+  }
+
+  fun clear(context: Context) = synchronized(lock) {
+    runCatching { writeAtomic(fileOf(context), json.encodeToString(emptyList<String>())) }
+    Unit
   }
 }
