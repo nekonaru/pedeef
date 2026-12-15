@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -93,6 +94,8 @@ fun HomeScreen(
   coachMarksDone: Boolean = false,
   onCoachDone: () -> Unit = {},
   onToggleColumns: () -> Unit = {},
+  onOpenFolder: (String) -> Unit = {},
+  toolView: String = "grid",
 ) {
   val s = LocalPedeefStrings.current
   val indonesian = s === Id
@@ -128,6 +131,18 @@ fun HomeScreen(
     }
   }
   val quickPins = TOOLS.filter { it.id in pinnedIds }.sortedByDescending { usage[it.id] ?: 0 }.take(4)
+  var recentFolders by remember { mutableStateOf(emptyList<String>()) }
+  LaunchedEffect(com.nekonaru.pedeef.data.FilesStore.version) {
+    recentFolders = withContext(Dispatchers.IO) {
+      com.nekonaru.pedeef.data.RecentFolders.load(context).filter { java.io.File(it).isDirectory }
+    }
+  }
+  // A greeting that fits the time of day.
+  val greeting = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
+    in 5..11 -> s.goodMorning
+    in 12..17 -> s.goodAfternoon
+    else -> s.goodEvening
+  }
   // The last document read, so Home can offer "continue reading" with one tap.
   val continueReading by androidx.compose.runtime.produceState<Pair<String, Int>?>(
     initialValue = null,
@@ -159,7 +174,7 @@ fun HomeScreen(
   val rest = filtered.filterNot { it.id in pinnedSet }
 
   LazyVerticalGrid(
-    columns = GridCells.Fixed(gridColumns.coerceIn(2, 3)),
+    columns = GridCells.Fixed(if (toolView == "list") 1 else gridColumns.coerceIn(2, 3)),
     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -176,10 +191,12 @@ fun HomeScreen(
           )
           Column(Modifier.padding(start = 12.dp).weight(1f)) {
             Text("Pedeef", style = CaveatBrand, color = MaterialTheme.colorScheme.primary)
-            Text(s.homeTagline, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(greeting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
-          IconButton(onClick = onToggleColumns, modifier = Modifier.size(Dimens.TouchMin)) {
-            Icon(Icons.Default.GridView, contentDescription = s.gridColumns, modifier = Modifier.size(Dimens.IconSm))
+          if (toolView != "list") {
+            IconButton(onClick = onToggleColumns, modifier = Modifier.size(Dimens.TouchMin)) {
+              Icon(Icons.Default.GridView, contentDescription = s.gridColumns, modifier = Modifier.size(Dimens.IconSm))
+            }
           }
         }
         Box(Modifier.height(14.dp))
@@ -355,6 +372,28 @@ fun HomeScreen(
             }
           }
         }
+        // Recent folders: the same list Files shows, one tap to continue there.
+        if (query.isBlank() && recentFolders.isNotEmpty()) {
+          Text(s.recentFolders.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Dimens.Sm, bottom = Dimens.Xs))
+          Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Dimens.Sm)) {
+            recentFolders.forEach { path ->
+              androidx.compose.material3.AssistChip(
+                onClick = { onOpenFolder(path) },
+                label = { Text(java.io.File(path).name.ifEmpty { path }, maxLines = 1) },
+                leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(Dimens.IconSm)) },
+              )
+            }
+            // The folder list is local history: one tap clears it.
+            androidx.compose.material3.AssistChip(
+              onClick = {
+                recentFolders = emptyList()
+                scope.launch(Dispatchers.IO) { com.nekonaru.pedeef.data.RecentFolders.clear(context) }
+              },
+              label = { Text(s.clearHistory) },
+              leadingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(Dimens.IconSm)) },
+            )
+          }
+        }
         // Recent files strip
         if (recentLoading && recent.isEmpty()) {
           Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Md), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = Dimens.Md)) {
@@ -400,7 +439,7 @@ fun HomeScreen(
         }
       }
       items(pinned, key = { "pin-${it.id}" }) { tool ->
-        ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier, compact = gridColumns >= 3, onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } })
+        ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier, compact = gridColumns >= 3, listMode = toolView == "list", onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } })
       }
       item(span = { GridItemSpan(maxLineSpan) }) {
         Text(s.allTools.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
@@ -413,7 +452,7 @@ fun HomeScreen(
       }
     } else {
       items(rest, key = { it.id }) { tool ->
-        ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier, compact = gridColumns >= 3, onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } })
+        ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier, compact = gridColumns >= 3, listMode = toolView == "list", onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } })
       }
     }
   }
@@ -489,7 +528,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, onOpen: (String) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false, onTogglePin: () -> Unit) {
+private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, onOpen: (String) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false, listMode: Boolean = false, onTogglePin: () -> Unit) {
   val pinned = tool.id in pinnedIds
   val icon = toolIcon(tool.id)
   val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
@@ -497,6 +536,36 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
     if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
     label = "pinTint",
   )
+  if (listMode) {
+    // One wide row per tool when the list layout is chosen.
+    Surface(
+      onClick = { onOpen(tool.id) },
+      shape = RoundedCornerShape(Dimens.CardRadius),
+      tonalElevation = 2.dp,
+      modifier = modifier.fillMaxWidth(),
+    ) {
+      Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+          Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+          Text(tool.title(indonesian), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          Text(tool.desc(indonesian), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = {
+          haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+          onTogglePin()
+        }) {
+          Icon(
+            if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+            contentDescription = if (pinned) (if (indonesian) "Lepas sematan" else "Unpin") else (if (indonesian) "Sematkan" else "Pin"),
+            tint = pinTint,
+          )
+        }
+      }
+    }
+    return
+  }
   Surface(
     onClick = { onOpen(tool.id) },
     shape = RoundedCornerShape(Dimens.CardRadius),

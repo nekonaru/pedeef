@@ -410,6 +410,19 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
             Switch(checked = settings.gestures, onCheckedChange = { v -> update { it.copy(gestures = v) } })
           }
           Column {
+            Text(s.toolView, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = Dimens.Sm)) {
+              listOf("grid" to s.viewGrid, "list" to s.viewList).forEachIndexed { i, (key, label) ->
+                SegmentedButton(
+                  selected = settings.toolView == key,
+                  onClick = { update { it.copy(toolView = key) } },
+                  shape = SegmentedButtonDefaults.itemShape(i, 2),
+                  modifier = Modifier.weight(1f),
+                ) { Text(label) }
+              }
+            }
+          }
+          Column {
             Text(s.gridColumns, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = Dimens.Sm)) {
               listOf(2 to "2", 3 to "3").forEachIndexed { i, (value, label) ->
