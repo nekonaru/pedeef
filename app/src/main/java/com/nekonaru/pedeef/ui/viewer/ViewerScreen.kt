@@ -97,6 +97,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -847,7 +849,7 @@ fun ViewerScreen(
               }
             }
           } else {
-            items(sizes.size) { i ->
+            items(sizes.size, key = { it }) { i ->
               Box(Modifier.animateItem()) {
                 PageItem(session, i, sizes[i], pageViewport, zoomFactor, pageWidthPx, matches?.contains(i) == true, highlights?.get(i) ?: emptyList(), effectiveNight, rotations[i] ?: 0)
               }
@@ -1027,14 +1029,14 @@ fun ViewerScreen(
                   columns = GridCells.Adaptive(64.dp),
                   contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
                 ) {
-                  items(sizes.size) { i -> ThumbItem(session, i, i == currentPage - 1, effectiveNight) { scrollToPage(i) } }
+                  items(sizes.size, key = { it }) { i -> ThumbItem(session, i, i == currentPage - 1, effectiveNight) { scrollToPage(i) } }
                 }
               } else {
                 LazyRow(
                   horizontalArrangement = Arrangement.spacedBy(10.dp),
                   contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                 ) {
-                  items(sizes.size) { i -> ThumbItem(session, i, i == currentPage - 1, effectiveNight) { scrollToPage(i) } }
+                  items(sizes.size, key = { it }) { i -> ThumbItem(session, i, i == currentPage - 1, effectiveNight) { scrollToPage(i) } }
                 }
               }
             }
@@ -1081,15 +1083,8 @@ internal fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, In
     label = "pageFade",
   )
   // A soft pulse reads as "loading" better than a spinner on a full page.
-  val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "pagePulse").animateFloat(
-    initialValue = 0.3f,
-    targetValue = 0.7f,
-    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-      animation = tween(900),
-      repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
-    ),
-    label = "pagePulseAlpha",
-  )
+  // It only exists while the page is missing, so a rendered page stops the frame clock.
+  val pulse = if (image == null) loadingPulse() else 1f
   Box(Modifier.width(viewport * zoomFactor).aspectRatio(shownRatio)) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
       // The slot already has the displayed ratio. The inner box keeps the page's own ratio so
@@ -1119,7 +1114,8 @@ internal fun PageItem(session: PdfRenderSession?, index: Int, size: Pair<Int, In
         Box(
           Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = pulse)),
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = pulse))
+            .semantics { contentDescription = "${s.pageName} ${index + 1}: ${s.runBusy}" },
         )
       }
     }
@@ -1175,4 +1171,19 @@ private fun ThumbItem(session: PdfRenderSession?, index: Int, selected: Boolean,
 private fun <T> List<T>.swap(a: Int, b: Int): List<T> {
   if (a < 0 || b < 0 || a >= size || b >= size) return this
   return toMutableList().apply { val t = this[a]; this[a] = this[b]; this[b] = t }
+}
+
+/** Repeating alpha for a loading placeholder. Leaves composition with its caller. */
+@Composable
+private fun loadingPulse(): Float {
+  val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "pagePulse").animateFloat(
+    initialValue = 0.3f,
+    targetValue = 0.7f,
+    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+      animation = tween(900),
+      repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+    ),
+    label = "pagePulseAlpha",
+  )
+  return pulse
 }

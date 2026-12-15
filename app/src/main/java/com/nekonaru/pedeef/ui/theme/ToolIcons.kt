@@ -290,14 +290,15 @@ val TOOL_ICONS: Map<String, ImageVector> = mapOf(
   "imageWatermark" to Icons.Default.FormatColorText,
 )
 
-val SECTION_ICONS: List<ImageVector> = listOf(
-  Icons.Default.DocumentScanner,
-  Icons.Default.MergeType,
-  Icons.Default.Reorder,
-  Icons.Default.Draw,
-  Icons.Default.Lock,
-  Icons.Default.AccountTree,
-  Icons.Default.Add,
+// Keyed by the section string key, so reordering SECTIONS cannot mismatch them.
+val SECTION_ICONS: Map<String, ImageVector> = mapOf(
+  "secCapture" to Icons.Default.DocumentScanner,
+  "secCombineSplit" to Icons.Default.MergeType,
+  "secArrange" to Icons.Default.Reorder,
+  "secFillMarkup" to Icons.Default.Draw,
+  "secProtectShrink" to Icons.Default.Lock,
+  "secAutomate" to Icons.Default.AccountTree,
+  "secNew" to Icons.Default.Add,
 )
 
 fun toolIcon(id: String): ImageVector = TOOL_ICONS[id] ?: Icons.Default.Description

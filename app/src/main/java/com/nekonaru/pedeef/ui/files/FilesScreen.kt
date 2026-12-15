@@ -241,14 +241,19 @@ fun FilesScreen(
   var refreshing by remember { mutableStateOf(false) }
 
   val items by produceState<List<FileEntry>?>(initialValue = null, currentDir, query, refreshTick, sort, com.nekonaru.pedeef.data.FilesStore.version) {
-    value = withContext(Dispatchers.IO) {
-      val raw = if (query.isBlank()) FilesStore.list(currentDir) else FilesStore.search(root, query)
-      when (sort) {
-        "recent" -> raw.sortedWith(compareByDescending<FileEntry> { it.isDir }.thenByDescending { it.modified })
-        "size" -> raw.sortedWith(compareByDescending<FileEntry> { it.isDir }.thenByDescending { it.size })
-        "extension" -> raw.sortedWith(compareByDescending<FileEntry> { it.isDir }.thenBy { it.name.lowercase(java.util.Locale.getDefault()).substringAfterLast('.', "") }.thenBy { it.name.lowercase(java.util.Locale.getDefault()) })
-        else -> raw.sortedWith(compareByDescending<FileEntry> { it.isDir }.thenBy { it.name.lowercase(java.util.Locale.getDefault()) })
+    try {
+      value = withContext(Dispatchers.IO) {
+        val raw = if (query.isBlank()) FilesStore.list(currentDir) else FilesStore.search(root, query)
+        when (sort) {
+          "recent" -> raw.sortedWith(compareByDescending<FileEntry> { it.isDir }.thenByDescending { it.modified })
+          "size" -> raw.sortedWith(compareByDescending<FileEntry> { it.isDir }.thenByDescending { it.size })
+          "extension" -> raw.sortedWith(compareByDescending<FileEntry> { it.isDir }.thenBy { it.name.lowercase(java.util.Locale.getDefault()).substringAfterLast('.', "") }.thenBy { it.name.lowercase(java.util.Locale.getDefault()) })
+          else -> raw.sortedWith(compareByDescending<FileEntry> { it.isDir }.thenBy { it.name.lowercase(java.util.Locale.getDefault()) })
+        }
       }
+    } finally {
+      // Ends the refresh indicator whether the reload succeeded, was empty or threw.
+      refreshing = false
     }
   }
 
@@ -543,15 +548,14 @@ fun FilesScreen(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return@Box
       }
-      if (tagged.isEmpty()) {
-        EmptyState(Icons.Default.Folder, s.filesEmpty, s.noResultsBody, Modifier.fillMaxSize())
-        return@Box
-      }
-      LaunchedEffect(items) { refreshing = false }
       androidx.compose.material3.pulltorefresh.PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = { refreshing = true; refreshTick++ },
       ) {
+      if (tagged.isEmpty()) {
+        // Inside the refresh box, so an empty folder can be refreshed too.
+        EmptyState(Icons.Default.Folder, s.filesEmpty, s.noResultsBody, Modifier.fillMaxSize())
+      } else
       LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items(tagged, key = { entry -> entry.file.absolutePath }) { entry ->
           // Swipe like a native list: right to star, left to delete (with Undo).

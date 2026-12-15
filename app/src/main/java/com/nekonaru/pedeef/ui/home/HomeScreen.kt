@@ -1,7 +1,6 @@
 package com.nekonaru.pedeef.ui.home
 
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -24,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
@@ -432,7 +430,7 @@ fun HomeScreen(
               onClick = { section = i },
               label = { Text("${if (indonesian) sec.second.second else sec.second.first} $count") },
               leadingIcon = {
-                val icon = com.nekonaru.pedeef.ui.theme.SECTION_ICONS.getOrNull(i)
+                val icon = com.nekonaru.pedeef.ui.theme.SECTION_ICONS[sec.first]
                 if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(Dimens.IconSm))
               },
             )
