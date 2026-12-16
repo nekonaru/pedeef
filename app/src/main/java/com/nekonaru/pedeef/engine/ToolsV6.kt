@@ -30,12 +30,24 @@ fun formFieldReport(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
   textToPdf("name\ttype\tvalue\n" + rows.joinToString("\n"), "A4", 10)
 }
 
-/** Form fields as name and current value, for the viewer's fill sheet. */
+/**
+ * Form fields as name and current value, for the viewer's fill sheet.
+ * Bounded and filtered: a hostile PDF cannot flood the UI, hide a field name with
+ * control characters, or expose a password field in clear text.
+ */
 fun formFieldsOf(bytes: ByteArray): List<Pair<String, String>> = loadPdf(bytes).use { doc ->
-  doc.documentCatalog.acroForm?.fieldTree?.mapNotNull { field ->
-    val name = runCatching { field.fullyQualifiedName }.getOrNull() ?: return@mapNotNull null
-    name to runCatching { field.valueAsString }.getOrDefault("")
-  } ?: emptyList()
+  val tree = doc.documentCatalog.acroForm?.fieldTree ?: return@use emptyList()
+  tree.take(200).mapNotNull { field ->
+    runCatching {
+      if (field.isReadOnly) return@mapNotNull null
+      if ((field as? PDTextField)?.isPassword == true) return@mapNotNull null
+      val rawName = field.fullyQualifiedName ?: return@mapNotNull null
+      // Strip control and bidi characters that could spoof the label.
+      val name = rawName.replace(Regex("[\\u0000-\\u001F\\u200E\\u200F\\u202A-\\u202E]"), " ").trim().take(120)
+      if (name.isEmpty()) return@mapNotNull null
+      name to runCatching { field.valueAsString }.getOrDefault("").take(500)
+    }.getOrNull()
+  }
 }
 
 fun fillFormFromJson(bytes: ByteArray, raw: String): ByteArray = loadPdf(bytes).use { doc ->

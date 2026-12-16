@@ -60,6 +60,13 @@ object DocumentTabs {
     if (index >= 0) tabs[index] = tabs[index].copy(persisted = true)
   }
 
+  /** Replaces a tab's bytes after an in-viewer edit, which also makes it unsaved. */
+  fun updateBytes(id: String, bytes: ByteArray) {
+    val index = tabs.indexOfFirst { it.id == id }
+    if (index < 0) return
+    tabs[index] = tabs[index].copy(bytes = bytes, persisted = false)
+  }
+
   fun setPage(id: String, page: Int) {
     val index = tabs.indexOfFirst { it.id == id }
     if (index < 0) return

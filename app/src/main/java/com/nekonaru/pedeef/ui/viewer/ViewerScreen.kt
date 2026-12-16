@@ -924,21 +924,27 @@ fun ViewerScreen(
       }
       if (showForm) {
         ModalBottomSheet(onDismissRequest = { showForm = false }) {
-          Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.Xl, vertical = Dimens.Md)) {
+          Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.Xl, vertical = Dimens.Md)) {
             Text(s.fillForm, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             if (formFields.isEmpty()) Text(s.filesEmpty, modifier = Modifier.padding(top = Dimens.Md))
-            formFields.forEach { (key, _) ->
-              OutlinedTextField(
-                value = formEdits[key].orEmpty(),
-                onValueChange = { v -> formEdits = formEdits + (key to v) },
-                label = { Text(key) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(top = Dimens.Sm),
-              )
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+              items(formFields.size) { i ->
+                val key = formFields[i].first
+                OutlinedTextField(
+                  value = formEdits[key].orEmpty(),
+                  onValueChange = { v -> formEdits = formEdits + (key to v) },
+                  label = { Text(key) },
+                  singleLine = true,
+                  modifier = Modifier.fillMaxWidth().padding(top = Dimens.Sm),
+                )
+              }
             }
             if (formFields.isNotEmpty()) {
               TextButton(onClick = {
-                val json = kotlinx.serialization.json.JsonObject(formEdits.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }).toString()
+                val original = formFields.toMap()
+                val changed = formEdits.filter { (k, v) -> original[k] != v }
+                if (changed.isEmpty()) { showForm = false; return@TextButton }
+                val json = kotlinx.serialization.json.JsonObject(changed.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }).toString()
                 scope.launch {
                   val updated = withContext(Dispatchers.Default) {
                     runCatching { com.nekonaru.pedeef.engine.fillFormFromJson(working, json) }.getOrNull()
@@ -949,9 +955,11 @@ fun ViewerScreen(
                     // Keep the reader on the same page across the reload.
                     com.nekonaru.pedeef.ui.ViewerPayload.startPage = currentPage
                     payload = updated
-                    com.nekonaru.pedeef.ui.ViewerPayload.set(updated, name, persisted, keepSize = true)
+                    com.nekonaru.pedeef.ui.ViewerPayload.set(updated, name, persisted = false, keepSize = true)
+                    persisted = false
+                    com.nekonaru.pedeef.ui.viewer.DocumentTabs.updateBytes(com.nekonaru.pedeef.ui.viewer.DocumentTabs.activeId, updated)
                     showForm = false
-                    showMessage(s.savedTo)
+                    showMessage(s.editedInMemory)
                   }
                 }
               }) { Text(s.apply) }
@@ -982,10 +990,12 @@ fun ViewerScreen(
                   } else {
                     com.nekonaru.pedeef.ui.ViewerPayload.startPage = currentPage
                     payload = updated
-                    com.nekonaru.pedeef.ui.ViewerPayload.set(updated, name, persisted, keepSize = true)
+                    com.nekonaru.pedeef.ui.ViewerPayload.set(updated, name, persisted = false, keepSize = true)
+                    persisted = false
+                    com.nekonaru.pedeef.ui.viewer.DocumentTabs.updateBytes(com.nekonaru.pedeef.ui.viewer.DocumentTabs.activeId, updated)
                     noteText = ""
                     showNote = false
-                    showMessage(s.savedTo)
+                    showMessage(s.editedInMemory)
                   }
                 }
               },

@@ -371,9 +371,12 @@ class Strings(private val map: Map<String, String>) {
 
   val fillForm: String get() = map["fillForm"]!!
   val addNote: String get() = map["addNote"]!!
+
+  val editedInMemory: String get() = map["editedInMemory"]!!
 }
 
 val En = Strings(mapOf(
+  "editedInMemory" to "Edited. Use Save to keep a copy.",
   "fillForm" to "Fill form",
   "addNote" to "Add note",
   "goodMorning" to "Good morning",
@@ -725,6 +728,7 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "editedInMemory" to "Diedit. Pakai Simpan untuk menyimpan salinan.",
   "fillForm" to "Isi form",
   "addNote" to "Tambah catatan",
   "goodMorning" to "Selamat pagi",
