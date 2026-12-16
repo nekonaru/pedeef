@@ -373,9 +373,12 @@ class Strings(private val map: Map<String, String>) {
   val addNote: String get() = map["addNote"]!!
 
   val editedInMemory: String get() = map["editedInMemory"]!!
+
+  val noFormFields: String get() = map["noFormFields"]!!
 }
 
 val En = Strings(mapOf(
+  "noFormFields" to "This PDF has no fillable form fields.",
   "editedInMemory" to "Edited. Use Save to keep a copy.",
   "fillForm" to "Fill form",
   "addNote" to "Add note",
@@ -728,6 +731,7 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "noFormFields" to "PDF ini tidak punya field form yang bisa diisi.",
   "editedInMemory" to "Diedit. Pakai Simpan untuk menyimpan salinan.",
   "fillForm" to "Isi form",
   "addNote" to "Tambah catatan",

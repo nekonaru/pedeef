@@ -325,12 +325,15 @@ fun ViewerScreen(
   var showForm by remember(payloadVersion) { mutableStateOf(false) }
   var formFields by remember(payloadVersion) { mutableStateOf(emptyList<Pair<String, String>>()) }
   var formEdits by remember(payloadVersion) { mutableStateOf(mapOf<String, String>()) }
+  var formLoading by remember(payloadVersion) { mutableStateOf(false) }
   LaunchedEffect(showForm, working) {
     if (!showForm) return@LaunchedEffect
+    formLoading = true
     formFields = withContext(Dispatchers.Default) {
       runCatching { com.nekonaru.pedeef.engine.formFieldsOf(working) }.getOrDefault(emptyList())
     }
     formEdits = formFields.toMap()
+    formLoading = false
   }
   var showNote by remember(payloadVersion) { mutableStateOf(false) }
   var noteText by remember(payloadVersion) { mutableStateOf("") }
@@ -400,6 +403,8 @@ fun ViewerScreen(
         // Remember the page for the tab, and for the file tree only for saved documents.
         if (tabId.isNotEmpty()) com.nekonaru.pedeef.ui.viewer.DocumentTabs.setPage(tabId, page)
         if (persistedNow) com.nekonaru.pedeef.data.ReadingPositions.saveAsync(context, resumeKey, page)
+        // A pending jump must not leak into the next document.
+        com.nekonaru.pedeef.ui.ViewerPayload.startPage = 0
       }
     }
   }
@@ -926,7 +931,8 @@ fun ViewerScreen(
         ModalBottomSheet(onDismissRequest = { showForm = false }) {
           Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.Xl, vertical = Dimens.Md)) {
             Text(s.fillForm, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            if (formFields.isEmpty()) Text(s.filesEmpty, modifier = Modifier.padding(top = Dimens.Md))
+            if (formLoading) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.padding(top = Dimens.Md).size(20.dp))
+            else if (formFields.isEmpty()) Text(s.noFormFields, modifier = Modifier.padding(top = Dimens.Md))
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
               items(formFields.size) { i ->
                 val key = formFields[i].first
