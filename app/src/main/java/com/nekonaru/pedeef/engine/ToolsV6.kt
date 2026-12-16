@@ -5,6 +5,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDCheckBox
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDNonTerminalField
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDComboBox
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDField
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDListBox
@@ -30,6 +31,31 @@ fun formFieldReport(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
   textToPdf("name\ttype\tvalue\n" + rows.joinToString("\n"), "A4", 10)
 }
 
+/**
+ * Form fields as name and current value, for the viewer's fill sheet.
+ * Bounded and filtered: a hostile PDF cannot flood the UI, hide a field name with
+ * control characters, or expose a password field in clear text.
+ */
+fun formFieldsOf(bytes: ByteArray): List<Pair<String, String>> = loadPdf(bytes).use { doc ->
+  val tree = doc.documentCatalog.acroForm?.fieldTree ?: return@use emptyList()
+  val unique = LinkedHashMap<String, String>()
+  // Parents are in the tree too, and children without /T inherit the parent name:
+  // only terminal fields, first name wins.
+  tree.take(400).forEach { field ->
+    runCatching {
+      if (field is PDNonTerminalField) return@runCatching
+      if (field.isReadOnly) return@runCatching
+      if ((field as? PDTextField)?.isPassword == true) return@runCatching
+      val rawName = field.fullyQualifiedName ?: return@runCatching
+      // Strip control and bidi characters that could spoof the label.
+      val name = rawName.replace(Regex("[\u0000-\u001F\u200E\u200F\u202A-\u202E]"), " ").trim().take(120)
+      if (name.isEmpty() || name in unique) return@runCatching
+      unique[name] = runCatching { field.valueAsString }.getOrDefault("").take(500)
+    }
+  }
+  unique.entries.take(200).map { it.key to it.value }
+}
+
 fun fillFormFromJson(bytes: ByteArray, raw: String): ByteArray = loadPdf(bytes).use { doc ->
   val acroForm = doc.documentCatalog.acroForm ?: fail("This PDF has no form fields.")
   val values = runCatching { Json.parseToJsonElement(raw) as JsonObject }.getOrNull() ?: fail("Use a JSON object of field names and values.")
@@ -51,6 +77,8 @@ fun fillFormFromJson(bytes: ByteArray, raw: String): ByteArray = loadPdf(bytes).
     }
   }
   if (applied == 0) fail("No field name matched.")
+  // Some forms set /NeedAppearances, which skips generation on value change.
+  runCatching { doc.documentCatalog.acroForm?.refreshAppearances() }
   doc.bytes()
 }
 

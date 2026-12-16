@@ -368,9 +368,20 @@ class Strings(private val map: Map<String, String>) {
   val toolView: String get() = map["toolView"]!!
   val viewGrid: String get() = map["viewGrid"]!!
   val viewList: String get() = map["viewList"]!!
+
+  val fillForm: String get() = map["fillForm"]!!
+  val addNote: String get() = map["addNote"]!!
+
+  val editedInMemory: String get() = map["editedInMemory"]!!
+
+  val noFormFields: String get() = map["noFormFields"]!!
 }
 
 val En = Strings(mapOf(
+  "noFormFields" to "This PDF has no fillable form fields.",
+  "editedInMemory" to "Edited. Use Save to keep a copy.",
+  "fillForm" to "Fill form",
+  "addNote" to "Add note",
   "goodMorning" to "Good morning",
   "goodAfternoon" to "Good afternoon",
   "goodEvening" to "Good evening",
@@ -720,6 +731,10 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "noFormFields" to "PDF ini tidak punya field form yang bisa diisi.",
+  "editedInMemory" to "Diedit. Pakai Simpan untuk menyimpan salinan.",
+  "fillForm" to "Isi form",
+  "addNote" to "Tambah catatan",
   "goodMorning" to "Selamat pagi",
   "goodAfternoon" to "Selamat siang",
   "goodEvening" to "Selamat malam",

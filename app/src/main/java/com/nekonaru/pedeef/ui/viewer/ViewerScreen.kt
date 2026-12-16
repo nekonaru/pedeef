@@ -322,6 +322,21 @@ fun ViewerScreen(
   var snippet by remember { mutableStateOf("") }
   var showMatchList by remember { mutableStateOf(false) }
   var showDocInfo by remember { mutableStateOf(false) }
+  var showForm by remember(payloadVersion) { mutableStateOf(false) }
+  var formFields by remember(payloadVersion) { mutableStateOf(emptyList<Pair<String, String>>()) }
+  var formEdits by remember(payloadVersion) { mutableStateOf(mapOf<String, String>()) }
+  var formLoading by remember(payloadVersion) { mutableStateOf(false) }
+  LaunchedEffect(showForm, working) {
+    if (!showForm) return@LaunchedEffect
+    formLoading = true
+    formFields = withContext(Dispatchers.Default) {
+      runCatching { com.nekonaru.pedeef.engine.formFieldsOf(working) }.getOrDefault(emptyList())
+    }
+    formEdits = formFields.toMap()
+    formLoading = false
+  }
+  var showNote by remember(payloadVersion) { mutableStateOf(false) }
+  var noteText by remember(payloadVersion) { mutableStateOf("") }
   val pageBackground = when (readerTheme) {
     "paper" -> androidx.compose.ui.graphics.Color(0xFFF6F0E4)
     "dark" -> androidx.compose.ui.graphics.Color(0xFF101010)
@@ -388,6 +403,8 @@ fun ViewerScreen(
         // Remember the page for the tab, and for the file tree only for saved documents.
         if (tabId.isNotEmpty()) com.nekonaru.pedeef.ui.viewer.DocumentTabs.setPage(tabId, page)
         if (persistedNow) com.nekonaru.pedeef.data.ReadingPositions.saveAsync(context, resumeKey, page)
+        // A pending jump must not leak into the next document.
+        com.nekonaru.pedeef.ui.ViewerPayload.startPage = 0
       }
     }
   }
@@ -648,6 +665,8 @@ fun ViewerScreen(
                   poke()
                 })
                 DropdownMenuItem(text = { Text(s.documentInfo) }, onClick = { menuExpanded = false; showDocInfo = true; poke() })
+                DropdownMenuItem(text = { Text(s.fillForm) }, enabled = n > 0, onClick = { menuExpanded = false; showForm = true; poke() })
+                DropdownMenuItem(text = { Text(s.addNote) }, enabled = n > 0, onClick = { menuExpanded = false; showNote = true; poke() })
                 DropdownMenuItem(text = { Text(s.print) }, onClick = { menuExpanded = false; printPdf() })
                 DropdownMenuItem(text = { Text(s.copyPageText) }, enabled = n > 0, onClick = {
                   menuExpanded = false
@@ -905,6 +924,88 @@ fun ViewerScreen(
                 } else withContext(Dispatchers.Main) { showMessage(s.genericError) }
               }
             }, modifier = Modifier.padding(horizontal = 16.dp)) { Text(s.outlineReorder) }
+          }
+        }
+      }
+      if (showForm) {
+        ModalBottomSheet(onDismissRequest = { showForm = false }) {
+          Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.Xl, vertical = Dimens.Md)) {
+            Text(s.fillForm, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            if (formLoading) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.padding(top = Dimens.Md).size(20.dp))
+            else if (formFields.isEmpty()) Text(s.noFormFields, modifier = Modifier.padding(top = Dimens.Md))
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+              items(formFields.size) { i ->
+                val key = formFields[i].first
+                OutlinedTextField(
+                  value = formEdits[key].orEmpty(),
+                  onValueChange = { v -> formEdits = formEdits + (key to v) },
+                  label = { Text(key) },
+                  singleLine = true,
+                  modifier = Modifier.fillMaxWidth().padding(top = Dimens.Sm),
+                )
+              }
+            }
+            if (formFields.isNotEmpty()) {
+              TextButton(onClick = {
+                val original = formFields.toMap()
+                val changed = formEdits.filter { (k, v) -> original[k] != v }
+                if (changed.isEmpty()) { showForm = false; return@TextButton }
+                val json = kotlinx.serialization.json.JsonObject(changed.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }).toString()
+                scope.launch {
+                  val updated = withContext(Dispatchers.Default) {
+                    runCatching { com.nekonaru.pedeef.engine.fillFormFromJson(working, json) }.getOrNull()
+                  }
+                  if (updated == null) {
+                    showMessage(s.genericError)
+                  } else {
+                    // Keep the reader on the same page across the reload.
+                    com.nekonaru.pedeef.ui.ViewerPayload.startPage = currentPage
+                    payload = updated
+                    com.nekonaru.pedeef.ui.ViewerPayload.set(updated, name, persisted = false, keepSize = true)
+                    persisted = false
+                    com.nekonaru.pedeef.ui.viewer.DocumentTabs.updateBytes(com.nekonaru.pedeef.ui.viewer.DocumentTabs.activeId, updated)
+                    showForm = false
+                    showMessage(s.editedInMemory)
+                  }
+                }
+              }) { Text(s.apply) }
+            }
+          }
+        }
+      }
+      if (showNote) {
+        ModalBottomSheet(onDismissRequest = { showNote = false }) {
+          Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.Xl, vertical = Dimens.Md)) {
+            Text(s.addNote, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            OutlinedTextField(
+              value = noteText,
+              onValueChange = { noteText = it },
+              label = { Text(s.addNote) },
+              modifier = Modifier.fillMaxWidth().padding(top = Dimens.Md),
+            )
+            TextButton(
+              enabled = noteText.isNotBlank(),
+              onClick = {
+                val body = noteText
+                scope.launch {
+                  val updated = withContext(Dispatchers.Default) {
+                    runCatching { com.nekonaru.pedeef.engine.stickyNote(working, currentPage, body) }.getOrNull()
+                  }
+                  if (updated == null) {
+                    showMessage(s.genericError)
+                  } else {
+                    com.nekonaru.pedeef.ui.ViewerPayload.startPage = currentPage
+                    payload = updated
+                    com.nekonaru.pedeef.ui.ViewerPayload.set(updated, name, persisted = false, keepSize = true)
+                    persisted = false
+                    com.nekonaru.pedeef.ui.viewer.DocumentTabs.updateBytes(com.nekonaru.pedeef.ui.viewer.DocumentTabs.activeId, updated)
+                    noteText = ""
+                    showNote = false
+                    showMessage(s.editedInMemory)
+                  }
+                }
+              },
+            ) { Text(s.apply) }
           }
         }
       }
