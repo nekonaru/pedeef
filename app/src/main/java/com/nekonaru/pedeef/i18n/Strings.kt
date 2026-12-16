@@ -368,9 +368,14 @@ class Strings(private val map: Map<String, String>) {
   val toolView: String get() = map["toolView"]!!
   val viewGrid: String get() = map["viewGrid"]!!
   val viewList: String get() = map["viewList"]!!
+
+  val fillForm: String get() = map["fillForm"]!!
+  val addNote: String get() = map["addNote"]!!
 }
 
 val En = Strings(mapOf(
+  "fillForm" to "Fill form",
+  "addNote" to "Add note",
   "goodMorning" to "Good morning",
   "goodAfternoon" to "Good afternoon",
   "goodEvening" to "Good evening",
@@ -720,6 +725,8 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "fillForm" to "Isi form",
+  "addNote" to "Tambah catatan",
   "goodMorning" to "Selamat pagi",
   "goodAfternoon" to "Selamat siang",
   "goodEvening" to "Selamat malam",

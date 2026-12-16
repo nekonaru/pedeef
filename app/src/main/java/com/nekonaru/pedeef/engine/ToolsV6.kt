@@ -30,6 +30,14 @@ fun formFieldReport(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
   textToPdf("name\ttype\tvalue\n" + rows.joinToString("\n"), "A4", 10)
 }
 
+/** Form fields as name and current value, for the viewer's fill sheet. */
+fun formFieldsOf(bytes: ByteArray): List<Pair<String, String>> = loadPdf(bytes).use { doc ->
+  doc.documentCatalog.acroForm?.fieldTree?.mapNotNull { field ->
+    val name = runCatching { field.fullyQualifiedName }.getOrNull() ?: return@mapNotNull null
+    name to runCatching { field.valueAsString }.getOrDefault("")
+  } ?: emptyList()
+}
+
 fun fillFormFromJson(bytes: ByteArray, raw: String): ByteArray = loadPdf(bytes).use { doc ->
   val acroForm = doc.documentCatalog.acroForm ?: fail("This PDF has no form fields.")
   val values = runCatching { Json.parseToJsonElement(raw) as JsonObject }.getOrNull() ?: fail("Use a JSON object of field names and values.")
