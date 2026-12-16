@@ -2,6 +2,21 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v21.0.0
+
+Edit dokumen dari viewer.
+
+### Fitur baru
+
+- **Isi form.** Viewer mencantumkan field form PDF, kamu mengedit nilainya, dan dokumen dimuat ulang di halaman yang sama dengan perubahan diterapkan.
+- **Tambah catatan.** Letakkan catatan tempel singkat di halaman saat ini tanpa keluar dari viewer.
+
+### Peningkatan
+
+- **Status jujur:** hasil edit di viewer disimpan di tab yang terbuka dan ditandai belum tersimpan, jadi Simpan ke file tinggal satu ketukan. Pesannya Diedit, bukan Tersimpan.
+- **Field terbatas:** paling banyak 200 field terminal dengan panjang nama dan nilai dibatasi dalam daftar lazy; karakter kontrol dibuang dan field read-only atau kata sandi dilewati.
+- **Hanya yang berubah:** saat form diterapkan hanya field yang kamu edit yang dikirim, dan tampilan field dibuat ulang.
+
 ## v20.0.0
 
 Lebih banyak umpan balik, gerak, dan kelancaran.
