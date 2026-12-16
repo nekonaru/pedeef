@@ -2,6 +2,21 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v21.0.0
+
+Edit a document from the viewer.
+
+### New features
+
+- **Fill form.** The viewer lists the form fields of a PDF, you edit the values, and the document reloads on the same page with the changes applied.
+- **Add note.** Place a short sticky note on the current page without leaving the viewer.
+
+### Improvements
+
+- **Honest state:** an in-viewer edit is kept in the open tab and marked unsaved, so Save to files is one tap away. The message says Edited, not Saved.
+- **Bounded fields:** at most 200 terminal fields with capped name and value length in a lazy list; control characters are stripped and read-only or password fields are skipped.
+- **Only what changed:** applying the form sends only the fields you edited, and appearances are regenerated.
+
 ## v20.0.0
 
 More feedback, motion and smoothness.
