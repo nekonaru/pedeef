@@ -2,6 +2,27 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v20.0.0
+
+More feedback, motion and smoothness.
+
+### New features
+
+- **Pull to refresh.** Pull down in Files to re-read the folder, even when it is empty.
+
+### Improvements
+
+- **Press feedback.** Tool cards shrink slightly while pressed.
+- **Section icons.** The Home filter chips show their section icon.
+- **Loading skeleton.** A page that is still rendering shows a soft pulse instead of a spinner.
+- **Animated lists.** Rows settle into place in the viewer and in Files.
+
+### Bug Fixes
+
+- **Refresh indicator:** it always stops when the reload finishes.
+- **Battery:** the loading pulse stops as soon as the page is rendered.
+- **Accessibility:** the loading placeholder is announced to TalkBack.
+
 ## v19.0.0
 
 Keep working where you left off: recent folders, a greeting and a list layout.

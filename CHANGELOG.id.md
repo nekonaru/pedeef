@@ -2,6 +2,27 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v20.0.0
+
+Lebih banyak umpan balik, gerak, dan kelancaran.
+
+### Fitur baru
+
+- **Tarik untuk menyegarkan.** Tarik ke bawah di Files untuk membaca ulang folder, bahkan saat folder kosong.
+
+### Peningkatan
+
+- **Umpan balik tekan.** Kartu alat sedikit mengecil saat ditekan.
+- **Ikon seksi.** Chip filter di Home menampilkan ikon seksinya.
+- **Skeleton pemuatan.** Halaman yang sedang dirender menampilkan denyut lembut, bukan spinner.
+- **Daftar beranimasi.** Baris menetap ke posisinya di viewer dan Files.
+
+### Perbaikan Bug
+
+- **Indikator segarkan:** selalu berhenti saat pemuatan selesai.
+- **Baterai:** denyut pemuatan berhenti begitu halaman selesai dirender.
+- **Aksesibilitas:** placeholder pemuatan diumumkan ke TalkBack.
+
 ## v19.0.0
 
 Lanjutkan dari tempat terakhir: folder terbaru, sapaan, dan tata letak daftar.
