@@ -2,6 +2,22 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v22.0.0
+
+A design polish pass: clearer surfaces, compliant touch targets and honest color roles.
+
+### Improvements
+
+- **Touch targets:** the pin on compact tool cards keeps a full 48 dp target, laid over the header so the icon stays round.
+- **Swipe surfaces:** a swipe in Files shows the star or delete on the matching container color, readable in every theme.
+- **Navigation:** the Home destination is labelled Home or Beranda instead of the brand name.
+- **Color roles:** the scanner banner uses the primary role directly, so dynamic color and dark themes stay correct.
+- **Step hint:** the pick label matches the tool's real input type.
+
+### Bug Fixes
+
+- **Compact cards:** the pin no longer squeezes the tool icon at three columns on narrow screens.
+
 ## v21.0.0
 
 Edit a document from the viewer.
