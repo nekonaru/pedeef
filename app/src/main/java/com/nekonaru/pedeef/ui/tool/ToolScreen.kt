@@ -421,7 +421,7 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Sm), modifier = Modifier.fillMaxWidth()) {
           val pickLabel = when (tool.input) {
             Input.Images -> s.pickImages
-            Input.Any -> if (indonesian) "Pilih file" else "Pick files"
+            Input.Any -> s.pickFilesAny
             else -> s.pickFiles
           }
           listOf(pickLabel, s.preview, s.resultReady).forEachIndexed { i, label ->
@@ -466,7 +466,7 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
             when (tool.input) {
               Input.Images -> s.pickImages
               Input.Pdfs, Input.Pdf -> s.pickFiles
-              Input.Any -> if (indonesian) "Pilih file" else "Pick files"
+              Input.Any -> s.pickFilesAny
               Input.None -> s.pickFiles
             },
             Modifier.padding(start = 8.dp),
