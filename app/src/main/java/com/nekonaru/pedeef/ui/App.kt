@@ -278,16 +278,45 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
     }
   }
   CompositionLocalProvider(LocalSnackbar provides showMessage, LocalSnackbarAction provides showAction) {
-  androidx.compose.foundation.layout.BoxWithConstraints(Modifier.safeDrawingPadding()) {
-    // Material guidance: bottom bar on phones, navigation rail from medium width up.
+  androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Window width before insets: a display cutout must not flip the layout.
     val wide = maxWidth >= 600.dp
     val destinations = listOf(
       Triple(Tab.Tools, Icons.Default.Home, strings.homeTab),
       Triple(Tab.Files, Icons.Default.Folder, strings.files),
       Triple(Tab.Settings, Icons.Default.Settings, strings.settings),
     )
-    val body: @Composable (androidx.compose.foundation.layout.PaddingValues) -> Unit = { padding ->
-    androidx.compose.foundation.layout.Box(modifier = Modifier.padding(padding)) {
+    // One Scaffold and one content call site: a width change must not dispose the
+    // NavHost subtree and cancel running work such as a batch.
+    androidx.compose.material3.Scaffold(
+      modifier = Modifier.safeDrawingPadding(),
+      snackbarHost = { SnackbarHost(snackbarHostState) },
+      bottomBar = {
+        // Bars belong to the shell, and not to onboarding.
+        if (!wide && showBar && settings.onboardingDone) NavigationBar {
+          destinations.forEach { (target, icon, label) ->
+            NavigationBarItem(
+              selected = tab == target,
+              onClick = { onTab(target) },
+              icon = { Icon(icon, contentDescription = null) },
+              label = { Text(label) },
+            )
+          }
+        }
+      },
+    ) { padding ->
+      androidx.compose.foundation.layout.Row(Modifier.padding(padding).fillMaxSize()) {
+        if (wide && showBar && settings.onboardingDone) androidx.compose.material3.NavigationRail {
+          destinations.forEach { (target, icon, label) ->
+            androidx.compose.material3.NavigationRailItem(
+              selected = tab == target,
+              onClick = { onTab(target) },
+              icon = { Icon(icon, contentDescription = null) },
+              label = { Text(label) },
+            )
+          }
+        }
+        androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
       if (!settings.onboardingDone) {
         OnboardingScreen(
           onDone = { update { it.copy(onboardingDone = true) } },
@@ -409,38 +438,8 @@ Every tool runs without a network."""
         }
       }
     }
-    }
-      if (wide) {
-        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
-          if (showBar) androidx.compose.material3.NavigationRail {
-            destinations.forEach { (target, icon, label) ->
-              androidx.compose.material3.NavigationRailItem(
-                selected = tab == target,
-                onClick = { onTab(target) },
-                icon = { Icon(icon, contentDescription = null) },
-                label = { Text(label) },
-              )
-            }
-          }
-          androidx.compose.material3.Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { padding -> body(padding) }
-        }
-      } else {
-        androidx.compose.material3.Scaffold(
-          snackbarHost = { SnackbarHost(snackbarHostState) },
-          bottomBar = {
-            if (showBar) NavigationBar {
-              destinations.forEach { (target, icon, label) ->
-                NavigationBarItem(
-                  selected = tab == target,
-                  onClick = { onTab(target) },
-                  icon = { Icon(icon, contentDescription = null) },
-                  label = { Text(label) },
-                )
-              }
-            }
-          },
-        ) { padding -> body(padding) }
-      }
-    }
   }
+  }
+}
+}
 }

@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -250,9 +251,15 @@ fun PedeefTheme(settings: SettingsState, content: @Composable () -> Unit) {
     if (hex.matches(Regex("[0-9a-fA-F]{6}"))) androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor("#$hex")) else null
   }.getOrNull()
   val colors = if (accent != null) {
+    // A light accent needs dark text on it, or the contrast fails.
+    val onAccent = if (accent.luminance() > 0.5f) {
+      androidx.compose.ui.graphics.Color(0xFF1A1A1A)
+    } else {
+      androidx.compose.ui.graphics.Color.White
+    }
     baseColors.copy(
       primary = accent,
-      onPrimary = androidx.compose.ui.graphics.Color.White,
+      onPrimary = onAccent,
       primaryContainer = accent.copy(alpha = 0.15f),
       onPrimaryContainer = accent,
     )
