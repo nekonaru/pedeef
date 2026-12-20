@@ -2,6 +2,21 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v23.0.0
+
+Adapts the shell to large screens and tightens contrast.
+
+### Improvements
+
+- **Navigation rail:** from 600 dp up (tablets, foldables, split screen) the bottom bar becomes a Material navigation rail with the same destinations. The bars are also hidden during onboarding.
+- **Hero contrast:** the scanner banner text uses full on-primary instead of low alpha.
+- **Custom accent:** the text on a custom accent color is now chosen from its luminance, so a light accent gets dark text.
+
+### Bug Fixes
+
+- **Shell state:** the layout decision no longer disposes the screen content when the window crosses the breakpoint, so open dialogs, filters and a running batch survive a resize.
+- **Breakpoint width:** the decision uses the window width before system insets, so a display cutout cannot force the phone layout on a tablet.
+
 ## v22.0.0
 
 A design polish pass: clearer surfaces, compliant touch targets and honest color roles.
