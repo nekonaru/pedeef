@@ -2,6 +2,22 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v22.0.0
+
+Penyempurnaan desain: permukaan lebih jelas, target sentuh sesuai standar, dan warna role yang jujur.
+
+### Peningkatan
+
+- **Target sentuh:** pin di kartu alat ringkas tetap 48 dp penuh, ditempatkan sebagai lapisan di atas header agar ikon tetap bulat.
+- **Permukaan swipe:** geseran di Files menampilkan bintang atau hapus di atas warna container yang sesuai, terbaca di semua tema.
+- **Navigasi:** destinasi Home berlabel Home atau Beranda, bukan nama merek.
+- **Warna role:** banner pemindai memakai role primary langsung, jadi dynamic color dan tema gelap tetap benar.
+- **Petunjuk langkah:** label pilih sesuai jenis input alat yang sebenarnya.
+
+### Perbaikan Bug
+
+- **Kartu ringkas:** pin tidak lagi menghimpit ikon alat saat tiga kolom di layar sempit.
+
 ## v21.0.0
 
 Edit dokumen dari viewer.
