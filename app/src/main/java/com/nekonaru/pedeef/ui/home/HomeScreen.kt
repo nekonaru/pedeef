@@ -245,12 +245,12 @@ fun HomeScreen(
               Text(
                 if (indonesian) "Pindai, rapikan, dan dapat dicari otomatis." else "Scan, clean up and make searchable.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                color = MaterialTheme.colorScheme.onPrimary,
               )
               Text(
                 s.offlineBadge,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
+                color = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.padding(top = 2.dp),
               )
             }

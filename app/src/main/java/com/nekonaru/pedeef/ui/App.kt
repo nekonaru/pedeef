@@ -23,6 +23,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -276,33 +278,45 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
     }
   }
   CompositionLocalProvider(LocalSnackbar provides showMessage, LocalSnackbarAction provides showAction) {
-  androidx.compose.material3.Scaffold(
-    modifier = Modifier.safeDrawingPadding(),
-    snackbarHost = { SnackbarHost(snackbarHostState) },
-    bottomBar = {
-      if (showBar) NavigationBar {
-        NavigationBarItem(
-          selected = tab == Tab.Tools,
-          onClick = { onTab(Tab.Tools) },
-          icon = { Icon(Icons.Default.Home, contentDescription = null) },
-          label = { Text(strings.homeTab) },
-        )
-        NavigationBarItem(
-          selected = tab == Tab.Files,
-          onClick = { onTab(Tab.Files) },
-          icon = { Icon(Icons.Default.Folder, contentDescription = null) },
-          label = { Text(strings.files) },
-        )
-        NavigationBarItem(
-          selected = tab == Tab.Settings,
-          onClick = { onTab(Tab.Settings) },
-          icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-          label = { Text(strings.settings) },
-        )
-      }
-    },
-  ) { padding ->
-    androidx.compose.foundation.layout.Box(modifier = Modifier.padding(padding)) {
+  androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Window width before insets: a display cutout must not flip the layout.
+    val wide = maxWidth >= 600.dp
+    val destinations = listOf(
+      Triple(Tab.Tools, Icons.Default.Home, strings.homeTab),
+      Triple(Tab.Files, Icons.Default.Folder, strings.files),
+      Triple(Tab.Settings, Icons.Default.Settings, strings.settings),
+    )
+    // One Scaffold and one content call site: a width change must not dispose the
+    // NavHost subtree and cancel running work such as a batch.
+    androidx.compose.material3.Scaffold(
+      modifier = Modifier.safeDrawingPadding(),
+      snackbarHost = { SnackbarHost(snackbarHostState) },
+      bottomBar = {
+        // Bars belong to the shell, and not to onboarding.
+        if (!wide && showBar && settings.onboardingDone) NavigationBar {
+          destinations.forEach { (target, icon, label) ->
+            NavigationBarItem(
+              selected = tab == target,
+              onClick = { onTab(target) },
+              icon = { Icon(icon, contentDescription = null) },
+              label = { Text(label) },
+            )
+          }
+        }
+      },
+    ) { padding ->
+      androidx.compose.foundation.layout.Row(Modifier.padding(padding).fillMaxSize()) {
+        if (wide && showBar && settings.onboardingDone) androidx.compose.material3.NavigationRail {
+          destinations.forEach { (target, icon, label) ->
+            androidx.compose.material3.NavigationRailItem(
+              selected = tab == target,
+              onClick = { onTab(target) },
+              icon = { Icon(icon, contentDescription = null) },
+              label = { Text(label) },
+            )
+          }
+        }
+        androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
       if (!settings.onboardingDone) {
         OnboardingScreen(
           onDone = { update { it.copy(onboardingDone = true) } },
@@ -426,4 +440,6 @@ Every tool runs without a network."""
     }
   }
   }
+}
+}
 }
