@@ -285,7 +285,7 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
           selected = tab == Tab.Tools,
           onClick = { onTab(Tab.Tools) },
           icon = { Icon(Icons.Default.Home, contentDescription = null) },
-          label = { Text("Pedeef") },
+          label = { Text(strings.homeTab) },
         )
         NavigationBarItem(
           selected = tab == Tab.Files,

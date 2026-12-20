@@ -231,7 +231,8 @@ fun HomeScreen(
           Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-              .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary.copy(red = MaterialTheme.colorScheme.primary.red * 0.55f, green = MaterialTheme.colorScheme.primary.green * 0.55f, blue = MaterialTheme.colorScheme.primary.blue * 0.55f))))
+              // A solid role color: hand-mixed RGB would break in dynamic color and dark themes.
+              .background(MaterialTheme.colorScheme.primary)
               .padding(16.dp),
           ) {
             Box(
@@ -574,6 +575,7 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
             if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
             contentDescription = if (pinned) (if (indonesian) "Lepas sematan" else "Unpin") else (if (indonesian) "Sematkan" else "Pin"),
             tint = pinTint,
+            modifier = Modifier.size(if (compact) 18.dp else 24.dp),
           )
         }
       }
@@ -587,7 +589,7 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
     interactionSource = interaction,
     modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = pressScale; scaleY = pressScale },
   ) {
-    Column(Modifier.padding(12.dp)) {
+    Column(Modifier.padding(if (compact) 8.dp else 12.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
           Box(Modifier.size(if (compact) 32.dp else 40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
@@ -597,7 +599,7 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
         IconButton(onClick = {
           haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
           onTogglePin()
-        }, modifier = Modifier.size(if (compact) 32.dp else Dimens.TouchMin)) {
+        }, modifier = Modifier.size(Dimens.TouchMin)) {
           Icon(
             if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
             contentDescription = if (pinned) (if (indonesian) "Lepas sematan" else "Unpin") else (if (indonesian) "Sematkan" else "Pin"),
