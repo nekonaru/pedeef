@@ -574,7 +574,6 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
             if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
             contentDescription = if (pinned) (if (indonesian) "Lepas sematan" else "Unpin") else (if (indonesian) "Sematkan" else "Pin"),
             tint = pinTint,
-            modifier = Modifier.size(if (compact) 18.dp else 24.dp),
           )
         }
       }
@@ -589,16 +588,19 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
     modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = pressScale; scaleY = pressScale },
   ) {
     Column(Modifier.padding(if (compact) 8.dp else 12.dp)) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-          Box(Modifier.size(if (compact) 32.dp else 40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(if (compact) 18.dp else 22.dp))
-          }
+      // The pin overlays the header: a full 48 dp target without squeezing the icon box
+      // in a narrow three-column cell.
+      Box(Modifier.fillMaxWidth()) {
+        Box(
+          Modifier.align(Alignment.CenterStart).size(if (compact) 32.dp else 40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+          contentAlignment = Alignment.Center,
+        ) {
+          Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(if (compact) 18.dp else 22.dp))
         }
         IconButton(onClick = {
           haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
           onTogglePin()
-        }, modifier = Modifier.size(Dimens.TouchMin)) {
+        }, modifier = Modifier.align(Alignment.TopEnd).size(Dimens.TouchMin)) {
           Icon(
             if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
             contentDescription = if (pinned) (if (indonesian) "Lepas sematan" else "Unpin") else (if (indonesian) "Sematkan" else "Pin"),

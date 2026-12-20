@@ -419,12 +419,8 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
       if (tool.id in setOf("organize", "redact", "fillSign", "crop")) {
         val step = if (picked.isEmpty() && tool.input != Input.None) 0 else if (results == null) 1 else 2
         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Sm), modifier = Modifier.fillMaxWidth()) {
-          val pickLabel = when (tool.input) {
-            Input.Images -> s.pickImages
-            Input.Any -> s.pickFilesAny
-            else -> s.pickFiles
-          }
-          listOf(pickLabel, s.preview, s.resultReady).forEachIndexed { i, label ->
+          // Every tool with a wizard takes a single PDF.
+          listOf(s.pickFiles, s.preview, s.resultReady).forEachIndexed { i, label ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
               Box(
                 Modifier.size(22.dp).background(
