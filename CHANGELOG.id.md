@@ -2,6 +2,21 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v23.0.0
+
+Menyesuaikan shell untuk layar besar dan memperketat kontras.
+
+### Peningkatan
+
+- **Navigation rail:** mulai 600 dp (tablet, foldable, split screen) bottom bar menjadi navigation rail Material dengan destinasi yang sama. Bar juga disembunyikan saat onboarding.
+- **Kontras hero:** teks banner pemindai memakai on-primary penuh, bukan alpha rendah.
+- **Aksen kustom:** teks di atas warna aksen kustom kini dipilih dari luminansinya, jadi aksen terang mendapat teks gelap.
+
+### Perbaikan Bug
+
+- **State shell:** keputusan tata letak tidak lagi membuang isi layar saat jendela melewati breakpoint, jadi dialog, filter, dan batch yang berjalan bertahan saat ukuran berubah.
+- **Lebar breakpoint:** keputusan memakai lebar jendela sebelum inset sistem, jadi cutout layar tidak bisa memaksa tata letak ponsel di tablet.
+
 ## v22.0.0
 
 Penyempurnaan desain: permukaan lebih jelas, target sentuh sesuai standar, dan warna role yang jujur.
