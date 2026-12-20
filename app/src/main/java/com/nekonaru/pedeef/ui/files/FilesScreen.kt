@@ -596,17 +596,27 @@ fun FilesScreen(
             backgroundContent = {
               val direction = swipeState.dismissDirection
               val fromStart = direction == androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd
+              val active = direction != androidx.compose.material3.SwipeToDismissBoxValue.Settled
+              val starredNow = entry.file.absolutePath in starred
               Row(
-                Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                Modifier
+                  .fillMaxSize()
+                  .background(
+                    when {
+                      !active -> androidx.compose.ui.graphics.Color.Transparent
+                      fromStart -> MaterialTheme.colorScheme.secondaryContainer
+                      else -> MaterialTheme.colorScheme.errorContainer
+                    },
+                  )
+                  .padding(horizontal = 20.dp),
                 horizontalArrangement = if (fromStart) Arrangement.Start else Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                if (direction != androidx.compose.material3.SwipeToDismissBoxValue.Settled) {
-                  val starredNow = entry.file.absolutePath in starred
+                if (active) {
                   Icon(
                     if (fromStart) (if (starredNow) Icons.Default.StarBorder else Icons.Default.Star) else Icons.Default.Delete,
                     contentDescription = if (fromStart) (if (starredNow) s.unstar else s.star) else s.delete,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    tint = if (fromStart) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer,
                   )
                 }
               }
