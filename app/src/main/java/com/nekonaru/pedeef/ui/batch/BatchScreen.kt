@@ -60,6 +60,7 @@ fun BatchScreen(onBack: () -> Unit) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val showMessage = LocalSnackbar.current ?: { _: String -> Unit }
+  val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
   var presets by remember { mutableStateOf(emptyList<com.nekonaru.pedeef.data.Preset>()) }
   var selectedId by remember { mutableStateOf<String?>(null) }
   var expanded by remember { mutableStateOf(false) }
@@ -175,6 +176,7 @@ fun BatchScreen(onBack: () -> Unit) {
                 )
               }
               progress = result
+              haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
               if (cancelled) {
                 // Keep the resume point after a stop, so Resume can continue where it ended.
                 done = false
