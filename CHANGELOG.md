@@ -2,6 +2,21 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v24.0.0
+
+A consistent motion language for every screen change.
+
+### Improvements
+
+- **Route transitions:** opening a tool, the viewer, compare or the scanner now uses a Material shared-axis style transition: the new screen fades in with a short slide and decelerates, the old one accelerates out, and Back reverses the direction.
+- **RTL aware:** the slide follows the layout direction, so right-to-left locales enter and leave on the correct side.
+- **Reduced motion:** durations come from MotionSpec, so the system animation scale and the in-app Reduced setting still turn it off.
+
+### Bug Fixes
+
+- **Navigation bar:** it stays visible while the shell fades out during a transition instead of reflowing the content.
+- **Pop transitions:** the returning screen is no longer hidden under a faster incoming fade.
+
 ## v23.0.0
 
 Adapts the shell to large screens and tightens contrast.
