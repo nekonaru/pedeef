@@ -362,7 +362,32 @@ Every tool runs without a network."""
         )
         return@Box
       }
-      NavHost(navController = nav, startDestination = "shell") {
+      // One motion language for every route change: decelerate in, accelerate out,
+      // scaled by the system animation setting through MotionSpec.
+      NavHost(
+        navController = nav,
+        startDestination = "shell",
+        enterTransition = {
+          fadeIn(tween(motion.medium, easing = com.nekonaru.pedeef.ui.theme.Motion.Decelerate)) +
+            slideInHorizontally(
+              initialOffsetX = { it / 8 },
+              animationSpec = tween(motion.medium, easing = com.nekonaru.pedeef.ui.theme.Motion.Decelerate),
+            )
+        },
+        exitTransition = {
+          fadeOut(tween(motion.short, easing = com.nekonaru.pedeef.ui.theme.Motion.Accelerate))
+        },
+        popEnterTransition = {
+          fadeIn(tween(motion.short, easing = com.nekonaru.pedeef.ui.theme.Motion.Decelerate))
+        },
+        popExitTransition = {
+          fadeOut(tween(motion.medium, easing = com.nekonaru.pedeef.ui.theme.Motion.Accelerate)) +
+            slideOutHorizontally(
+              targetOffsetX = { it / 8 },
+              animationSpec = tween(motion.medium, easing = com.nekonaru.pedeef.ui.theme.Motion.Accelerate),
+            )
+        },
+      ) {
         composable("shell") {
           AnimatedContent(
             targetState = tab,
