@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -50,6 +52,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -58,8 +62,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
@@ -461,8 +467,8 @@ fun HomeScreen(
         com.nekonaru.pedeef.ui.kit.EmptyState(Icons.Default.Search, s.noMatches, null, Modifier.fillMaxWidth())
       }
     } else {
-      items(rest, key = { it.id }) { tool ->
-        ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier, compact = gridColumns >= 3, listMode = toolView == "list", onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } })
+      itemsIndexed(rest, key = { _, tool -> tool.id }) { index, tool ->
+        ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier.staggerAppear(index), compact = gridColumns >= 3, listMode = toolView == "list", onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } })
       }
     }
   }
@@ -535,6 +541,25 @@ fun HomeScreen(
       confirmButton = { androidx.compose.material3.TextButton(onClick = { showPinOrder = false }) { Text(s.ok) } },
     )
   }
+}
+
+/**
+ * Fades and lifts the first few tool cards in, 20 ms apart (micro cascade).
+ * Later items and reduced motion render immediately.
+ */
+@Composable
+private fun Modifier.staggerAppear(index: Int): Modifier {
+  val motion = com.nekonaru.pedeef.ui.theme.LocalMotionSpec.current
+  if (index >= 6 || motion.short == 0) return this
+  // Saveable: a lazy item is disposed off-screen, and the cascade must not replay.
+  var shown by rememberSaveable { mutableStateOf(false) }
+  LaunchedEffect(Unit) {
+    kotlinx.coroutines.delay(index * 20L)
+    shown = true
+  }
+  val alpha by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, tween(motion.short), label = "staggerAlpha")
+  val lift by androidx.compose.animation.core.animateDpAsState(if (shown) 0.dp else 12.dp, tween(motion.short), label = "staggerLift")
+  return this.alpha(alpha).offset(y = lift)
 }
 
 @Composable

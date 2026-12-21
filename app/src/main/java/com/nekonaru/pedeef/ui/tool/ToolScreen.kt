@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -53,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -345,6 +347,7 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
           saved to (public != null)
         }.getOrNull()
       }
+      if (done != null) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
       showMessage(if (done == null) s.genericError else String.format(java.util.Locale.getDefault(), s.savedNFiles, done.first))
     }
   }
@@ -614,7 +617,30 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
         exit = shrinkVertically() + fadeOut(androidx.compose.animation.core.tween(120)),
       ) {
       results?.let { outs ->
-        Text(s.resultReady, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        // A small pop on the check marks the finished run without a toast.
+        var popped by remember(outs) { mutableStateOf(false) }
+        // A second run replaces the list, so the check pops again.
+        LaunchedEffect(outs) { popped = true }
+        val reduced = com.nekonaru.pedeef.ui.theme.LocalMotionSpec.current.short == 0
+        val checkScale by androidx.compose.animation.core.animateFloatAsState(
+          targetValue = if (popped) 1f else 0.6f,
+          animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(dampingRatio = 0.5f),
+          label = "resultPop",
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Icon(
+            Icons.Default.CheckCircle,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.scale(checkScale),
+          )
+          Text(
+            s.resultReady,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = Dimens.Sm),
+          )
+        }
         for (o in outs) {
           Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
             Icon(if (o.ext == "pdf") Icons.Default.Article else if (o.ext == "jpg" || o.ext == "png") Icons.Default.Image else Icons.Default.Article, contentDescription = null, modifier = Modifier.size(18.dp))
