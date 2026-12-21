@@ -176,11 +176,11 @@ fun BatchScreen(onBack: () -> Unit) {
                 )
               }
               progress = result
-              haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
               if (cancelled) {
                 // Keep the resume point after a stop, so Resume can continue where it ended.
                 done = false
               } else {
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                 done = true
                 withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.BatchState.clear(context) }
                 batchState = com.nekonaru.pedeef.data.BatchStateData()

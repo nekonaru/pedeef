@@ -618,11 +618,13 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
       ) {
       results?.let { outs ->
         // A small pop on the check marks the finished run without a toast.
-        var popped by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) { popped = true }
+        var popped by remember(outs) { mutableStateOf(false) }
+        // A second run replaces the list, so the check pops again.
+        LaunchedEffect(outs) { popped = true }
+        val reduced = com.nekonaru.pedeef.ui.theme.LocalMotionSpec.current.short == 0
         val checkScale by androidx.compose.animation.core.animateFloatAsState(
           targetValue = if (popped) 1f else 0.6f,
-          animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.5f),
+          animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(dampingRatio = 0.5f),
           label = "resultPop",
         )
         Row(verticalAlignment = Alignment.CenterVertically) {

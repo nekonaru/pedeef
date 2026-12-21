@@ -62,6 +62,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -550,7 +551,8 @@ fun HomeScreen(
 private fun Modifier.staggerAppear(index: Int): Modifier {
   val motion = com.nekonaru.pedeef.ui.theme.LocalMotionSpec.current
   if (index >= 6 || motion.short == 0) return this
-  var shown by remember { mutableStateOf(false) }
+  // Saveable: a lazy item is disposed off-screen, and the cascade must not replay.
+  var shown by rememberSaveable { mutableStateOf(false) }
   LaunchedEffect(Unit) {
     kotlinx.coroutines.delay(index * 20L)
     shown = true
