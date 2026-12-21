@@ -2,6 +2,21 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v24.0.0
+
+Satu bahasa gerak untuk setiap perubahan layar.
+
+### Peningkatan
+
+- **Transisi rute:** membuka alat, viewer, banding, atau pemindai kini memakai transisi bergaya shared-axis Material: layar baru memudar masuk dengan geseran pendek dan melambat, layar lama keluar makin cepat, dan tombol Back membalik arahnya.
+- **Sadar RTL:** geseran mengikuti arah tata letak, jadi locale kanan-ke-kiri masuk dan keluar di sisi yang benar.
+- **Gerak dikurangi:** durasi berasal dari MotionSpec, jadi skala animasi sistem dan pengaturan Reduced di aplikasi tetap mematikannya.
+
+### Perbaikan Bug
+
+- **Navigation bar:** tetap terlihat saat shell memudar selama transisi, bukan membuat konten berpindah mendadak.
+- **Transisi pop:** layar yang kembali tidak lagi tertutup oleh fade masuk yang lebih cepat.
+
 ## v23.0.0
 
 Menyesuaikan shell untuk layar besar dan memperketat kontras.
