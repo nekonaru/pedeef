@@ -35,6 +35,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -235,7 +236,10 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
   var filesInitialDir by rememberSaveable { mutableStateOf<String?>(null) }
   val onTab: (Tab) -> Unit = { tab = it }
   val backStack by nav.currentBackStackEntryAsState()
-  val showBar = backStack?.destination?.route == "shell"
+  // visibleEntries still contains the shell while it fades out, so the bar does not
+  // disappear (and reflow the content) at the start of a push.
+  val visibleEntries by nav.visibleEntries.collectAsState()
+  val showBar = visibleEntries.any { it.destination.route == "shell" }
   val motion = LocalMotionSpec.current
   val snackbarHostState = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
@@ -369,8 +373,9 @@ Every tool runs without a network."""
         startDestination = "shell",
         enterTransition = {
           fadeIn(tween(motion.medium, easing = com.nekonaru.pedeef.ui.theme.Motion.Decelerate)) +
-            slideInHorizontally(
-              initialOffsetX = { it / 8 },
+            slideIntoContainer(
+              androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection.End,
+              initialOffset = { it / 8 },
               animationSpec = tween(motion.medium, easing = com.nekonaru.pedeef.ui.theme.Motion.Decelerate),
             )
         },
@@ -378,12 +383,13 @@ Every tool runs without a network."""
           fadeOut(tween(motion.short, easing = com.nekonaru.pedeef.ui.theme.Motion.Accelerate))
         },
         popEnterTransition = {
-          fadeIn(tween(motion.short, easing = com.nekonaru.pedeef.ui.theme.Motion.Decelerate))
+          fadeIn(tween(motion.medium, easing = com.nekonaru.pedeef.ui.theme.Motion.Decelerate))
         },
         popExitTransition = {
           fadeOut(tween(motion.medium, easing = com.nekonaru.pedeef.ui.theme.Motion.Accelerate)) +
-            slideOutHorizontally(
-              targetOffsetX = { it / 8 },
+            slideOutOfContainer(
+              androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection.End,
+              targetOffset = { it / 8 },
               animationSpec = tween(motion.medium, easing = com.nekonaru.pedeef.ui.theme.Motion.Accelerate),
             )
         },
