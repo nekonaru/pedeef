@@ -2,6 +2,21 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v25.0.0
+
+Mikro-gerak: antarmuka merespons dengan gerakan kecil yang punya tujuan.
+
+### Peningkatan
+
+- **Cascade alat:** kartu alat pertama memudar dan naik masuk, 20 ms antar item, sekali per layar.
+- **Pop hasil:** centang pada hasil selesai memantul masuk, dan berulang untuk tiap proses baru.
+- **Haptic:** getaran singkat mengonfirmasi simpan sukses dan batch selesai.
+
+### Perbaikan Bug
+
+- **Gerak dikurangi:** pop hasil dan cascade dilewati saat animasi dimatikan.
+- **Batch dibatalkan:** menghentikan batch tidak lagi bergetar seperti batch selesai.
+
 ## v24.0.0
 
 Satu bahasa gerak untuk setiap perubahan layar.
