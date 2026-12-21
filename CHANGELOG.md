@@ -2,6 +2,21 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v25.0.0
+
+Micro-motion: the interface answers with small, purposeful movement.
+
+### Improvements
+
+- **Tool cascade:** the first tool cards fade and lift in, 20 ms apart, once per screen.
+- **Result pop:** the check on a finished run springs in, and again for every new run.
+- **Haptics:** a short vibration confirms a successful save and a finished batch.
+
+### Bug Fixes
+
+- **Reduced motion:** the result pop and the cascade are skipped when animations are off.
+- **Cancelled batch:** stopping a batch no longer buzzes like a finished one.
+
 ## v24.0.0
 
 A consistent motion language for every screen change.
