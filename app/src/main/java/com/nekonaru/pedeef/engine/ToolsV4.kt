@@ -59,7 +59,11 @@ fun redactPhrase(bytes: ByteArray, phrase: String, cacheDir: File): ByteArray {
   if (phrase.isBlank()) fail("Enter a phrase first.")
   val found = searchPdf(bytes, phrase, cacheDir)
   if (found.pages.isEmpty()) fail("That phrase was not found.")
-  // Pages that matched the page text but produced no line boxes must not count as redacted.
+  // A matched page without a box would stay readable while the run reports success.
+  val missing = found.pages.filter { found.boxes[it].isNullOrEmpty() }
+  if (missing.isNotEmpty()) {
+    fail("Could not mark page(s) ${missing.take(5).joinToString { (it + 1).toString() }}. Redact them by area instead.")
+  }
   val boxes = found.boxes.filterValues { it.isNotEmpty() }.mapKeys { (k, _) -> k.toString() }.mapValues { (_, rects) -> rectsToBoxes(rects) }
   if (boxes.isEmpty()) fail("The phrase was found but its position could not be marked. Try selecting the area manually.")
   return redactPdf(bytes, boxes, cacheDir)

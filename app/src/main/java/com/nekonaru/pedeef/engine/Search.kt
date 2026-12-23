@@ -11,14 +11,37 @@ data class SearchResult(val pages: List<Int>, val boxes: Map<Int, List<RectF>>)
 
 private class LineHighlight(val needle: String) : PDFTextStripper() {
   val boxes = ArrayList<RectF>()
+  private val lineText = StringBuilder()
+  private val linePositions = ArrayList<TextPosition>()
   init { sortByPosition = true }
 
   private fun norm(s: String) = s.lowercase().replace(Regex("\\s+"), "")
 
+  private fun flush() {
+    if (linePositions.isNotEmpty() && lineText.isNotEmpty() && norm(lineText.toString()).contains(norm(needle))) {
+      textBox(linePositions)?.let { boxes.add(it) }
+    }
+    lineText.setLength(0)
+    linePositions.clear()
+  }
+
   override fun writeString(text: String?, textPositions: MutableList<TextPosition>?) {
     if (text == null || textPositions.isNullOrEmpty()) return
-    if (!norm(text).contains(norm(needle))) return
-    textBox(textPositions)?.let { boxes.add(it) }
+    // writeString is called per word, so a phrase can span calls: buffer the whole line.
+    val y = textPositions[0].yDirAdj
+    if (linePositions.isNotEmpty() && kotlin.math.abs(linePositions.last().yDirAdj - y) > 1f) flush()
+    lineText.append(text)
+    linePositions.addAll(textPositions)
+  }
+
+  override fun writeLineSeparator() {
+    flush()
+    super.writeLineSeparator()
+  }
+
+  override fun endPage(page: com.tom_roush.pdfbox.pdmodel.PDPage?) {
+    flush()
+    super.endPage(page)
   }
 }
 

@@ -23,14 +23,14 @@ internal fun textBoxEdges(positions: List<TextPosition>): FloatArray? {
 fun textBox(positions: List<TextPosition>): RectF? =
   textBoxEdges(positions)?.let { RectF(it[0], it[1], it[2], it[3]) }
 
-/** Height above the baseline. Falls back to the glyph height when the font size is unknown. */
-private fun ascentOf(position: TextPosition): Float {
-  val size = position.fontSizeInPt
-  return if (size > 0f) size else position.heightDir
-}
+/**
+ * Height above the baseline. `heightDir` follows the CTM (a scaled page or text matrix) but
+ * measures about 0.58 em, below the 0.72 em cap height, so it is scaled up; `fontSizeInPt`
+ * is a full em but ignores the CTM. Taking the larger of the two is safe for redaction,
+ * which must over-cover rather than leave ink visible.
+ */
+private fun ascentOf(position: TextPosition): Float =
+  maxOf(position.fontSizeInPt, position.heightDir * 1.3f).coerceAtLeast(0f)
 
-/** Room below the baseline for descenders. */
-private fun descentOf(position: TextPosition): Float {
-  val size = position.fontSizeInPt
-  return if (size > 0f) size * 0.3f else 0f
-}
+/** Room below the baseline for descenders, scaled with the ascent. */
+private fun descentOf(position: TextPosition): Float = ascentOf(position) * 0.3f

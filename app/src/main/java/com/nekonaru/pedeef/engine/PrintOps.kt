@@ -19,7 +19,13 @@ suspend fun printPdf(context: Context, bytes: ByteArray, name: String) {
   val adapter = PdfPrintAdapter(tmp, name.removeSuffix(".pdf") + ".pdf")
   val pm = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
   val jobName = name.removeSuffix(".pdf").ifEmpty { "document" }
-  pm.print(jobName, adapter, android.print.PrintAttributes.Builder().build())
+  try {
+    pm.print(jobName, adapter, android.print.PrintAttributes.Builder().build())
+  } catch (t: Throwable) {
+    // onFinish will never run, so drop the plaintext copy here.
+    tmp.delete()
+    throw t
+  }
 }
 
 private class PdfPrintAdapter(private val file: File, private val displayName: String) : PrintDocumentAdapter() {

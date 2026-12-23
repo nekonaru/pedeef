@@ -39,7 +39,8 @@ class MainActivity : ComponentActivity() {
     // Once per process: a rotation must not delete a render session or a share in progress.
     if (!cacheSwept) {
       cacheSwept = true
-      scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+      // App scope: a rotation must not cancel the sweep halfway.
+      com.nekonaru.pedeef.ui.kit.AppScope.launch {
       val cutoff = System.currentTimeMillis() - Settings.load(applicationContext).autoCleanupDays * 86_400_000L
       cacheDir.listFiles()?.filter { it.isFile && it.lastModified() < cutoff }?.forEach { runCatching { it.delete() } }
       cacheDir.listFiles()?.forEach { f ->
