@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -752,6 +753,13 @@ fun ViewerScreen(
             onValueChange = { query = it; poke() },
             placeholder = { Text(s.viewerSearchHint) },
             singleLine = true,
+            shape = RoundedCornerShape(com.nekonaru.pedeef.ui.theme.Dimens.ControlRadius),
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+              focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+              unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+              focusedBorderColor = MaterialTheme.colorScheme.primary,
+              unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            ),
             trailingIcon = { IconButton(onClick = { runSearch() }) { Icon(Icons.Default.Search, contentDescription = s.search) } },
             modifier = Modifier.weight(1f).padding(bottom = 6.dp),
           )
@@ -875,6 +883,42 @@ fun ViewerScreen(
               Box(Modifier.animateItem()) {
                 PageItem(session, i, sizes[i], pageViewport, zoomFactor, pageWidthPx, matches?.contains(i) == true, highlights?.get(i) ?: emptyList(), effectiveNight, rotations[i] ?: 0)
               }
+            }
+          }
+        }
+      }
+      // A quiet page counter that opens the thumbnails: visible progress without a toolbar.
+      AnimatedVisibility(
+        visible = controlsVisible,
+        enter = androidx.compose.animation.fadeIn(tween(motion.medium)) + slideInVertically(initialOffsetY = { it / 2 }, animationSpec = tween(motion.medium)),
+        exit = androidx.compose.animation.fadeOut(tween(motion.short)),
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Dimens.Lg),
+      ) {
+        Surface(
+          onClick = { poke(); showThumbs = true; gridThumbs = true },
+          shape = RoundedCornerShape(20.dp),
+          color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+          shadowElevation = 3.dp,
+        ) {
+          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Text(
+              "$currentPage / $n",
+              style = MaterialTheme.typography.labelMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Box(
+              Modifier
+                .padding(start = 10.dp)
+                .width(56.dp)
+                .height(4.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(2.dp)),
+            ) {
+              Box(
+                Modifier
+                  .fillMaxWidth(if (n <= 0) 0f else (currentPage.toFloat() / n).coerceIn(0f, 1f))
+                  .height(4.dp)
+                  .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)),
+              )
             }
           }
         }

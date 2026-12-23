@@ -1,6 +1,8 @@
 package com.nekonaru.pedeef.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
@@ -140,6 +142,8 @@ fun HomeScreen(
   onToggleColumns: () -> Unit = {},
   onOpenFolder: (String) -> Unit = {},
   toolView: String = "grid",
+  sharedTransitionScope: SharedTransitionScope? = null,
+  animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
   val s = LocalPedeefStrings.current
   val indonesian = s === Id
@@ -438,7 +442,7 @@ fun HomeScreen(
         }
       }
       items(pinned, key = { "pin-${it.id}" }) { tool ->
-        ToolCard(tool, indonesian, pinnedIds, onOpenTool, compact = gridColumns >= 3, listMode = toolView == "list", onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } })
+        ToolCard(tool, indonesian, pinnedIds, onOpenTool, compact = gridColumns >= 3, listMode = toolView == "list", onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } }, sharedTransitionScope = sharedTransitionScope, animatedVisibilityScope = animatedVisibilityScope)
       }
       item(span = { GridItemSpan(maxLineSpan) }) {
         Text(
@@ -458,7 +462,7 @@ fun HomeScreen(
       }
     } else {
       itemsIndexed(rest, key = { _, tool -> tool.id }) { index, tool ->
-        ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier.staggerAppear(index), compact = gridColumns >= 3, listMode = toolView == "list", onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } })
+        ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier.staggerAppear(index), compact = gridColumns >= 3, listMode = toolView == "list", onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } }, sharedTransitionScope = sharedTransitionScope, animatedVisibilityScope = animatedVisibilityScope)
       }
     }
   }
@@ -764,9 +768,10 @@ private fun Modifier.staggerAppear(index: Int): Modifier {
 }
 
 @Composable
-private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, onOpen: (String) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false, listMode: Boolean = false, onTogglePin: () -> Unit) {
+private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, onOpen: (String) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false, listMode: Boolean = false, onTogglePin: () -> Unit, sharedTransitionScope: SharedTransitionScope? = null, animatedVisibilityScope: AnimatedVisibilityScope? = null) {
   val pinned = tool.id in pinnedIds
   val icon = toolIcon(tool.id)
+  val sharedIcon = sharedToolElement(tool.id, sharedTransitionScope, animatedVisibilityScope)
   val haptic = LocalHapticFeedback.current
   val source = rememberPressSource()
   val pinTint by animateColorAsState(
@@ -800,7 +805,7 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
     // One wide row per tool when the list layout is chosen.
     PaperCard(onClick = { onOpen(tool.id) }, modifier = modifier.fillMaxWidth()) {
       Row(Modifier.padding(start = Dimens.Md, top = Dimens.Sm, bottom = Dimens.Sm, end = Dimens.Xs), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).background(tile, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.then(sharedIcon).size(40.dp).background(tile, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
           Icon(icon, contentDescription = null, tint = onTile, modifier = Modifier.size(21.dp))
         }
         Column(Modifier.weight(1f).padding(horizontal = Dimens.Md)) {
@@ -818,7 +823,11 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
       // in a narrow three-column cell.
       Box(Modifier.fillMaxWidth()) {
         Box(
-          Modifier.align(Alignment.CenterStart).size(if (compact) 36.dp else 42.dp).background(tile, RoundedCornerShape(if (compact) 11.dp else 13.dp)),
+          Modifier
+            .then(sharedIcon)
+            .align(Alignment.CenterStart)
+            .size(if (compact) 36.dp else 42.dp)
+            .background(tile, RoundedCornerShape(if (compact) 11.dp else 13.dp)),
           contentAlignment = Alignment.Center,
         ) {
           Icon(icon, contentDescription = null, tint = onTile, modifier = Modifier.size(if (compact) 19.dp else 22.dp))
@@ -851,6 +860,21 @@ private fun sectionTint(section: Int): Pair<Color, Color> = when (((section % 3)
   0 -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
   1 -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
   else -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+}
+
+/**
+ * The hero modifier: the tool icon travels between the Home card and the tool screen.
+ * Only applied when both scopes exist, so the screen still works on its own.
+ */
+@Composable
+private fun sharedToolElement(id: String, scope: SharedTransitionScope?, avs: AnimatedVisibilityScope?): Modifier {
+  if (scope == null || avs == null) return Modifier
+  return with(scope) {
+    Modifier.sharedElement(
+      sharedContentState = rememberSharedContentState(key = "tool-$id"),
+      animatedVisibilityScope = avs,
+    )
+  }
 }
 
 /** A small drawn page with a folded corner. The identity motif, at thumbnail size. */

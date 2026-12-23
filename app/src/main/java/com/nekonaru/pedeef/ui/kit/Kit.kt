@@ -481,15 +481,20 @@ fun PedeefTopBar(
   subtitle: String? = null,
   onBack: (() -> Unit)? = null,
   navigationIcon: (@Composable () -> Unit)? = null,
+  titleContent: (@Composable () -> Unit)? = null,
   actions: @Composable RowScope.() -> Unit = {},
 ) {
   val s = LocalPedeefStrings.current
   TopAppBar(
     title = {
-      Column {
-        Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (subtitle != null) {
-          Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      if (titleContent != null) {
+        titleContent()
+      } else {
+        Column {
+          Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          if (subtitle != null) {
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          }
         }
       }
     },

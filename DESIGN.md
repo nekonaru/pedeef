@@ -74,6 +74,7 @@ Rules:
 - Animate transform and alpha only. Press feedback uses `graphicsLayer` scale through `Modifier.pressScale`.
 - Every duration goes through `MotionSpec`, so the system animation scale and the app's own motion setting collapse everything to a snap when reduced motion is on.
 - No looping decoration. The only infinite animation is the loading skeleton, which is a state, not decoration.
+- Hero transitions: a tool icon is a shared element between its Home card and the tool header (`SharedTransitionLayout` in `App.kt`). The key is `tool-<id>` on both sides, and the transition is skipped when the scopes are absent.
 
 ## Components
 
