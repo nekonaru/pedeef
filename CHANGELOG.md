@@ -2,6 +2,27 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v26.0.0
+
+Audit hardening: redaction output is rebuilt, and several P1/P2 findings are fixed.
+
+### Improvements
+
+- **Redaction:** redacted pages are replaced in a brand new PDF document, kept pages are imported, and nothing from the old catalog, Info or XMP is carried over. Resource entries a kept page does not use are pruned, and annotation back-pointers are stripped, so redacted content cannot stay reachable as orphan objects.
+- **Lock:** the PIN must be entered to turn the app lock off, a new PIN is asked twice, the lockout escalates and is not fooled by a clock change or a reboot, and a lockout is reported as such.
+- **Android 7:** the lock falls back to PBKDF2-HMAC-SHA1 where SHA256 is not in the platform.
+- **Shared files:** an unreadable shared file now shows a message instead of failing silently, and the document name is the provider display name.
+- **Batch:** owner-password PDFs are unlocked like in the tool picker.
+- **Remove JavaScript:** only script-bearing actions are removed, including `javascript:` URI actions and XFA packets, while ordinary links survive.
+- **Recent files:** the newest entries are kept while walking the tree.
+- **Launch:** the window background follows the chosen theme, so a dark theme does not flash white.
+- **CI:** actions are pinned to commit SHAs.
+
+### Bug Fixes
+
+- **Pattern tools:** a pathological regular expression is stopped by a deadline instead of hanging.
+- **Redaction resources:** a shared resource dictionary can no longer keep an image used only by a redacted page.
+
 ## v25.0.1
 
 Hotfix for redaction and printing, from the December audit.

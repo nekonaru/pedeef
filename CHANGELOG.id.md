@@ -2,6 +2,27 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v26.0.0
+
+Pengerasan audit: hasil redaksi dibangun ulang, dan beberapa temuan P1/P2 diperbaiki.
+
+### Peningkatan
+
+- **Redaksi:** halaman teredaksi diganti dalam dokumen PDF yang benar-benar baru, halaman lain diimpor, dan tidak ada katalog, Info, atau XMP lama yang dibawa. Entri resource yang tidak dipakai halaman tersisa dibuang, dan pointer balik anotasi dihapus, sehingga isi teredaksi tidak tertinggal sebagai objek yatim.
+- **Kunci:** PIN wajib dimasukkan untuk mematikan kunci aplikasi, PIN baru diminta dua kali, lockout bertingkat dan tidak tertipu perubahan jam atau reboot, serta lockout dilaporkan sebagai lockout.
+- **Android 7:** kunci memakai PBKDF2-HMAC-SHA1 di versi yang belum punya SHA256.
+- **File dibagikan:** file yang tidak bisa dibaca menampilkan pesan, tidak gagal diam-diam, dan nama dokumen memakai display name provider.
+- **Batch:** PDF owner-password dibuka seperti di pemilih alat.
+- **Hapus JavaScript:** hanya aksi berskrip yang dihapus, termasuk aksi URI `javascript:` dan paket XFA, sementara tautan biasa tetap.
+- **File terbaru:** entri terbaru dipertahankan saat menjelajah pohon.
+- **Peluncuran:** latar jendela mengikuti tema, jadi tema gelap tidak berkedip putih.
+- **CI:** action dipin ke commit SHA.
+
+### Perbaikan Bug
+
+- **Alat pola:** ekspresi reguler yang patologis dihentikan oleh tenggat, bukan menggantung.
+- **Resource redaksi:** kamus resource bersama tidak lagi menyimpan gambar yang hanya dipakai halaman teredaksi.
+
 ## v25.0.1
 
 Hotfix redaksi dan cetak, dari audit Desember.
