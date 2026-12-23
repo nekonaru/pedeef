@@ -47,6 +47,7 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.nekonaru.pedeef.data.FilesStore
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
+import com.nekonaru.pedeef.ui.kit.PedeefTopBar
 import com.nekonaru.pedeef.engine.imagesToPdf
 import com.nekonaru.pedeef.engine.merge
 import com.nekonaru.pedeef.engine.readCapped
@@ -237,7 +238,7 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
   }
 
   Scaffold(
-    topBar = { TopAppBar(title = { Text(s.scan) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = s.back) } }) },
+    topBar = { PedeefTopBar(title = s.scan, onBack = onBack) },
   ) { padding ->
     Box(Modifier.fillMaxSize().padding(padding)) {
       if (busy) {

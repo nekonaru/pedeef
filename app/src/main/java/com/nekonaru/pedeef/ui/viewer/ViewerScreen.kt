@@ -593,6 +593,9 @@ fun ViewerScreen(
         TopAppBar(
           title = { Text(name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
           navigationIcon = { IconButton(onClick = { leaveViewer() }) { Icon(Icons.Default.ArrowBack, contentDescription = s.back) } },
+          colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+          ),
           actions = {
             TextButton(onClick = { poke(); zoomLevel = (zoomLevel + 1) % 3 }) {
               Text("${(zoomFactor * 100).toInt()}%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)

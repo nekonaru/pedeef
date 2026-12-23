@@ -1,16 +1,28 @@
 package com.nekonaru.pedeef.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -21,8 +33,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.platform.LocalConfiguration
@@ -33,11 +50,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.runtime.collectAsState
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.navigation.navArgument
@@ -317,15 +336,12 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
       snackbarHost = { SnackbarHost(snackbarHostState) },
       bottomBar = {
         // Bars belong to the shell, and not to onboarding.
-        if (!wide && showBar && settings.onboardingDone) NavigationBar {
-          destinations.forEach { (target, icon, label) ->
-            NavigationBarItem(
-              selected = tab == target,
-              onClick = { onTab(target) },
-              icon = { Icon(icon, contentDescription = null) },
-              label = { Text(label) },
-            )
-          }
+        if (!wide && showBar && settings.onboardingDone) {
+          PedeefDock(
+            destinations = destinations,
+            current = tab,
+            onSelect = onTab,
+          )
         }
       },
     ) { padding ->
@@ -418,17 +434,13 @@ Every tool runs without a network."""
           AnimatedContent(
             targetState = tab,
             transitionSpec = {
-              val forward = targetState.ordinal >= initialState.ordinal
+              // Tabs are peers, not a stack: the content settles in place instead of sliding sideways.
               (
-                fadeIn(tween(motion.medium)) + slideInHorizontally(
-                  initialOffsetX = { width -> if (forward) width else -width },
-                  animationSpec = tween(motion.medium),
-                )
+                fadeIn(tween(motion.medium, easing = com.nekonaru.pedeef.ui.theme.Motion.Decelerate)) +
+                  scaleIn(initialScale = 0.985f, animationSpec = tween(motion.medium, easing = com.nekonaru.pedeef.ui.theme.Motion.Decelerate))
                 ) togetherWith (
-                fadeOut(tween(motion.short)) + slideOutHorizontally(
-                  targetOffsetX = { width -> if (forward) -width else width },
-                  animationSpec = tween(motion.short),
-                )
+                fadeOut(tween(motion.short, easing = com.nekonaru.pedeef.ui.theme.Motion.Accelerate)) +
+                  scaleOut(targetScale = 0.995f, animationSpec = tween(motion.short))
                 )
             },
             label = "tab",
@@ -493,4 +505,76 @@ Every tool runs without a network."""
   }
 }
 }
+}
+
+/**
+ * Floating paper dock: three destinations, one animated ink pill behind the active icon.
+ * Kept as one Surface so the bar reads as a single object, not three buttons.
+ */
+@Composable
+private fun PedeefDock(
+  destinations: List<Triple<Tab, ImageVector, String>>,
+  current: Tab,
+  onSelect: (Tab) -> Unit,
+) {
+  Box(
+    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+    contentAlignment = Alignment.BottomCenter,
+  ) {
+    Surface(
+      shape = RoundedCornerShape(24.dp),
+      color = MaterialTheme.colorScheme.surfaceContainerHigh,
+      shadowElevation = 6.dp,
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+    ) {
+      Row(
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        destinations.forEach { (target, icon, label) ->
+          val selected = current == target
+          val tint by animateColorAsState(
+            if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            label = "dockTint",
+          )
+          val pill by animateColorAsState(
+            if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+            label = "dockPill",
+          )
+          val scale by animateFloatAsState(if (selected) 1f else 0.92f, label = "dockScale")
+          Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+              .selectable(
+                selected = selected,
+                role = Role.Tab,
+                onClick = { onSelect(target) },
+              )
+              .width(84.dp)
+              .padding(vertical = 4.dp),
+          ) {
+            Box(
+              Modifier
+                .size(width = 52.dp, height = 30.dp)
+                .background(pill, CircleShape),
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(
+                icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.size(21.dp),
+              )
+            }
+            Text(
+              label,
+              style = MaterialTheme.typography.labelSmall,
+              color = tint,
+              maxLines = 1,
+            )
+          }
+        }
+      }
+    }
+  }
 }

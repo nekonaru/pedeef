@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.tools.ToolContext
+import com.nekonaru.pedeef.ui.kit.PedeefTopBar
 import com.nekonaru.pedeef.ui.kit.RenderMath
 import com.nekonaru.pedeef.ui.kit.rememberPdfSession
 import com.nekonaru.pedeef.ui.kit.rememberSessionPageSizes
@@ -49,9 +50,9 @@ fun CompareScreen(onBack: () -> Unit, nightMode: Boolean = false) {
 
   Scaffold(
     topBar = {
-      TopAppBar(
-        title = { Text(s.compareSideBySide, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = s.back) } },
+      PedeefTopBar(
+        title = s.compareSideBySide,
+        onBack = onBack,
       )
     },
   ) { padding ->
