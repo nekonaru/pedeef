@@ -30,7 +30,7 @@ A fresh face for Pedeef: a warm paper desk, one terracotta accent, and motion th
 - **Page strip:** one shared page selector in Crop, Redact and Fill & Sign, with a dot for pages that already carry marks.
 - **Scan:** the capture form is a hero card plus a grouped option list instead of loose buttons.
 - **Files preview:** the preview sheet scrolls, shows the page in a paper card, and the open action is the shared button.
-- **Wide screens:** the navigation rail carries the brand mark and the same tonal indicator as the dock.
+- **Wide screens:** the navigation rail carries the brand mark and the same tonal indicator as the dock, and the tool grid fits more columns on a tablet instead of stretching the phone layout.
 - **System bars:** status and navigation icons follow the app's resolved theme, not the OS theme.
 - **Accessibility:** the new palette passes WCAG AA contrast in light and dark, and touch targets stay at 48 dp.
 

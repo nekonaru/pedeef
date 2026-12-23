@@ -105,4 +105,5 @@ New screens should compose these instead of restyling Material defaults by hand.
 - Wide screens (600 dp and up): the same destinations in a `NavigationRail` with the brand mark as its header and the same indicator colors as the dock.
 - Pushed screens own their top bar through `PedeefTopBar`; the dock hides while one is open.
 - The viewer keeps one bottom control bar: previous and next arrows, the page indicator, a reading-progress hairline, and tap on the indicator opens the thumbnails.
+- The Home tool grid follows the user's column setting on phones. From 600 dp it fits up to five columns, so a tablet shows more tools instead of stretching three.
 

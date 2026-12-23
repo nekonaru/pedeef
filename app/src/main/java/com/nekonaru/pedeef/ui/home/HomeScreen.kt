@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -217,8 +218,15 @@ fun HomeScreen(
   val pinnedSet = pinned.map { it.id }.toSet()
   val rest = filtered.filterNot { it.id in pinnedSet }
 
+  androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+  // Phones follow the user's column setting; a tablet fits more cards instead of stretching three.
+  val columns = when {
+    toolView == "list" -> 1
+    maxWidth >= 600.dp -> (maxWidth / 200.dp).toInt().coerceIn(gridColumns, 5)
+    else -> gridColumns.coerceIn(2, 3)
+  }
   LazyVerticalGrid(
-    columns = GridCells.Fixed(if (toolView == "list") 1 else gridColumns.coerceIn(2, 3)),
+    columns = GridCells.Fixed(columns),
     contentPadding = PaddingValues(horizontal = Dimens.ScreenGutter, vertical = Dimens.Lg),
     horizontalArrangement = Arrangement.spacedBy(Dimens.Md),
     verticalArrangement = Arrangement.spacedBy(Dimens.Md),
@@ -442,7 +450,7 @@ fun HomeScreen(
         }
       }
       items(pinned, key = { "pin-${it.id}" }) { tool ->
-        ToolCard(tool, indonesian, pinnedIds, onOpenTool, compact = gridColumns >= 3, listMode = toolView == "list", onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } }, sharedTransitionScope = sharedTransitionScope, animatedVisibilityScope = animatedVisibilityScope)
+        ToolCard(tool, indonesian, pinnedIds, onOpenTool, compact = columns >= 3, listMode = toolView == "list", onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } }, sharedTransitionScope = sharedTransitionScope, animatedVisibilityScope = animatedVisibilityScope)
       }
       item(span = { GridItemSpan(maxLineSpan) }) {
         Text(
@@ -462,9 +470,10 @@ fun HomeScreen(
       }
     } else {
       itemsIndexed(rest, key = { _, tool -> tool.id }) { index, tool ->
-        ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier.staggerAppear(index), compact = gridColumns >= 3, listMode = toolView == "list", onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } }, sharedTransitionScope = sharedTransitionScope, animatedVisibilityScope = animatedVisibilityScope)
+        ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier.staggerAppear(index), compact = columns >= 3, listMode = toolView == "list", onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } }, sharedTransitionScope = sharedTransitionScope, animatedVisibilityScope = animatedVisibilityScope)
       }
     }
+  }
   }
 
   if (showReadingList) {
