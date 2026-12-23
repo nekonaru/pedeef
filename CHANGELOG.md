@@ -28,6 +28,8 @@ A fresh face for Pedeef: a warm paper desk, one terracotta accent, and motion th
 - **Fill & Sign:** the action buttons wrap instead of overflowing on narrow screens, each placed item is a card with its own controls, and the color control only appears for text.
 - **Workflow:** each step is a collapsible card with a summary of its condition and repeat count.
 - **Page strip:** one shared page selector in Crop, Redact and Fill & Sign, with a dot for pages that already carry marks.
+- **Scan:** the capture form is a hero card plus a grouped option list instead of loose buttons.
+- **Files preview:** the preview sheet scrolls, shows the page in a paper card, and the open action is the shared button.
 - **Accessibility:** the new palette passes WCAG AA contrast in light and dark, and touch targets stay at 48 dp.
 
 ### Install / Update

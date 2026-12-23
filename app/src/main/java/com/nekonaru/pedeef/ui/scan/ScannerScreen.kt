@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,11 +14,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -41,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
@@ -48,7 +52,11 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.nekonaru.pedeef.data.FilesStore
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.ui.kit.Btn
+import com.nekonaru.pedeef.ui.kit.Group
+import com.nekonaru.pedeef.ui.kit.ListRow
+import com.nekonaru.pedeef.ui.kit.PaperCard
 import com.nekonaru.pedeef.ui.kit.PedeefTopBar
+import com.nekonaru.pedeef.ui.theme.Dimens
 import com.nekonaru.pedeef.engine.imagesToPdf
 import com.nekonaru.pedeef.engine.merge
 import com.nekonaru.pedeef.engine.readCapped
@@ -278,51 +286,82 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
         return@Box
       }
 
-      Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(
-          if (indonesian) "Pindai dokumen dengan kamera atau impor gambar dari galeri. Semuanya diproses di ponselmu." else "Scan a document with the camera, or import images from the gallery. Everything runs on your phone.",
-          style = MaterialTheme.typography.bodyLarge,
-        )
-        Text(s.scanReady, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-        Button(onClick = { startScanner() }, modifier = Modifier.fillMaxWidth()) {
-          Icon(Icons.Default.DocumentScanner, contentDescription = null, modifier = Modifier.size(20.dp))
-          Text(if (indonesian) "  Mulai memindai" else "  Start scan")
+      Column(Modifier.verticalScroll(rememberScrollState()).padding(Dimens.Lg), verticalArrangement = Arrangement.spacedBy(Dimens.Md)) {
+        PaperCard {
+          Column(Modifier.padding(Dimens.Lg)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Box(
+                Modifier.size(52.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center,
+              ) {
+                Icon(Icons.Default.DocumentScanner, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(26.dp))
+              }
+              Column(Modifier.padding(start = Dimens.Md).weight(1f)) {
+                Text(s.scan, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(s.scanReady, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+              }
+            }
+            Text(
+              if (indonesian) "Pindai dokumen dengan kamera atau impor gambar dari galeri. Semuanya diproses di ponselmu." else "Scan a document with the camera, or import images from the gallery. Everything runs on your phone.",
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.padding(top = Dimens.Md),
+            )
+            Btn(
+              text = if (indonesian) "Mulai memindai" else "Start scan",
+              onClick = { startScanner() },
+              modifier = Modifier.fillMaxWidth().padding(top = Dimens.Lg),
+            )
+          }
         }
-        androidx.compose.material3.OutlinedButton(onClick = { pdfPicker.launch("application/pdf") }, modifier = Modifier.fillMaxWidth()) {
-          Text(if (appendBase == null) s.appendScan else "${s.appendScan}: ${appendBase!!.first}")
+        Group {
+          ListRow(
+            icon = Icons.Default.Description,
+            title = if (appendBase == null) s.appendScan else "${s.appendScan}: ${appendBase!!.first}",
+            onClick = { pdfPicker.launch("application/pdf") },
+          )
+          ListRow(
+            icon = Icons.Default.Image,
+            title = if (indonesian) "Impor dari galeri" else "Import from gallery",
+            onClick = { galleryLauncher.launch("image/*") },
+          )
+          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.Md, vertical = Dimens.Sm)) {
+            Text(s.makeSearchable, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Switch(checked = makeSearchable, onCheckedChange = { makeSearchable = it })
+          }
         }
         if (pendingImages.isNotEmpty()) {
-          Text(s.galleryReorder, style = MaterialTheme.typography.labelMedium)
-          pendingImages.forEachIndexed { i, item ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Text(item.first, modifier = Modifier.weight(1f), maxLines = 1)
-              IconButton(onClick = { pendingImages = pendingImages.swap(i, i - 1) }, enabled = i > 0) {
-                Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowUp, contentDescription = null)
+          PaperCard {
+            Column(Modifier.padding(Dimens.Md)) {
+              Text(s.galleryReorder, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              pendingImages.forEachIndexed { i, item ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  Text(item.first, modifier = Modifier.weight(1f), maxLines = 1)
+                  IconButton(onClick = { pendingImages = pendingImages.swap(i, i - 1) }, enabled = i > 0) {
+                    Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowUp, contentDescription = null)
+                  }
+                  IconButton(onClick = { pendingImages = pendingImages.swap(i, i + 1) }, enabled = i < pendingImages.lastIndex) {
+                    Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowDown, contentDescription = null)
+                  }
+                }
               }
-              IconButton(onClick = { pendingImages = pendingImages.swap(i, i + 1) }, enabled = i < pendingImages.lastIndex) {
-                Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowDown, contentDescription = null)
-              }
+              Btn(
+                text = s.scanSave,
+                onClick = {
+                  scope.launch {
+                    val images = pendingImages
+                    val built = withContext(Dispatchers.Default) { runCatching { imagesToPdf(images) }.getOrNull() }
+                    // The PDF owns its copies: free the decoded bitmaps right away.
+                    images.forEach { it.second.recycle() }
+                    pendingImages = emptyList()
+                    if (built == null) error = s.genericError
+                    else finish(built, nextScanName())
+                  }
+                },
+                modifier = Modifier.fillMaxWidth().padding(top = Dimens.Sm),
+              )
             }
           }
-          Button(onClick = {
-            scope.launch {
-              val images = pendingImages
-              val built = withContext(Dispatchers.Default) { runCatching { imagesToPdf(images) }.getOrNull() }
-              // The PDF owns its copies: free the decoded bitmaps right away.
-              images.forEach { it.second.recycle() }
-              pendingImages = emptyList()
-              if (built == null) error = s.genericError
-              else finish(built, nextScanName())
-            }
-          }, modifier = Modifier.fillMaxWidth()) { Text(s.scanSave) }
-        }
-        androidx.compose.material3.OutlinedButton(onClick = { galleryLauncher.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
-          Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(20.dp))
-          Text(if (indonesian) "  Impor dari galeri" else "  Import from gallery")
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-          Text(s.makeSearchable, modifier = Modifier.weight(1f))
-          Switch(checked = makeSearchable, onCheckedChange = { makeSearchable = it })
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
       }
