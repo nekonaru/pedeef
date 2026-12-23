@@ -167,12 +167,17 @@ class MainActivity : ComponentActivity() {
           com.nekonaru.pedeef.data.Settings.load(applicationContext).language,
           java.util.Locale.getDefault().language,
         )
-        com.nekonaru.pedeef.ui.LaunchMessage.post(strings.fileTooLarge)
+        val size = runCatching {
+          contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getLong(0) else 0L
+          } ?: 0L
+        }.getOrDefault(0L)
+        com.nekonaru.pedeef.ui.LaunchMessage.post(if (size > 200L * 1024 * 1024) strings.fileTooLarge else strings.genericError)
         return@launch
       }
       // The provider's display name, not the last path segment (often just a number).
       val name = runCatching {
-        contentResolver.query(uri, null, null, null, null)?.use { c ->
+        contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
           val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
           if (c.moveToFirst() && idx >= 0) c.getString(idx) else null
         }

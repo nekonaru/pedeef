@@ -97,21 +97,18 @@ object ViewerPayload {
 
 /** A message from the entry point (for example a file that could not be read), shown once. */
 object LaunchMessage {
-  var text: String? = null
-    private set
+  private val queue = ArrayDeque<String>()
   var version by androidx.compose.runtime.mutableIntStateOf(0)
     private set
 
+  @Synchronized
   fun post(message: String) {
-    text = message
+    queue.addLast(message)
     version++
   }
 
-  fun consume(): String? {
-    val message = text
-    text = null
-    return message
-  }
+  @Synchronized
+  fun consume(): String? = if (queue.isEmpty()) null else queue.removeFirst()
 }
 
 /** A document handed from the viewer to a tool, consumed once by the tool screen. */
@@ -220,10 +217,10 @@ fun App() {
     if (!settings.appLockEnabled) lockState.unlocked = true
   }
   androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
-    if (settings.appLockEnabled) lockState.lastStop = System.currentTimeMillis()
+    if (settings.appLockEnabled) lockState.lastStop = android.os.SystemClock.elapsedRealtime()
   }
   androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
-    if (settings.appLockEnabled && lockState.lastStop > 0 && System.currentTimeMillis() - lockState.lastStop >= settings.appLockTimeoutMin * 60_000L) {
+    if (settings.appLockEnabled && lockState.lastStop > 0 && android.os.SystemClock.elapsedRealtime() - lockState.lastStop >= settings.appLockTimeoutMin * 60_000L) {
       lockState.unlocked = false
     }
     lockState.lastStop = 0L

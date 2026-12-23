@@ -379,9 +379,15 @@ class Strings(private val map: Map<String, String>) {
   val homeTab: String get() = map["homeTab"]!!
 
   val pickFilesAny: String get() = map["pickFilesAny"]!!
+
+  val pinLocked: String get() = map["pinLocked"]!!
+
+  val pinMismatch: String get() = map["pinMismatch"]!!
 }
 
 val En = Strings(mapOf(
+  "pinMismatch" to "The PINs do not match.",
+  "pinLocked" to "Too many attempts. Try again in a moment.",
   "pickFilesAny" to "Pick files",
   "homeTab" to "Home",
   "noFormFields" to "This PDF has no fillable form fields.",
@@ -737,6 +743,8 @@ val En = Strings(mapOf(
 ))
 
 val Id = Strings(mapOf(
+  "pinMismatch" to "PIN tidak sama.",
+  "pinLocked" to "Terlalu banyak percobaan. Coba lagi sebentar.",
   "pickFilesAny" to "Pilih file",
   "homeTab" to "Beranda",
   "noFormFields" to "PDF ini tidak punya field form yang bisa diisi.",

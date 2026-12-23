@@ -282,6 +282,11 @@ private fun isDangerousAction(base: com.tom_roush.pdfbox.cos.COSBase?): Boolean 
   while (guard++ < 20) {
     val kind = dict.getNameAsString(com.tom_roush.pdfbox.cos.COSName.S)
     if (kind != null && kind in DANGEROUS_ACTIONS) return true
+    // A URI action can still be script when the URI is a javascript: one.
+    if (kind == "URI") {
+      val uri = dict.getString(com.tom_roush.pdfbox.cos.COSName.URI).orEmpty().trim().lowercase()
+      if (uri.startsWith("javascript:")) return true
+    }
     // Chained actions hide behind /Next.
     dict = dict.getDictionaryObject(com.tom_roush.pdfbox.cos.COSName.NEXT) as? com.tom_roush.pdfbox.cos.COSDictionary ?: return false
   }
@@ -312,7 +317,11 @@ fun removeJavaScript(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
   }
   // Form fields have their own /A and /AA entries.
   runCatching {
-    doc.documentCatalog.acroForm?.fieldTree?.forEach { field -> stripDangerousActions(field.cosObject) }
+    doc.documentCatalog.acroForm?.let { form ->
+      form.fieldTree.forEach { field -> stripDangerousActions(field.cosObject) }
+      // XFA packets are scripts of their own.
+      form.cosObject.removeItem(com.tom_roush.pdfbox.cos.COSName.getPDFName("XFA"))
+    }
   }
   // Bookmark actions too, depth first.
   runCatching {

@@ -223,6 +223,39 @@ fun extractImages(bytes: ByteArray): List<Output> {
  * and that picture becomes the page's only content. Annotation, form and tag trees on those pages are dropped too,
  * since they can hold copies of the redacted text.
  */
+
+/**
+ * Drops resource entries that the page content does not use. importPage shares the resource
+ * dictionary, so an XObject used only by a redacted page would otherwise stay reachable.
+ */
+private fun pruneUnusedResources(page: com.tom_roush.pdfbox.pdmodel.PDPage) {
+  val resources = page.resources ?: return
+  val usedXObjects = HashSet<String>()
+  val usedFonts = HashSet<String>()
+  runCatching {
+    for (stream in page.contentStreams) {
+      val parser = com.tom_roush.pdfbox.pdfparser.PDFStreamParser(stream)
+      parser.parse()
+      var lastNames = ArrayList<com.tom_roush.pdfbox.cos.COSName>()
+      for (token in parser.tokens) {
+        when (token) {
+          is com.tom_roush.pdfbox.cos.COSName -> lastNames.add(token)
+          is com.tom_roush.pdfbox.contentstream.operator.Operator -> {
+            when (token.name) {
+              "Do" -> lastNames.lastOrNull()?.let { usedXObjects.add(it.name) }
+              "Tf" -> lastNames.firstOrNull()?.let { usedFonts.add(it.name) }
+            }
+            lastNames = ArrayList()
+          }
+          else -> lastNames = ArrayList()
+        }
+      }
+    }
+  }.onFailure { return } // unreadable content: keep everything rather than risk losing a resource
+  resources.xObjectNames.toList().filterNot { it.name in usedXObjects }.forEach { resources.cosObject.removeItem(it) }
+  resources.fontNames.toList().filterNot { it.name in usedFonts }.forEach { resources.cosObject.removeItem(it) }
+}
+
 fun redactPdf(bytes: ByteArray, boxes: Map<String, List<Box>>, cacheDir: File): ByteArray {
   if (boxes.isEmpty()) fail("Drag across at least one area to black it out.")
   return withTempPdf(bytes, cacheDir, "redact") { tmp ->
@@ -240,26 +273,31 @@ fun redactPdf(bytes: ByteArray, boxes: Map<String, List<Box>>, cacheDir: File): 
             }.toMap().toSortedMap()
             val redacted = targets.keys
 
-            if (redacted.isNotEmpty()) {
-              // An internal link on a kept page can point at a redacted page, and importing the
-              // page would pull its old content back into the file. Drop those destinations.
-              for (i in 0 until src.numberOfPages) {
-                if (i in redacted) continue
-                src.getPage(i).annotations?.toList().orEmpty().forEach { a ->
-                  a.cosObject.removeItem(COSName.getPDFName("Dest"))
-                  val action = runCatching { (a as? com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink)?.action }.getOrNull()
-                  if (action is com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionGoTo) {
-                    a.cosObject.removeItem(COSName.getPDFName("A"))
-                  }
-                }
-              }
-            }
 
             for (i in 0 until src.numberOfPages) {
               val list = targets[i]
               if (list == null) {
                 // Kept page: import it so inherited resources are materialized on the page.
                 out.adopt(src.getPage(i))
+                // importPage is a shallow copy: annotations keep back-pointers (/P, /Parent,
+                // /Popup) that would drag the original page tree, and with it redacted content,
+                // into the saved file. Strip them.
+                val imported = out.getPage(out.numberOfPages - 1)
+                for (key in listOf("B", "AF", "PieceInfo", "Metadata", "Thumb", "AA", "VP", "StructParents", "Tabs")) {
+                  imported.cosObject.removeItem(COSName.getPDFName(key))
+                }
+                pruneUnusedResources(imported)
+                imported.annotations?.toList().orEmpty().forEach { a ->
+                  for (key in listOf("P", "Parent", "Popup", "IRT", "Dest", "B", "AF", "Metadata", "PieceInfo", "Thumb", "AA", "VP", "FS")) {
+                    a.cosObject.removeItem(COSName.getPDFName(key))
+                  }
+                  // Script-bearing actions go with the annotations; URI and GoTo links stay.
+                  val action = a.cosObject.getDictionaryObject(COSName.A) as? com.tom_roush.pdfbox.cos.COSDictionary
+                  val kind = action?.getNameAsString(COSName.S)
+                  if (kind in setOf("JavaScript", "Launch", "SubmitForm", "ImportData", "GoToR", "GoTo")) {
+                    a.cosObject.removeItem(COSName.A)
+                  }
+                }
                 continue
               }
               r.openPage(i).use { p ->

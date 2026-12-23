@@ -59,7 +59,12 @@ object AppLock {
     val elapsedUntil = state.getOrNull(2)?.toLongOrNull() ?: 0L
     val nowWall = System.currentTimeMillis()
     val nowElapsed = SystemClock.elapsedRealtime()
-    if (nowWall < wallUntil || nowElapsed < elapsedUntil) return false
+    // Ignore a deadline further away than the maximum delay: that means the clock moved
+    // backwards or the device rebooted since it was written.
+    val maxDelay = 15 * 60_000L
+    val wallBlocked = wallUntil - nowWall in 1..maxDelay
+    val elapsedBlocked = elapsedUntil - nowElapsed in 1..maxDelay
+    if (wallBlocked || elapsedBlocked) return false
 
     val parts = runCatching { fileOf(context).readText().trim().lines() }.getOrDefault(emptyList())
     if (parts.size != 2) return false
@@ -76,6 +81,15 @@ object AppLock {
       runCatching { attemptsFile(context).writeText("$failed:${nowWall + delay}:${nowElapsed + delay}") }
     }
     return ok
+  }
+
+  /** True while the failed-attempt lockout is active, so the UI can say so. */
+  fun lockedOut(context: Context): Boolean {
+    val state = runCatching { attemptsFile(context).readText().trim().split(':') }.getOrDefault(listOf("0", "0", "0"))
+    val maxDelay = 15 * 60_000L
+    val wall = (state.getOrNull(1)?.toLongOrNull() ?: 0L) - System.currentTimeMillis()
+    val elapsed = (state.getOrNull(2)?.toLongOrNull() ?: 0L) - SystemClock.elapsedRealtime()
+    return wall in 1..maxDelay || elapsed in 1..maxDelay
   }
 
   fun isConfigured(context: Context): Boolean = runCatching {

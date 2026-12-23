@@ -174,6 +174,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
   var showPin by remember { mutableStateOf(false) }
   // "set" asks for a new PIN, "disable" requires the current one before turning the lock off.
   var pinMode by remember { mutableStateOf("set") }
+  var pinConfirm by remember { mutableStateOf("") }
   var pinInput by remember { mutableStateOf("") }
   var pinError by remember { mutableStateOf("") }
   val showMessage = LocalSnackbar.current ?: { _: String -> Unit }
@@ -661,6 +662,16 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
             placeholder = { Text(s.pinDigits) },
             isError = pinError.isNotEmpty(),
           )
+          // A typo in a new PIN would lock the user out: ask twice.
+          if (pinMode == "set") {
+            OutlinedTextField(
+              value = pinConfirm,
+              onValueChange = { raw -> pinConfirm = raw.filter { it.isDigit() }.take(8); pinError = "" },
+              singleLine = true,
+              placeholder = { Text(s.pinDigits) },
+              modifier = Modifier.padding(top = Dimens.Sm),
+            )
+          }
           if (pinError.isNotEmpty()) Text(pinError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
       },
@@ -671,7 +682,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
               val ok = withContext(Dispatchers.Default) { AppLock.verify(context, pinInput) }
               withContext(Dispatchers.Main) {
                 if (!ok) {
-                  pinError = s.pinWrong
+                  pinError = if (AppLock.lockedOut(context)) s.pinLocked else s.pinWrong
                 } else {
                   update { it.copy(appLockEnabled = false) }
                   showPin = false
@@ -681,6 +692,10 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
                 }
               }
             }
+            return@TextButton
+          }
+          if (pinMode == "set" && pinInput != pinConfirm) {
+            pinError = s.pinMismatch
             return@TextButton
           }
           scope.launch {
@@ -696,6 +711,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
                 update { it.copy(appLockEnabled = true) }
                 showPin = false
                 pinInput = ""
+                pinConfirm = ""
                 showMessage(s.done)
               }
             }
