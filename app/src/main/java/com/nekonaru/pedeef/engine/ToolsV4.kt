@@ -66,7 +66,11 @@ fun redactPhrase(bytes: ByteArray, phrase: String, cacheDir: File): ByteArray {
   }
   val boxes = found.boxes.filterValues { it.isNotEmpty() }.mapKeys { (k, _) -> k.toString() }.mapValues { (_, rects) -> rectsToBoxes(rects) }
   if (boxes.isEmpty()) fail("The phrase was found but its position could not be marked. Try selecting the area manually.")
-  return redactPdf(bytes, boxes, cacheDir)
+  val result = redactPdf(bytes, boxes, cacheDir)
+  // Prove it: if the phrase is still in the text layer, do not hand the file over as redacted.
+  val again = searchPdf(result, phrase, cacheDir)
+  if (again.pages.isNotEmpty()) fail("Some occurrences are still readable (page ${again.pages.first() + 1}). Redact them by area instead.")
+  return result
 }
 
 fun redactRegex(bytes: ByteArray, pattern: String, cacheDir: File): ByteArray {
@@ -99,7 +103,10 @@ fun redactRegex(bytes: ByteArray, pattern: String, cacheDir: File): ByteArray {
     }
   }
   if (total == 0) fail("That pattern was not found.")
-  return redactPdf(bytes, boxes, cacheDir)
+  val result = redactPdf(bytes, boxes, cacheDir)
+  // Same proof for patterns: nothing may be left in the text layer.
+  if (regex.containsMatchIn(extractText(result))) fail("Some matches are still readable. Redact them by area instead.")
+  return result
 }
 
 fun replaceTextFlat(name: String, bytes: ByteArray, from: String, to: String): ByteArray {

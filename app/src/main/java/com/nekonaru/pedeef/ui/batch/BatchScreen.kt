@@ -315,7 +315,11 @@ private suspend fun runBatchV2(
     }
     try {
       if (file.length() > 200L * 1024 * 1024) fail("This file is too large to process.")
-      val fileBytes = file.inputStream().use { it.readCapped(200L * 1024 * 1024) } ?: fail("This file is too large to process.")
+      val raw = file.inputStream().use { it.readCapped(200L * 1024 * 1024) } ?: fail("This file is too large to process.")
+      // Same opening rule as the tool picker: an owner-password PDF is unlocked, a user-password one is reported.
+      val fileBytes = if (com.nekonaru.pedeef.engine.mentionsEncrypt(raw)) {
+        com.nekonaru.pedeef.engine.unlockBytes(raw, "") ?: fail("This PDF needs a password.")
+      } else raw
       val outs = tool.run(listOf(Named(file.name, fileBytes)), preset.opts)
       for (out in outs) {
         val base = com.nekonaru.pedeef.data.Recipes.expand(pattern, out.name.removeSuffix(".${out.ext}"), index)

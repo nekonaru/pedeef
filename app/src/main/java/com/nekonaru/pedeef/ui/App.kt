@@ -95,6 +95,25 @@ object ViewerPayload {
   }
 }
 
+/** A message from the entry point (for example a file that could not be read), shown once. */
+object LaunchMessage {
+  var text: String? = null
+    private set
+  var version by androidx.compose.runtime.mutableIntStateOf(0)
+    private set
+
+  fun post(message: String) {
+    text = message
+    version++
+  }
+
+  fun consume(): String? {
+    val message = text
+    text = null
+    return message
+  }
+}
+
 /** A document handed from the viewer to a tool, consumed once by the tool screen. */
 object ToolInput {
   var bytes: ByteArray? = null
@@ -245,6 +264,10 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
   val scope = rememberCoroutineScope()
   val showMessage: (String) -> Unit = { message ->
     scope.launch { snackbarHostState.currentSnackbarData?.dismiss(); snackbarHostState.showSnackbar(message) }
+  }
+  // A message from the entry point (for example an unreadable shared file) is shown once.
+  LaunchedEffect(com.nekonaru.pedeef.ui.LaunchMessage.version) {
+    com.nekonaru.pedeef.ui.LaunchMessage.consume()?.let { showMessage(it) }
   }
   val showAction: (String, String, () -> Unit) -> Unit = { message, label, action ->
     scope.launch {

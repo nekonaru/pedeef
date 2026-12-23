@@ -62,6 +62,19 @@ class MainActivity : ComponentActivity() {
     // A recreated activity must not reprocess the original intent (reopening a closed PDF,
     // asking for the password again after rotation).
     if (savedInstanceState == null) consumeLaunchIntent(intent)
+    // The window background shows before the first frame: match the chosen theme instead of white.
+    runCatching {
+      val saved = Settings.load(applicationContext)
+      val dark = when (saved.themeMode) {
+        "dark" -> true
+        "light" -> false
+        else -> (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+          android.content.res.Configuration.UI_MODE_NIGHT_YES
+      }
+      window.setBackgroundDrawable(
+        android.graphics.drawable.ColorDrawable(if (dark) 0xFF14100D.toInt() else 0xFFFAF6F3.toInt()),
+      )
+    }
     enableEdgeToEdge()
     setContent { App() }
   }
@@ -148,8 +161,22 @@ class MainActivity : ComponentActivity() {
     }
     val uri = uris.first()
     scope.launch {
-      val bytes = readCapped(uri) ?: return@launch
-      val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "document.pdf"
+      val bytes = readCapped(uri) ?: run {
+        // Do not fail silently: say why nothing opened.
+        val strings = com.nekonaru.pedeef.i18n.stringsFor(
+          com.nekonaru.pedeef.data.Settings.load(applicationContext).language,
+          java.util.Locale.getDefault().language,
+        )
+        com.nekonaru.pedeef.ui.LaunchMessage.post(strings.fileTooLarge)
+        return@launch
+      }
+      // The provider's display name, not the last path segment (often just a number).
+      val name = runCatching {
+        contentResolver.query(uri, null, null, null, null)?.use { c ->
+          val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+          if (c.moveToFirst() && idx >= 0) c.getString(idx) else null
+        }
+      }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "document.pdf"
       withContext(kotlinx.coroutines.Dispatchers.Main) {
         ViewerPayload.set(bytes, com.nekonaru.pedeef.data.FilesStore.sanitizeName(name.removeSuffix(".pdf")).let { if (it.isEmpty()) "document" else "$it.pdf" }, persisted = false)
       }
