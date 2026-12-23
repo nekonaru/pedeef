@@ -273,36 +273,64 @@ fun removeEmbeddedFiles(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc 
 }
 
 /** Removes JavaScript, launch actions and document-level extra actions. */
+// Actions that can run code or hand data to another program. Plain links and GoTo stay.
+private val DANGEROUS_ACTIONS = setOf("JavaScript", "Launch", "SubmitForm", "ImportData", "GoToR")
+
+private fun isDangerousAction(base: com.tom_roush.pdfbox.cos.COSBase?): Boolean {
+  var dict = base as? com.tom_roush.pdfbox.cos.COSDictionary ?: return false
+  var guard = 0
+  while (guard++ < 20) {
+    val kind = dict.getNameAsString(com.tom_roush.pdfbox.cos.COSName.S)
+    if (kind != null && kind in DANGEROUS_ACTIONS) return true
+    // A URI action can still be script when the URI is a javascript: one.
+    if (kind == "URI") {
+      val uri = dict.getString(com.tom_roush.pdfbox.cos.COSName.URI).orEmpty().trim().lowercase()
+      if (uri.startsWith("javascript:")) return true
+    }
+    // Chained actions hide behind /Next.
+    dict = dict.getDictionaryObject(com.tom_roush.pdfbox.cos.COSName.NEXT) as? com.tom_roush.pdfbox.cos.COSDictionary ?: return false
+  }
+  return false
+}
+
+private fun stripDangerousActions(dict: com.tom_roush.pdfbox.cos.COSDictionary) {
+  if (isDangerousAction(dict.getDictionaryObject(com.tom_roush.pdfbox.cos.COSName.A))) {
+    dict.removeItem(com.tom_roush.pdfbox.cos.COSName.A)
+  }
+  // Additional actions are all script-driven (open, close, focus, mouse).
+  dict.removeItem(com.tom_roush.pdfbox.cos.COSName.AA)
+}
+
 fun removeJavaScript(bytes: ByteArray): ByteArray = loadPdf(bytes).use { doc ->
   val cat = doc.documentCatalog.cosObject
-  cat.removeItem(COSName.getPDFName("JavaScript"))
-  cat.removeItem(COSName.getPDFName("OpenAction"))
-  cat.removeItem(COSName.getPDFName("AA"))
-  runCatching { doc.documentCatalog.names }.getOrNull()?.cosObject?.removeItem(COSName.getPDFName("JavaScript"))
+  cat.removeItem(com.tom_roush.pdfbox.cos.COSName.getPDFName("JavaScript"))
+  // OpenAction may be a harmless GoTo, so only a dangerous one is removed.
+  if (isDangerousAction(cat.getDictionaryObject(com.tom_roush.pdfbox.cos.COSName.OPEN_ACTION))) {
+    cat.removeItem(com.tom_roush.pdfbox.cos.COSName.OPEN_ACTION)
+  }
+  cat.removeItem(com.tom_roush.pdfbox.cos.COSName.AA)
+  runCatching { doc.documentCatalog.names }.getOrNull()?.cosObject?.removeItem(com.tom_roush.pdfbox.cos.COSName.getPDFName("JavaScript"))
   for (page in doc.pages) {
     // Page-level additional actions carry scripts too.
-    page.cosObject.removeItem(COSName.getPDFName("AA"))
-    for (a in page.annotations) {
-      a.cosObject.removeItem(COSName.getPDFName("A"))
-      a.cosObject.removeItem(COSName.getPDFName("AA"))
-    }
+    page.cosObject.removeItem(com.tom_roush.pdfbox.cos.COSName.AA)
+    for (a in page.annotations) stripDangerousActions(a.cosObject)
   }
   // Form fields have their own /A and /AA entries.
   runCatching {
-    doc.documentCatalog.acroForm?.fieldTree?.forEach { field ->
-      field.cosObject.removeItem(COSName.getPDFName("AA"))
-      field.cosObject.removeItem(COSName.getPDFName("A"))
+    doc.documentCatalog.acroForm?.let { form ->
+      form.fieldTree.forEach { field -> stripDangerousActions(field.cosObject) }
+      // XFA packets are scripts of their own.
+      form.cosObject.removeItem(com.tom_roush.pdfbox.cos.COSName.getPDFName("XFA"))
     }
   }
-  // Bookmark actions run scripts too: strip /A and /AA from every outline item, depth first.
+  // Bookmark actions too, depth first.
   runCatching {
     val stack = ArrayDeque<com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem>()
     doc.documentCatalog.documentOutline?.firstChild?.let { stack.add(it) }
     var guard = 0
     while (stack.isNotEmpty() && guard++ < 10_000) {
       val item = stack.removeLast()
-      item.cosObject.removeItem(COSName.getPDFName("A"))
-      item.cosObject.removeItem(COSName.getPDFName("AA"))
+      stripDangerousActions(item.cosObject)
       item.firstChild?.let { stack.add(it) }
       item.nextSibling?.let { stack.add(it) }
     }

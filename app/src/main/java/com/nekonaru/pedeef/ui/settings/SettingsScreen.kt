@@ -172,6 +172,9 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
   var checking by remember { mutableStateOf(false) }
   var backupJson by remember { mutableStateOf("") }
   var showPin by remember { mutableStateOf(false) }
+  // "set" asks for a new PIN, "disable" requires the current one before turning the lock off.
+  var pinMode by remember { mutableStateOf("set") }
+  var pinConfirm by remember { mutableStateOf("") }
   var pinInput by remember { mutableStateOf("") }
   var pinError by remember { mutableStateOf("") }
   val showMessage = LocalSnackbar.current ?: { _: String -> Unit }
@@ -580,11 +583,11 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
               Text(s.autoLock, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(checked = settings.appLockEnabled, onCheckedChange = { enabled ->
-              if (enabled) showPin = true
-              else {
-                update { it.copy(appLockEnabled = false) }
-                scope.launch(Dispatchers.IO) { AppLock.clear(context) }
-              }
+              pinInput = ""
+              pinError = ""
+              pinMode = if (enabled) "set" else "disable"
+              // Turning the lock off needs the current PIN, not just a tap.
+              showPin = true
             })
           }
           Text(s.customAccentText, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = Dimens.Md))
@@ -649,7 +652,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
   if (showPin) {
     AlertDialog(
       onDismissRequest = { showPin = false; pinInput = ""; pinError = "" },
-      title = { Text(s.setPin) },
+      title = { Text(if (pinMode == "disable") s.enterPin else s.setPin) },
       text = {
         Column {
           OutlinedTextField(
@@ -659,11 +662,42 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
             placeholder = { Text(s.pinDigits) },
             isError = pinError.isNotEmpty(),
           )
+          // A typo in a new PIN would lock the user out: ask twice.
+          if (pinMode == "set") {
+            OutlinedTextField(
+              value = pinConfirm,
+              onValueChange = { raw -> pinConfirm = raw.filter { it.isDigit() }.take(8); pinError = "" },
+              singleLine = true,
+              placeholder = { Text(s.pinDigits) },
+              modifier = Modifier.padding(top = Dimens.Sm),
+            )
+          }
           if (pinError.isNotEmpty()) Text(pinError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
       },
       confirmButton = {
         TextButton(onClick = {
+          if (pinMode == "disable") {
+            scope.launch {
+              val ok = withContext(Dispatchers.Default) { AppLock.verify(context, pinInput) }
+              withContext(Dispatchers.Main) {
+                if (!ok) {
+                  pinError = if (AppLock.lockedOut(context)) s.pinLocked else s.pinWrong
+                } else {
+                  update { it.copy(appLockEnabled = false) }
+                  showPin = false
+                  pinInput = ""
+                  scope.launch(Dispatchers.IO) { AppLock.clear(context) }
+                  showMessage(s.done)
+                }
+              }
+            }
+            return@TextButton
+          }
+          if (pinMode == "set" && pinInput != pinConfirm) {
+            pinError = s.pinMismatch
+            return@TextButton
+          }
           scope.launch {
             var ok = withContext(Dispatchers.Default) { AppLock.configure(context, pinInput) }
             // A concurrent "turn lock off" clear could have deleted the PIN right after it was
@@ -677,6 +711,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
                 update { it.copy(appLockEnabled = true) }
                 showPin = false
                 pinInput = ""
+                pinConfirm = ""
                 showMessage(s.done)
               }
             }

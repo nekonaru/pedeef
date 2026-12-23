@@ -24,8 +24,12 @@ private class RegexCollector(val regex: Regex) : PDFTextStripper() {
     if (text == null || positions.isNullOrEmpty() || !regex.containsMatchIn(text)) return
     // Map each regex match range in the full line onto the glyphs it covers. Testing single
     // glyphs would miss a match that spans them (for example a ligature), leaving text unredacted.
-    val full = positions.joinToString("") { it.unicode.toString() }
-    val ranges = regex.findAll(full).map { it.range }.toList()
+    val full = DeadlineCharSequence(positions.joinToString("") { it.unicode.toString() })
+    val ranges = try {
+      regex.findAll(full).map { it.range }.toList()
+    } catch (_: java.util.concurrent.TimeoutException) {
+      slowPattern()
+    }
     if (ranges.isEmpty()) return
     val matches = ArrayList<TextPosition>()
     var offset = 0
@@ -40,6 +44,24 @@ private class RegexCollector(val regex: Regex) : PDFTextStripper() {
     textBox(matches)?.let { boxes.add(it) }
   }
 }
+
+
+/**
+ * Text that aborts matching once the deadline passes. The regex engine reads characters
+ * through this, so catastrophic backtracking stops instead of hanging the thread.
+ */
+internal class DeadlineCharSequence(private val text: String, private val budgetMs: Long = 8_000) : CharSequence {
+  private val deadline = System.currentTimeMillis() + budgetMs
+  override val length: Int get() = text.length
+  override fun get(index: Int): Char {
+    if (System.currentTimeMillis() > deadline) throw java.util.concurrent.TimeoutException("regex deadline")
+    return text[index]
+  }
+  override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
+    DeadlineCharSequence(text.substring(startIndex, endIndex), budgetMs)
+}
+
+private fun slowPattern(): Nothing = fail("That pattern is too slow to run safely.")
 
 private fun normalized(text: String) = text.lowercase().replace(Regex("\\s+"), "")
 
@@ -66,6 +88,8 @@ fun redactPhrase(bytes: ByteArray, phrase: String, cacheDir: File): ByteArray {
   }
   val boxes = found.boxes.filterValues { it.isNotEmpty() }.mapKeys { (k, _) -> k.toString() }.mapValues { (_, rects) -> rectsToBoxes(rects) }
   if (boxes.isEmpty()) fail("The phrase was found but its position could not be marked. Try selecting the area manually.")
+  // Note: the redacted pages become images, so re-searching the text layer would only confirm
+  // that they were rasterized. Verifying the pixels needs OCR on the device.
   return redactPdf(bytes, boxes, cacheDir)
 }
 
@@ -113,7 +137,12 @@ fun replaceTextFlat(name: String, bytes: ByteArray, from: String, to: String): B
 
 fun highlightRegex(bytes: ByteArray, pattern: String): ByteArray {
   val regex = runCatching { compilePattern(pattern, RegexOption.IGNORE_CASE) }.getOrNull() ?: fail("That pattern is not valid.")
-  val match = regex.find(extractText(bytes)) ?: fail("That pattern was not found.")
+  val text = DeadlineCharSequence(extractText(bytes))
+  val match = try {
+    regex.find(text)
+  } catch (_: java.util.concurrent.TimeoutException) {
+    slowPattern()
+  } ?: fail("That pattern was not found.")
   return highlightPhrase(bytes, match.value)
 }
 

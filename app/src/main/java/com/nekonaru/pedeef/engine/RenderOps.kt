@@ -223,71 +223,119 @@ fun extractImages(bytes: ByteArray): List<Output> {
  * and that picture becomes the page's only content. Annotation, form and tag trees on those pages are dropped too,
  * since they can hold copies of the redacted text.
  */
+
+/**
+ * Drops resource entries that the page content does not use. importPage shares the resource
+ * dictionary, so an XObject used only by a redacted page would otherwise stay reachable.
+ */
+private fun pruneUnusedResources(page: com.tom_roush.pdfbox.pdmodel.PDPage) {
+  val resources = page.resources ?: return
+  val usedXObjects = HashSet<String>()
+  val usedFonts = HashSet<String>()
+  runCatching {
+    for (stream in page.contentStreams) {
+      val parser = com.tom_roush.pdfbox.pdfparser.PDFStreamParser(stream)
+      parser.parse()
+      var lastNames = ArrayList<com.tom_roush.pdfbox.cos.COSName>()
+      for (token in parser.tokens) {
+        when (token) {
+          is com.tom_roush.pdfbox.cos.COSName -> lastNames.add(token)
+          is com.tom_roush.pdfbox.contentstream.operator.Operator -> {
+            when (token.name) {
+              "Do" -> lastNames.lastOrNull()?.let { usedXObjects.add(it.name) }
+              "Tf" -> lastNames.firstOrNull()?.let { usedFonts.add(it.name) }
+            }
+            lastNames = ArrayList()
+          }
+          else -> lastNames = ArrayList()
+        }
+      }
+    }
+  }.onFailure { return } // unreadable content: keep everything rather than risk losing a resource
+  resources.xObjectNames.toList().filterNot { it.name in usedXObjects }.forEach { resources.cosObject.removeItem(it) }
+  resources.fontNames.toList().filterNot { it.name in usedFonts }.forEach { resources.cosObject.removeItem(it) }
+}
+
 fun redactPdf(bytes: ByteArray, boxes: Map<String, List<Box>>, cacheDir: File): ByteArray {
   if (boxes.isEmpty()) fail("Drag across at least one area to black it out.")
   return withTempPdf(bytes, cacheDir, "redact") { tmp ->
-    PDDocument.load(tmp).use { doc ->
-      val redacted = mutableSetOf<Int>()
-      val pfd = android.os.ParcelFileDescriptor.open(tmp, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
-      pfd.use { fd ->
-        PdfRenderer(fd).use { r ->
-          for ((key, list) in boxes) {
-            val i = key.toIntOrNull() ?: continue
-            if (list.isEmpty() || i !in 0 until r.pageCount) continue
-            r.openPage(i).use { p ->
-              val bw = minOf(p.width * 3, 3000) // ~216 dpi: enough to paint out text
-              // Cap the longest side: extreme page geometry must not ask for a gigapixel bitmap.
-              val bh = minOf((p.height * bw.toFloat() / p.width).toInt().coerceAtLeast(1), 3200)
-              val bitmap = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
-              bitmap.eraseColor(Color.WHITE)
-              p.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-              val canvas = Canvas(bitmap)
-              val black = Paint().apply { color = Color.BLACK; style = Paint.Style.FILL }
-              for (b in list) {
-                // A couple of points of padding: advance metrics can leave overhanging
-                // ink (italics, scripts) or antialiased edges outside the exact box.
-                val padX = 2f / maxOf(1f, p.width.toFloat()) * bw
-                val padY = 2f / maxOf(1f, p.height.toFloat()) * bh
-                val x = b[0] * bw - padX
-                val y = b[1] * bh - padY
-                canvas.drawRect(x, y, x + b[2] * bw + 2 * padX, y + b[3] * bh + 2 * padY, black)
+    PDDocument.load(tmp).use { src ->
+      // A fresh document: nothing from the original catalog, page tree or inherited resources
+      // can keep redacted content reachable in the saved file.
+      PDDocument().use { out ->
+        val pfd = android.os.ParcelFileDescriptor.open(tmp, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+        pfd.use { fd ->
+          PdfRenderer(fd).use { r ->
+            // Pages that will be replaced, known up front so kept pages can be prepared.
+            val targets = boxes.mapNotNull { (key, list) ->
+              val i = key.toIntOrNull() ?: return@mapNotNull null
+              if (list.isEmpty() || i !in 0 until r.pageCount) null else i to list
+            }.toMap().toSortedMap()
+            val redacted = targets.keys
+
+
+            for (i in 0 until src.numberOfPages) {
+              val list = targets[i]
+              if (list == null) {
+                // Kept page: import it so inherited resources are materialized on the page.
+                out.adopt(src.getPage(i))
+                // importPage is a shallow copy: annotations keep back-pointers (/P, /Parent,
+                // /Popup) that would drag the original page tree, and with it redacted content,
+                // into the saved file. Strip them.
+                val imported = out.getPage(out.numberOfPages - 1)
+                for (key in listOf("B", "AF", "PieceInfo", "Metadata", "Thumb", "AA", "VP", "StructParents", "Tabs")) {
+                  imported.cosObject.removeItem(COSName.getPDFName(key))
+                }
+                pruneUnusedResources(imported)
+                imported.annotations?.toList().orEmpty().forEach { a ->
+                  for (key in listOf("P", "Parent", "Popup", "IRT", "Dest", "B", "AF", "Metadata", "PieceInfo", "Thumb", "AA", "VP", "FS")) {
+                    a.cosObject.removeItem(COSName.getPDFName(key))
+                  }
+                  // Script-bearing actions go with the annotations; URI and GoTo links stay.
+                  val action = a.cosObject.getDictionaryObject(COSName.A) as? com.tom_roush.pdfbox.cos.COSDictionary
+                  val kind = action?.getNameAsString(COSName.S)
+                  if (kind in setOf("JavaScript", "Launch", "SubmitForm", "ImportData", "GoToR", "GoTo")) {
+                    a.cosObject.removeItem(COSName.A)
+                  }
+                }
+                continue
               }
-              bitmap.setHasAlpha(false) // no soft mask in the PDF
-              val img = JPEGFactory.createFromImage(doc, bitmap, 0.9f)
-              bitmap.recycle()
-              val page = doc.getPage(i)
-              for (name in listOf("Annots", "Thumb", "PieceInfo", "Metadata", "StructParents", "B", "AA", "AF", "Tabs", "ArtBox", "BleedBox", "TrimBox", "UserUnit", "Group", "VP", "SeparationInfo", "ID", "PZ")) {
-                page.cosObject.removeItem(COSName.getPDFName(name))
+              r.openPage(i).use { p ->
+                val bw = minOf(p.width * 3, 3000) // ~216 dpi: enough to paint out text
+                // Cap the longest side: extreme page geometry must not ask for a gigapixel bitmap.
+                val bh = minOf((p.height * bw.toFloat() / p.width).toInt().coerceAtLeast(1), 3200)
+                val bitmap = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+                bitmap.eraseColor(Color.WHITE)
+                p.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                val canvas = Canvas(bitmap)
+                val black = Paint().apply { color = Color.BLACK; style = Paint.Style.FILL }
+                for (b in list) {
+                  // A couple of points of padding: advance metrics can leave overhanging
+                  // ink (italics, scripts) or antialiased edges outside the exact box.
+                  val padX = 2f / maxOf(1f, p.width.toFloat()) * bw
+                  val padY = 2f / maxOf(1f, p.height.toFloat()) * bh
+                  val x = b[0] * bw - padX
+                  val y = b[1] * bh - padY
+                  canvas.drawRect(x, y, x + b[2] * bw + 2 * padX, y + b[3] * bh + 2 * padY, black)
+                }
+                bitmap.setHasAlpha(false) // no soft mask in the PDF
+                // The image belongs to the new document, not the source.
+                val img = JPEGFactory.createFromImage(out, bitmap, 0.9f)
+                bitmap.recycle()
+                val page = com.tom_roush.pdfbox.pdmodel.PDPage(
+                  com.tom_roush.pdfbox.pdmodel.common.PDRectangle(p.width.toFloat(), p.height.toFloat()),
+                ).also { out.addPage(it) }
+                PDPageContentStream(out, page, PDPageContentStream.AppendMode.OVERWRITE, true).use {
+                  it.drawImage(img, 0f, 0f, p.width.toFloat(), p.height.toFloat())
+                }
               }
-              val box = PDRectangle(p.width.toFloat(), p.height.toFloat()) // the picture is already the visible area
-              page.mediaBox = box
-              page.cropBox = box
-              page.rotation = 0
-              page.resources = com.tom_roush.pdfbox.pdmodel.PDResources()
-              PDPageContentStream(doc, page, PDPageContentStream.AppendMode.OVERWRITE, true).use { it.drawImage(img, 0f, 0f, p.width.toFloat(), p.height.toFloat()) }
-              redacted += i
             }
           }
         }
+        // No document information or XMP: both can repeat what was redacted.
+        out.documentInformation = com.tom_roush.pdfbox.pdmodel.PDDocumentInformation()
+        out.bytes()
       }
-      if (redacted.isNotEmpty()) {
-        val catalog = doc.documentCatalog.cosObject
-        // The document's title, author, subject, keywords, bookmarks and embedded files (and the XMP copy) can
-        // repeat what was redacted.
-        // Additional document-level carriers of arbitrary strings. PageLabels, Dests and AF are not text by shape
-        // but can mirror content the user redacted; drop them to be safe.
-        listOf("AcroForm", "StructTreeRoot", "MarkInfo", "Metadata", "Outlines", "Names", "PageLabels", "Dests", "AF", "Collection", "AA", "OpenAction", "PieceInfo").forEach { catalog.removeItem(COSName.getPDFName(it)) }
-        doc.documentInformation = com.tom_roush.pdfbox.pdmodel.PDDocumentInformation()
-        // Annotations elsewhere can still point at the removed ones, which would keep them in the file.
-        for ((i, page) in doc.pages.withIndex()) {
-          if (i in redacted) continue
-          for (annot in page.annotations) {
-            annot.cosObject.removeItem(COSName.getPDFName("Parent"))
-            annot.cosObject.removeItem(COSName.getPDFName("IRT"))
-          }
-        }
-      }
-      ByteArrayOutputStream().use { out -> doc.save(out); out.toByteArray() }
     }
   }
 }

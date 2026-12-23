@@ -64,7 +64,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
         scope.launch {
           val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { AppLock.verify(context, pin) }
           checking = false
-          if (ok) onUnlocked() else error = s.pinWrong
+          if (ok) onUnlocked() else error = if (AppLock.lockedOut(context)) s.pinLocked else s.pinWrong
         }
       },
       modifier = Modifier.fillMaxWidth().padding(top = 16.dp),

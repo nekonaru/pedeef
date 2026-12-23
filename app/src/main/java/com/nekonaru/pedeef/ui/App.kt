@@ -95,6 +95,22 @@ object ViewerPayload {
   }
 }
 
+/** A message from the entry point (for example a file that could not be read), shown once. */
+object LaunchMessage {
+  private val queue = ArrayDeque<String>()
+  var version by androidx.compose.runtime.mutableIntStateOf(0)
+    private set
+
+  @Synchronized
+  fun post(message: String) {
+    queue.addLast(message)
+    version++
+  }
+
+  @Synchronized
+  fun consume(): String? = if (queue.isEmpty()) null else queue.removeFirst()
+}
+
 /** A document handed from the viewer to a tool, consumed once by the tool screen. */
 object ToolInput {
   var bytes: ByteArray? = null
@@ -201,10 +217,10 @@ fun App() {
     if (!settings.appLockEnabled) lockState.unlocked = true
   }
   androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
-    if (settings.appLockEnabled) lockState.lastStop = System.currentTimeMillis()
+    if (settings.appLockEnabled) lockState.lastStop = android.os.SystemClock.elapsedRealtime()
   }
   androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
-    if (settings.appLockEnabled && lockState.lastStop > 0 && System.currentTimeMillis() - lockState.lastStop >= settings.appLockTimeoutMin * 60_000L) {
+    if (settings.appLockEnabled && lockState.lastStop > 0 && android.os.SystemClock.elapsedRealtime() - lockState.lastStop >= settings.appLockTimeoutMin * 60_000L) {
       lockState.unlocked = false
     }
     lockState.lastStop = 0L
@@ -245,6 +261,10 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
   val scope = rememberCoroutineScope()
   val showMessage: (String) -> Unit = { message ->
     scope.launch { snackbarHostState.currentSnackbarData?.dismiss(); snackbarHostState.showSnackbar(message) }
+  }
+  // A message from the entry point (for example an unreadable shared file) is shown once.
+  LaunchedEffect(com.nekonaru.pedeef.ui.LaunchMessage.version) {
+    com.nekonaru.pedeef.ui.LaunchMessage.consume()?.let { showMessage(it) }
   }
   val showAction: (String, String, () -> Unit) -> Unit = { message, label, action ->
     scope.launch {
