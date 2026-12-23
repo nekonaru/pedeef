@@ -47,6 +47,7 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.nekonaru.pedeef.data.FilesStore
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
+import com.nekonaru.pedeef.ui.kit.Btn
 import com.nekonaru.pedeef.ui.kit.PedeefTopBar
 import com.nekonaru.pedeef.engine.imagesToPdf
 import com.nekonaru.pedeef.engine.merge
@@ -252,7 +253,7 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
       if (savedName != null && savedBytes != null) {
         Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
           androidx.compose.material3.Surface(
-            shape = androidx.compose.foundation.shape.CircleShape,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.primaryContainer,
             modifier = Modifier.size(72.dp),
           ) {
@@ -266,7 +267,11 @@ fun ScannerScreen(onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit)
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
           }
           Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 20.dp)) {
-            Button(onClick = { onOpenViewer(savedBytes!!, savedName!!) }) { Text(s.open) }
+            Btn(
+              text = s.open,
+              onClick = { onOpenViewer(savedBytes!!, savedName!!) },
+              modifier = Modifier.weight(1f),
+            )
             androidx.compose.material3.TextButton(onClick = onBack) { Text(s.done) }
           }
         }

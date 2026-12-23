@@ -1,16 +1,22 @@
 package com.nekonaru.pedeef.ui.batch
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
@@ -46,9 +52,12 @@ import com.nekonaru.pedeef.engine.Named
 import com.nekonaru.pedeef.engine.fail
 import com.nekonaru.pedeef.engine.readCapped
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
+import com.nekonaru.pedeef.ui.kit.Btn
 import com.nekonaru.pedeef.ui.kit.LocalSnackbar
+import com.nekonaru.pedeef.ui.kit.PaperCard
 import com.nekonaru.pedeef.ui.kit.PedeefTopBar
 import com.nekonaru.pedeef.tools.toolById
+import com.nekonaru.pedeef.ui.theme.Dimens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -144,10 +153,11 @@ fun BatchScreen(onBack: () -> Unit) {
           }
         }
       }
-      Button(
+      Btn(
+        text = s.batchRun,
         onClick = {
-          val preset = selected ?: return@Button
-          if (running) return@Button
+          val preset = selected ?: return@Btn
+          if (running) return@Btn
           cancelled = false
           csvRows = emptyList()
           val start = if (resumeRequested && batchState.index > 1) batchState.index else 1
@@ -194,20 +204,50 @@ fun BatchScreen(onBack: () -> Unit) {
             }
           }
         },
-        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-        enabled = selected != null && !running,
-      ) { Text(s.batchRun) }
-      if (running) {
-        LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 16.dp))
-        Button(onClick = { cancelled = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(s.stopBatch) }
+        modifier = Modifier.fillMaxWidth().padding(top = Dimens.Lg),
+        enabled = selected != null,
+        busy = running,
+      )
+      AnimatedVisibility(
+        visible = running,
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut(),
+      ) {
+        PaperCard(modifier = Modifier.fillMaxWidth().padding(top = Dimens.Md)) {
+          Column(Modifier.padding(Dimens.Lg)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text(s.batchProgress, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+              Text("${batchState.index}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = Dimens.Sm))
+            if (progress.isNotEmpty()) {
+              Text(
+                progress,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = Dimens.Sm),
+              )
+            }
+            Button(onClick = { cancelled = true }, modifier = Modifier.fillMaxWidth().padding(top = Dimens.Md)) { Text(s.stopBatch) }
+          }
+        }
       }
-      if (progress.isNotEmpty()) Text(progress, Modifier.padding(top = 12.dp))
-      AnimatedVisibility(visible = done) {
-        Column {
-          Text(s.batchDone, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-          if (csvRows.isNotEmpty()) {
-            Text(s.batchReportCsv, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
-            csvRows.take(20).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+      if (!running && progress.isNotEmpty()) Text(progress, Modifier.padding(top = 12.dp))
+      AnimatedVisibility(visible = done, enter = expandVertically() + fadeIn()) {
+        PaperCard(modifier = Modifier.fillMaxWidth().padding(top = Dimens.Md)) {
+          Column(Modifier.padding(Dimens.Lg)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+              Text(s.batchDone, Modifier.padding(start = Dimens.Sm), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+            }
+            if (csvRows.isNotEmpty()) {
+              Text(s.batchReportCsv, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = Dimens.Md))
+              Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+                csvRows.take(20).forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+              }
+            }
           }
         }
       }
