@@ -2,6 +2,22 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v25.0.1
+
+Hotfix redaksi dan cetak, dari audit Desember.
+
+> [!IMPORTANT]
+> Redaksi yang dibuat dengan Redaksi Frasa, Redaksi Pola, Redaksi Email, atau Redaksi Nomor Telepon di versi sebelumnya mungkin belum menutup teksnya. Buka file aslinya dan redaksi ulang dengan versi ini.
+
+### Perbaikan Bug
+
+- **Kotak redaksi:** kotak kini menutup huruf di atas baseline, bukan dimulai dari baseline. Sorotan pencarian viewer, sorot frasa, garis bawah, dan coret memakai kotak yang sama.
+- **Frasa lintas kata:** frasa yang terpecah ke beberapa kata atau baris dicocokkan per baris utuh, bukan per potongan kata.
+- **Tanpa redaksi parsial diam-diam:** jika halaman yang cocok tidak bisa ditandai, alat berhenti dengan nomor halamannya, bukan melapor sukses.
+- **Padding redaksi:** kotak diberi padding dua poin, jadi tepi miring atau antialiasing tidak bisa menyembul.
+- **Cetak:** file sementara tidak lagi dihapus setelah penulisan pertama, jadi mengubah rentang halaman atau ukuran kertas lalu mencetak ulang tetap berhasil. File tetap dihapus saat pekerjaan cetak selesai, dan bila pekerjaan gagal dimulai.
+- **Cache startup**: pembersihan file sementara berjalan sekali per proses di scope seumur aplikasi, jadi rotasi tidak bisa membatalkannya atau menghapus sesi render yang sedang dipakai.
+
 ## v25.0.0
 
 Mikro-gerak: antarmuka merespons dengan gerakan kecil yang punya tujuan.

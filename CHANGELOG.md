@@ -2,6 +2,22 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v25.0.1
+
+Hotfix for redaction and printing, from the December audit.
+
+> [!IMPORTANT]
+> Redactions made with Redact Phrase, Redact Pattern, Redact Emails or Redact Phones in an earlier version may not have covered the text. Open the original file and redact it again with this version.
+
+### Bug Fixes
+
+- **Redaction boxes:** the box now covers the letters above the baseline instead of starting at it. Viewer search highlights, phrase highlighting, underline and strike use the same corrected box.
+- **Phrases across words:** a phrase split over several words or lines is matched over the whole line, not one word chunk at a time.
+- **No silent partial redaction:** if a matched page cannot be marked, the tool stops with the page numbers instead of reporting success.
+- **Redaction padding:** boxes are padded by two points, so italic or antialiased edges cannot peek out.
+- **Printing:** the temporary file is no longer deleted after the first write, so changing the page range or paper size and printing again works. It is still removed when the print job finishes, and if the job cannot be started.
+- **Startup cache:** the temporary-file sweep runs once per process on an app-lifetime scope, so a rotation can no longer cancel it or delete a render session in use.
+
 ## v25.0.0
 
 Micro-motion: the interface answers with small, purposeful movement.
