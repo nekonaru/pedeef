@@ -86,6 +86,7 @@ import com.nekonaru.pedeef.ui.kit.PedeefTopBar
 import com.nekonaru.pedeef.ui.kit.Spinner
 import com.nekonaru.pedeef.ui.kit.fmtSize
 import com.nekonaru.pedeef.ui.theme.Dimens
+import com.nekonaru.pedeef.ui.theme.toolIcon
 import com.nekonaru.pedeef.tools.SECTIONS
 import com.nekonaru.pedeef.tools.defaults
 import com.nekonaru.pedeef.tools.str
@@ -103,7 +104,13 @@ class PickedFile(val name: String, val bytes: ByteArray)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, String) -> Unit) {
+fun ToolScreen(
+  toolId: String,
+  onBack: () -> Unit,
+  onOpenViewer: (ByteArray, String) -> Unit,
+  sharedTransitionScope: androidx.compose.animation.SharedTransitionScope? = null,
+  animatedVisibilityScope: androidx.compose.animation.AnimatedVisibilityScope? = null,
+) {
   val s = LocalPedeefStrings.current
   val indonesian = s === Id
   val context = LocalContext.current
@@ -389,12 +396,46 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
     }.distinct()
   }
 
+  // The icon travels from its Home card into this header; without the scopes it just sits there.
+  val sharedIconModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+    with(sharedTransitionScope) {
+      Modifier.sharedElement(
+        sharedContentState = rememberSharedContentState(key = "tool-${tool.id}"),
+        animatedVisibilityScope = animatedVisibilityScope,
+      )
+    }
+  } else Modifier
+
   Scaffold(
     topBar = {
       PedeefTopBar(
         title = tool.title(indonesian),
-        subtitle = SECTIONS.getOrNull(tool.section)?.let { if (indonesian) it.second.second else it.second.first },
         onBack = onBack,
+        titleContent = {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+              Modifier
+                .then(sharedIconModifier)
+                .size(34.dp)
+                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)),
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(toolIcon(tool.id), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(18.dp))
+            }
+            Column(Modifier.padding(start = 10.dp)) {
+              Text(tool.title(indonesian), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              SECTIONS.getOrNull(tool.section)?.let { sec ->
+                Text(
+                  if (indonesian) sec.second.second else sec.second.first,
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+            }
+          }
+        },
       )
     },
     bottomBar = {

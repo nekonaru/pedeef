@@ -12,6 +12,7 @@ A fresh face for Pedeef: a warm paper desk, one terracotta accent, and motion th
 - **Paper identity:** the folded page corner now appears in the scan card, empty states, onboarding, the lock screen stamp and the home screen widget.
 - **Home masthead:** brand, greeting, search, scan, quick actions, continue reading, recent files and the tool grid share one clearer hierarchy.
 - **New onboarding and lock screen:** parallax pages with animated dots, and a lock screen that shakes on a wrong PIN.
+- **Hero transition:** a tool icon travels from its Home card into the tool screen header.
 
 ### Improvements
 
@@ -20,6 +21,7 @@ A fresh face for Pedeef: a warm paper desk, one terracotta accent, and motion th
 - **Motion:** press feedback is a spring scale on the transform layer, tab changes settle in place, and every duration still follows the system animation setting.
 - **Tool screen:** the wizard steps became a connected paper trail, and the primary action sits on a quiet bar.
 - **Files screen:** secondary actions moved into one overflow menu, so the top bar is no longer a wall of icons.
+- **Viewer:** a floating page counter with a progress line opens the thumbnails, and the search field matches the rest of the app.
 - **Accessibility:** the new palette passes WCAG AA contrast in light and dark, and touch targets stay at 48 dp.
 
 ### Install / Update
