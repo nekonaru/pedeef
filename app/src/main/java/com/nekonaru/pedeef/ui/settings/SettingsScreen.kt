@@ -6,6 +6,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
@@ -81,9 +85,12 @@ import com.nekonaru.pedeef.ui.kit.Group
 import com.nekonaru.pedeef.ui.kit.GroupLabel
 import com.nekonaru.pedeef.ui.kit.ListRow
 import com.nekonaru.pedeef.ui.kit.PedeefTopBar
+import com.nekonaru.pedeef.ui.kit.pressScale
+import com.nekonaru.pedeef.ui.kit.rememberPressSource
 import com.nekonaru.pedeef.ui.kit.fmtSize
 import com.nekonaru.pedeef.ui.theme.CaveatBrand
 import com.nekonaru.pedeef.ui.theme.Dimens
+import com.nekonaru.pedeef.ui.theme.Motion
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -818,20 +825,41 @@ private fun SchemeCard(color: Int, name: String, selected: Boolean, modifier: Mo
   // A small preview of the app in that scheme, better than a bare dot.
   val accent = androidx.compose.ui.graphics.Color(color)
   val container = accent.copy(alpha = 0.18f)
+  val source = rememberPressSource()
+  // Selection is answered by ink: the outline darkens, the card lifts and the check pops in.
+  val border by animateColorAsState(if (selected) accent else MaterialTheme.colorScheme.outlineVariant, label = "schemeBorder")
+  val mark by animateFloatAsState(if (selected) 1f else 0f, Motion.select(), label = "schemeMark")
+  val lift by animateFloatAsState(if (selected) 1.03f else 1f, Motion.select(), label = "schemeLift")
   Column(horizontalAlignment = Alignment.CenterHorizontally) {
     Surface(
       onClick = onClick,
-      shape = RoundedCornerShape(12.dp),
+      shape = RoundedCornerShape(14.dp),
       tonalElevation = 1.dp,
-      border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, accent) else null,
-      modifier = modifier.height(60.dp),
+      border = BorderStroke(if (selected) 2.dp else 1.dp, border),
+      interactionSource = source,
+      modifier = modifier.height(60.dp).pressScale(source, 0.97f).graphicsLayer { scaleX = lift; scaleY = lift },
     ) {
-      Column(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))) {
-        Box(Modifier.fillMaxWidth().height(14.dp).background(accent))
-        Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          Box(Modifier.fillMaxWidth(0.8f).height(5.dp).background(container, RoundedCornerShape(3.dp)))
-          Box(Modifier.fillMaxWidth(0.55f).height(5.dp).background(container, RoundedCornerShape(3.dp)))
-          Box(Modifier.fillMaxWidth(0.7f).height(5.dp).background(accent.copy(alpha = 0.4f), RoundedCornerShape(3.dp)))
+      Box {
+        Column(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))) {
+          Box(Modifier.fillMaxWidth().height(14.dp).background(accent))
+          Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.fillMaxWidth(0.8f).height(5.dp).background(container, RoundedCornerShape(3.dp)))
+            Box(Modifier.fillMaxWidth(0.55f).height(5.dp).background(container, RoundedCornerShape(3.dp)))
+            Box(Modifier.fillMaxWidth(0.7f).height(5.dp).background(accent.copy(alpha = 0.4f), RoundedCornerShape(3.dp)))
+          }
+        }
+        if (mark > 0.01f) {
+          Box(
+            Modifier
+              .align(Alignment.TopEnd)
+              .padding(4.dp)
+              .size(15.dp)
+              .graphicsLayer { scaleX = mark; scaleY = mark }
+              .background(accent, CircleShape),
+            contentAlignment = Alignment.Center,
+          ) {
+            Icon(Icons.Default.Check, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(10.dp))
+          }
         }
       }
     }
