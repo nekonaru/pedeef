@@ -244,9 +244,13 @@ fun redactPdf(bytes: ByteArray, boxes: Map<String, List<Box>>, cacheDir: File): 
               val canvas = Canvas(bitmap)
               val black = Paint().apply { color = Color.BLACK; style = Paint.Style.FILL }
               for (b in list) {
-                val x = b[0] * bw
-                val y = b[1] * bh
-                canvas.drawRect(x, y, x + b[2] * bw, y + b[3] * bh, black)
+                // A couple of points of padding: advance metrics can leave overhanging
+                // ink (italics, scripts) or antialiased edges outside the exact box.
+                val padX = 2f / maxOf(1f, p.width.toFloat()) * bw
+                val padY = 2f / maxOf(1f, p.height.toFloat()) * bh
+                val x = b[0] * bw - padX
+                val y = b[1] * bh - padY
+                canvas.drawRect(x, y, x + b[2] * bw + 2 * padX, y + b[3] * bh + 2 * padY, black)
               }
               bitmap.setHasAlpha(false) // no soft mask in the PDF
               val img = JPEGFactory.createFromImage(doc, bitmap, 0.9f)

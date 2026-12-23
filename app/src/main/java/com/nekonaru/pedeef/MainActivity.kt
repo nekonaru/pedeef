@@ -21,6 +21,10 @@ import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 class MainActivity : ComponentActivity() {
   private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
+  companion object {
+    private var cacheSwept = false
+  }
+
   override fun onDestroy() {
     scope.cancel()
     super.onDestroy()
@@ -32,7 +36,11 @@ class MainActivity : ComponentActivity() {
     ToolContext.cacheDir = cacheDir
     ToolContext.filesDir = filesDir
     // Clear temp files left by a kill and files older than the auto cleanup window.
-    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+    // Once per process: a rotation must not delete a render session or a share in progress.
+    if (!cacheSwept) {
+      cacheSwept = true
+      // App scope: a rotation must not cancel the sweep halfway.
+      com.nekonaru.pedeef.ui.kit.AppScope.launch {
       val cutoff = System.currentTimeMillis() - Settings.load(applicationContext).autoCleanupDays * 86_400_000L
       cacheDir.listFiles()?.filter { it.isFile && it.lastModified() < cutoff }?.forEach { runCatching { it.delete() } }
       cacheDir.listFiles()?.forEach { f ->
@@ -40,6 +48,7 @@ class MainActivity : ComponentActivity() {
         // leave a plaintext copy behind after a kill.
         if (f.isFile && (f.name.endsWith(".pdf", true) || listOf("ocr-", "redact-", "export-", "viewer-", "page-", "pagetext-", "search-", "searchhl-", "sizes-", "thread", "share-", "incoming-", "print-", "blank-", "dup-", "filter-", "trim-", "lint-", "report-", "compare-").any { f.name.startsWith(it) })) f.delete()
         if (f.isDirectory && f.name == "share") f.deleteRecursively()
+      }
       }
     }
     FilesStore.root(applicationContext) // make sure the tree exists before any screen reads it
