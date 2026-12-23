@@ -1,7 +1,10 @@
 package com.nekonaru.pedeef.ui.tool
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -51,6 +55,8 @@ import com.nekonaru.pedeef.data.Workflow
 import com.nekonaru.pedeef.data.Workflows
 import com.nekonaru.pedeef.ui.kit.LocalSnackbar
 import com.nekonaru.pedeef.ui.kit.Options
+import com.nekonaru.pedeef.ui.kit.PaperCard
+import com.nekonaru.pedeef.ui.theme.Dimens
 import kotlinx.serialization.json.decodeFromJsonElement
 
 @Composable
@@ -79,51 +85,82 @@ fun WorkflowEditor(opts: Opts, onChange: (Opts) -> Unit) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
+    var expandedStep by remember { mutableStateOf<String?>(null) }
     steps.forEachIndexed { i, step ->
       val tool = com.nekonaru.pedeef.tools.toolById(step.op) ?: return@forEachIndexed
-      Surface(shape = RoundedCornerShape(14.dp), tonalElevation = 1.dp) {
-        Column(Modifier.fillMaxWidth().padding(10.dp)) {
+      val expanded = expandedStep == step.id
+      val conditionLabel = when (step.condition) {
+        "if-size-below" -> s.ifSizeBelow
+        "if-page-count-above" -> s.ifPageAbove
+        else -> s.always
+      }
+      PaperCard(modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.Sm)) {
+        Column(Modifier.fillMaxWidth().padding(Dimens.Sm)) {
           Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${i + 1}.", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 8.dp))
-            Text(tool.title(indonesian), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1)
-            IconButton(onClick = { if (i > 0) apply(steps.swap(i, i - 1)) }, enabled = i > 0) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = s.moveUp) }
-            IconButton(onClick = { if (i < steps.size - 1) apply(steps.swap(i, i + 1)) }, enabled = i < steps.size - 1) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = s.moveDown) }
-            IconButton(onClick = { apply(steps.filterIndexed { j, _ -> j != i }) }) { Icon(Icons.Default.Close, contentDescription = s.delete) }
-          }
-          if (tool.opts.isNotEmpty()) {
-            Spacer8()
-            Options(tool.opts, step.opts, indonesian, onChange = { newOpts ->
-              apply(steps.mapIndexed { j, st -> if (j == i) st.copy(opts = newOpts) else st })
-            })
-          }
-          Spacer8()
-          Text(s.condition, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-          Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // No "if empty": the engine already skips empty input, so the option did nothing.
-            listOf("always" to s.always, "if-size-below" to s.ifSizeBelow, "if-page-count-above" to s.ifPageAbove).forEach { (key, label) ->
-              FilterChip(selected = step.condition == key, onClick = {
-                apply(steps.mapIndexed { j, st -> if (j == i) st.copy(condition = key) else st })
-              }, label = { Text(label) })
+            Box(
+              Modifier.size(26.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text("${i + 1}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
+            Column(Modifier.weight(1f).padding(horizontal = Dimens.Sm)) {
+              Text(tool.title(indonesian), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+              Text(
+                "$conditionLabel  -  x${step.repeat}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+              )
+            }
+            IconButton(onClick = { expandedStep = if (expanded) null else step.id }) {
+              Icon(
+                if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = if (expanded) s.hideThumbs else s.more,
+                modifier = Modifier.size(18.dp),
+              )
+            }
+            IconButton(onClick = { if (i > 0) apply(steps.swap(i, i - 1)) }, enabled = i > 0) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = s.moveUp, modifier = Modifier.size(18.dp)) }
+            IconButton(onClick = { if (i < steps.size - 1) apply(steps.swap(i, i + 1)) }, enabled = i < steps.size - 1) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = s.moveDown, modifier = Modifier.size(18.dp)) }
+            IconButton(onClick = { apply(steps.filterIndexed { j, _ -> j != i }) }) { Icon(Icons.Default.Close, contentDescription = s.delete, modifier = Modifier.size(18.dp)) }
           }
-          if (step.condition == "if-size-below" || step.condition == "if-page-count-above") {
-            OutlinedTextField(
-              value = step.opts.str("conditionValue"),
-              onValueChange = { raw ->
-                val next = JsonObject(step.opts + ("conditionValue" to kotlinx.serialization.json.JsonPrimitive(raw.filter { it.isDigit() }.take(9))))
-                apply(steps.mapIndexed { j, st -> if (j == i) st.copy(opts = next) else st })
-              },
-              label = { Text(s.conditionValue) },
-              singleLine = true,
-              modifier = Modifier.fillMaxWidth(),
-            )
-          }
-          Text(s.repeatTimes, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-          Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            (1..10).forEach { count ->
-              FilterChip(selected = step.repeat == count, onClick = {
-                apply(steps.mapIndexed { j, st -> if (j == i) st.copy(repeat = count) else st })
-              }, label = { Text("$count") })
+          AnimatedVisibility(visible = expanded) {
+            Column(Modifier.padding(top = Dimens.Sm)) {
+              if (tool.opts.isNotEmpty()) {
+                Options(tool.opts, step.opts, indonesian, onChange = { newOpts ->
+                  apply(steps.mapIndexed { j, st -> if (j == i) st.copy(opts = newOpts) else st })
+                })
+                Spacer8()
+              }
+              Text(s.condition, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // No "if empty": the engine already skips empty input, so the option did nothing.
+                listOf("always" to s.always, "if-size-below" to s.ifSizeBelow, "if-page-count-above" to s.ifPageAbove).forEach { (key, label) ->
+                  FilterChip(selected = step.condition == key, onClick = {
+                    apply(steps.mapIndexed { j, st -> if (j == i) st.copy(condition = key) else st })
+                  }, label = { Text(label) })
+                }
+              }
+              if (step.condition == "if-size-below" || step.condition == "if-page-count-above") {
+                OutlinedTextField(
+                  value = step.opts.str("conditionValue"),
+                  onValueChange = { raw ->
+                    val next = JsonObject(step.opts + ("conditionValue" to kotlinx.serialization.json.JsonPrimitive(raw.filter { it.isDigit() }.take(9))))
+                    apply(steps.mapIndexed { j, st -> if (j == i) st.copy(opts = next) else st })
+                  },
+                  label = { Text(s.conditionValue) },
+                  singleLine = true,
+                  shape = RoundedCornerShape(Dimens.ControlRadius),
+                  modifier = Modifier.fillMaxWidth(),
+                )
+              }
+              Text(s.repeatTimes, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+              Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (1..10).forEach { count ->
+                  FilterChip(selected = step.repeat == count, onClick = {
+                    apply(steps.mapIndexed { j, st -> if (j == i) st.copy(repeat = count) else st })
+                  }, label = { Text("$count") })
+                }
+              }
             }
           }
         }

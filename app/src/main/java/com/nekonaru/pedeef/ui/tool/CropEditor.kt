@@ -38,6 +38,7 @@ import com.nekonaru.pedeef.tools.Opts
 import com.nekonaru.pedeef.tools.put
 import com.nekonaru.pedeef.tools.str
 
+import com.nekonaru.pedeef.ui.kit.PageStrip
 import com.nekonaru.pedeef.ui.kit.rememberPdfSession
 import com.nekonaru.pedeef.ui.kit.rememberSessionPageSizes
 import com.nekonaru.pedeef.ui.kit.rememberSessionPageImage
@@ -74,19 +75,12 @@ fun CropEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opts) -
   val indonesian = s === com.nekonaru.pedeef.i18n.Id
 
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-      items(count) { i ->
-        val has = boxes[i.toString()] != null
-        Surface(
-          onClick = { page = i; dragStart = null; dragEnd = null },
-          shape = RoundedCornerShape(10.dp),
-          tonalElevation = if (i == page) 4.dp else 1.dp,
-          color = if (i == page) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        ) {
-          Text("${i + 1}${if (has) " *" else ""}", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
-        }
-      }
-    }
+    PageStrip(
+      count = count,
+      current = page,
+      marked = { i -> boxes[i.toString()] != null },
+      onSelect = { page = it; dragStart = null; dragEnd = null },
+    )
     Text(
       if (indonesian) "Seret untuk memilih area yang tetap ada di setiap halaman." else "Drag to choose the area to keep. Add the same crop to every page with one tap.",
       style = MaterialTheme.typography.bodyMedium,

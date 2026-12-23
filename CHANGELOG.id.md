@@ -25,6 +25,9 @@ Wajah baru Pedeef: meja kertas yang hangat, satu aksen terakota, dan gerak yang 
 - **Atur Halaman:** ketuk halaman untuk memilihnya, lalu geser, putar, hapus, atau pulihkan dari satu action bar. Tile beranimasi saat urutannya berubah, dan empat tombol yang berdesakan per tile sudah hilang.
 - **Batch:** progres langsung di kartu kertas dengan aksi berhenti, dan laporan hasil di kartunya sendiri.
 - **Bandingkan:** tiap kolom diberi label nama filenya.
+- **Isi & TTD:** tombol aksi membungkus alih-alih meluber di layar sempit, tiap item yang ditaruh jadi kartu dengan kontrolnya sendiri, dan kontrol warna hanya muncul untuk teks.
+- **Workflow:** tiap langkah jadi kartu yang bisa dibuka tutup dengan ringkasan kondisi dan jumlah ulangannya.
+- **Strip halaman:** satu pemilih halaman bersama di Crop, Redaksi, dan Isi & TTD, dengan titik untuk halaman yang sudah punya tanda.
 - **Aksesibilitas:** palet baru lolos kontras WCAG AA di terang dan gelap, dan target sentuh tetap 48 dp.
 
 ### Instal / Perbarui

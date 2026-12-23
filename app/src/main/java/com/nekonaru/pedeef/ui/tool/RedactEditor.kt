@@ -38,6 +38,7 @@ import com.nekonaru.pedeef.engine.Box as PdfBox
 import com.nekonaru.pedeef.tools.Opts
 import com.nekonaru.pedeef.tools.put
 
+import com.nekonaru.pedeef.ui.kit.PageStrip
 import com.nekonaru.pedeef.ui.kit.rememberPdfSession
 import com.nekonaru.pedeef.ui.kit.rememberSessionPageSizes
 import com.nekonaru.pedeef.ui.kit.rememberSessionPageImage
@@ -77,19 +78,12 @@ fun RedactEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opts)
   val ratio = sizes[page].let { it.first.toFloat() / it.second.toFloat() }
 
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-      items(count) { i ->
-        val has = boxes[i.toString()].orEmpty().isNotEmpty()
-        Surface(
-          onClick = { page = i; dragStart = null; dragEnd = null },
-          shape = RoundedCornerShape(10.dp),
-          tonalElevation = if (i == page) 4.dp else 1.dp,
-          color = if (i == page) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        ) {
-          Text("${i + 1}${if (has) " *" else ""}", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
-        }
-      }
-    }
+    PageStrip(
+      count = count,
+      current = page,
+      marked = { i -> boxes[i.toString()].orEmpty().isNotEmpty() },
+      onSelect = { page = it; dragStart = null; dragEnd = null },
+    )
     Text(
       if (s === com.nekonaru.pedeef.i18n.Id) "Seret di atas area yang akan dihitamkan. Ketuk kotak hitam untuk menghapusnya." else "Drag across the areas to black out. Tap a black box to remove it.",
       style = MaterialTheme.typography.bodyMedium,
