@@ -313,6 +313,21 @@ fun PedeefTheme(settings: SettingsState, content: @Composable () -> Unit) {
     else -> animationScale
   }
   CompositionLocalProvider(LocalMotionSpec provides MotionSpec(effectiveScale.coerceIn(0f, 2f))) {
+    // Status and navigation bar icons must follow the app's resolved theme, not the OS one:
+    // a forced dark theme on a light phone would otherwise draw dark icons on ink.
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.SideEffect {
+      if (!view.isInEditMode) {
+        val activity = generateSequence(view.context as android.content.Context?) { (it as? android.content.ContextWrapper)?.baseContext }
+          .filterIsInstance<android.app.Activity>()
+          .firstOrNull()
+        if (activity != null) {
+          val controller = androidx.core.view.WindowCompat.getInsetsController(activity.window, view)
+          controller.isAppearanceLightStatusBars = !dark
+          controller.isAppearanceLightNavigationBars = !dark
+        }
+      }
+    }
     val fontScale = when (settings.fontScale) {
       "small" -> 0.9f
       "large" -> 1.15f

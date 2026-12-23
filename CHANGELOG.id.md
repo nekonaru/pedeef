@@ -21,7 +21,7 @@ Wajah baru Pedeef: meja kertas yang hangat, satu aksen terakota, dan gerak yang 
 - **Gerak:** umpan balik tekan berupa skala spring di layer transform, perpindahan tab mengendap di tempat, dan setiap durasi tetap mengikuti pengaturan animasi sistem.
 - **Layar alat:** langkah wizard menjadi jejak kertas bersambung, dan aksi utama duduk di bar yang tenang.
 - **Layar Files:** aksi sekunder dipindah ke satu menu overflow, jadi top bar bukan lagi deretan ikon.
-- **Viewer:** penghitung halaman melayang dengan garis progres membuka thumbnail, dan kolom pencariannya seragam dengan layar lain.
+- **Viewer:** bar halaman di bawah menampilkan progres baca dan membuka thumbnail saat diketuk, dan kolom pencariannya seragam dengan layar lain.
 - **Atur Halaman:** ketuk halaman untuk memilihnya, lalu geser, putar, hapus, atau pulihkan dari satu action bar. Tile beranimasi saat urutannya berubah, dan empat tombol yang berdesakan per tile sudah hilang.
 - **Batch:** progres langsung di kartu kertas dengan aksi berhenti, dan laporan hasil di kartunya sendiri.
 - **Bandingkan:** tiap kolom diberi label nama filenya.
@@ -30,6 +30,8 @@ Wajah baru Pedeef: meja kertas yang hangat, satu aksen terakota, dan gerak yang 
 - **Strip halaman:** satu pemilih halaman bersama di Crop, Redaksi, dan Isi & TTD, dengan titik untuk halaman yang sudah punya tanda.
 - **Scan:** form pemindaian jadi kartu hero plus daftar opsi berkotak, bukan tombol berserakan.
 - **Preview Files:** sheet preview bisa di-scroll, halaman tampil di kartu kertas, dan aksi buka memakai tombol bersama.
+- **Layar lebar:** navigation rail membawa tanda merek dan indikator tonal yang sama dengan dock.
+- **System bar:** ikon status dan navigasi mengikuti tema aplikasi yang dipakai, bukan tema OS.
 - **Aksesibilitas:** palet baru lolos kontras WCAG AA di terang dan gelap, dan target sentuh tetap 48 dp.
 
 ### Instal / Perbarui

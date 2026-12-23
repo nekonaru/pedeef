@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -74,6 +75,7 @@ import com.nekonaru.pedeef.ui.kit.LocalSnackbarAction
 import com.nekonaru.pedeef.ui.scan.ScannerScreen
 import com.nekonaru.pedeef.ui.settings.SettingsScreen
 import com.nekonaru.pedeef.ui.tool.ToolScreen
+import com.nekonaru.pedeef.ui.theme.Dimens
 import com.nekonaru.pedeef.ui.theme.LocalMotionSpec
 import com.nekonaru.pedeef.ui.theme.PedeefTheme
 import com.nekonaru.pedeef.ui.viewer.ViewerScreen
@@ -347,13 +349,31 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
       },
     ) { padding ->
       androidx.compose.foundation.layout.Row(Modifier.padding(padding).fillMaxSize()) {
-        if (wide && showBar && settings.onboardingDone) androidx.compose.material3.NavigationRail {
+        if (wide && showBar && settings.onboardingDone) androidx.compose.material3.NavigationRail(
+          containerColor = MaterialTheme.colorScheme.surface,
+          header = {
+            Box(Modifier.padding(top = Dimens.Sm, bottom = Dimens.Lg)) {
+              androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(com.nekonaru.pedeef.R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)),
+              )
+            }
+          },
+        ) {
           destinations.forEach { (target, icon, label) ->
             androidx.compose.material3.NavigationRailItem(
               selected = tab == target,
               onClick = { onTab(target) },
               icon = { Icon(icon, contentDescription = null) },
               label = { Text(label) },
+              colors = androidx.compose.material3.NavigationRailItemDefaults.colors(
+                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                selectedTextColor = MaterialTheme.colorScheme.primary,
+                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+              ),
             )
           }
         }

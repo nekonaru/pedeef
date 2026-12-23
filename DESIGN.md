@@ -97,3 +97,12 @@ New screens should compose these instead of restyling Material defaults by hand.
 - Every icon-only control has a content description.
 - Reduced motion is a first-class path, not an afterthought.
 - Text scaling goes up to 1.15 in Settings on top of the system font scale, so layouts must wrap rather than clip.
+- System bar icon appearance follows the app's resolved theme (`WindowCompat.getInsetsController` in `PedeefTheme`), never the OS theme alone.
+
+## Shell
+
+- Phone: a floating paper dock with three destinations, an animated tonal pill behind the active icon, and a 48 dp selectable target per item (`Role.Tab`).
+- Wide screens (600 dp and up): the same destinations in a `NavigationRail` with the brand mark as its header and the same indicator colors as the dock.
+- Pushed screens own their top bar through `PedeefTopBar`; the dock hides while one is open.
+- The viewer keeps one bottom control bar: previous and next arrows, the page indicator, a reading-progress hairline, and tap on the indicator opens the thumbnails.
+
