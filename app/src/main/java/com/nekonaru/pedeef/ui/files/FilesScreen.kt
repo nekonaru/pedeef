@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -83,9 +84,12 @@ import com.nekonaru.pedeef.data.FileEntry
 import com.nekonaru.pedeef.data.PublicFiles
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.ui.kit.EmptyState
+import com.nekonaru.pedeef.ui.kit.Btn
 import com.nekonaru.pedeef.ui.kit.LocalSnackbar
 import com.nekonaru.pedeef.ui.kit.LocalSnackbarAction
+import com.nekonaru.pedeef.ui.kit.PaperCard
 import com.nekonaru.pedeef.ui.kit.PedeefTopBar
+import com.nekonaru.pedeef.ui.theme.Dimens
 import com.nekonaru.pedeef.tools.ToolContext
 import com.nekonaru.pedeef.engine.readCapped
 import com.nekonaru.pedeef.ui.kit.rememberPageImage
@@ -938,29 +942,54 @@ fun FilesScreen(
   // Quick preview: first page rendered from the same session machinery as the viewer.
   previewTarget?.let { entry ->
     ModalBottomSheet(onDismissRequest = { previewTarget = null; previewBytes = null }) {
-      Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).padding(bottom = 24.dp)) {
-        Text(entry.name, style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(com.nekonaru.pedeef.ui.kit.fmtSize(entry.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      // Scrollable: a landscape page plus the title must still fit a short screen.
+      Column(
+        Modifier
+          .fillMaxWidth()
+          .verticalScroll(rememberScrollState())
+          .padding(horizontal = Dimens.Lg)
+          .padding(bottom = Dimens.Xl),
+      ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Box(
+            Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
+          ) {
+            Icon(iconFor(entry), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
+          }
+          Column(Modifier.padding(start = Dimens.Md).weight(1f)) {
+            Text(entry.name, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+              "${com.nekonaru.pedeef.ui.kit.fmtSize(entry.size)}  -  ${s.pageName} 1",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
         val bytes = previewBytes
         if (bytes == null) {
           Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else {
           val image = rememberPageImage(bytes, 0, 900, ToolContext.cacheDir) { previewFailed = true }
           if (image != null) {
-            androidx.compose.foundation.Image(
-              image,
-              contentDescription = entry.name,
-              contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-              modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(420.dp),
-            )
+            PaperCard(modifier = Modifier.fillMaxWidth().padding(top = Dimens.Md)) {
+              androidx.compose.foundation.Image(
+                image,
+                contentDescription = entry.name,
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).padding(Dimens.Sm),
+              )
+            }
           } else if (previewFailed) {
             Text(s.cannotOpenPdf, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 12.dp))
           } else {
             Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
           }
-          Button(onClick = { previewTarget = null; previewBytes = null; onOpenViewer(bytes, entry.name) }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
-            Text(s.open)
-          }
+          Btn(
+            text = s.open,
+            onClick = { previewTarget = null; previewBytes = null; onOpenViewer(bytes, entry.name) },
+            modifier = Modifier.fillMaxWidth().padding(top = Dimens.Md),
+          )
         }
       }
     }

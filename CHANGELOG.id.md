@@ -28,6 +28,8 @@ Wajah baru Pedeef: meja kertas yang hangat, satu aksen terakota, dan gerak yang 
 - **Isi & TTD:** tombol aksi membungkus alih-alih meluber di layar sempit, tiap item yang ditaruh jadi kartu dengan kontrolnya sendiri, dan kontrol warna hanya muncul untuk teks.
 - **Workflow:** tiap langkah jadi kartu yang bisa dibuka tutup dengan ringkasan kondisi dan jumlah ulangannya.
 - **Strip halaman:** satu pemilih halaman bersama di Crop, Redaksi, dan Isi & TTD, dengan titik untuk halaman yang sudah punya tanda.
+- **Scan:** form pemindaian jadi kartu hero plus daftar opsi berkotak, bukan tombol berserakan.
+- **Preview Files:** sheet preview bisa di-scroll, halaman tampil di kartu kertas, dan aksi buka memakai tombol bersama.
 - **Aksesibilitas:** palet baru lolos kontras WCAG AA di terang dan gelap, dan target sentuh tetap 48 dp.
 
 ### Instal / Perbarui
