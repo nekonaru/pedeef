@@ -2,6 +2,30 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v26.1.0
+
+Wajah baru Pedeef: meja kertas yang hangat, satu aksen terakota, dan gerak yang mengendap alih-alih memantul.
+
+### Fitur baru
+
+- **Dock melayang:** tiga tujuan utama duduk di dock kertas membulat dengan pil tinta beranimasi di belakang ikon aktif. Layar lebar tetap memakai rail.
+- **Identitas kertas:** sudut halaman terlipat kini muncul di kartu pindai, empty state, onboarding, cap layar kunci, dan widget layar utama.
+- **Masthead Home:** merek, sapaan, pencarian, pindai, aksi cepat, lanjut membaca, file terbaru, dan grid alat berbagi satu hierarki yang lebih jelas.
+- **Onboarding dan layar kunci baru:** halaman paralaks dengan titik beranimasi, dan layar kunci yang bergetar saat PIN salah.
+
+### Peningkatan
+
+- **Token desain:** skema Ember, Cherry, dan Arctic dibangun ulang dengan peran surface lengkap, skala bentuk, tipografi yang ditata, dan token gerak berbasis spring.
+- **Kit bersama:** kartu, baris daftar, tombol, empty state, dialog, dan top bar dibangun ulang sekali di `ui/kit` lalu dipakai di mana-mana.
+- **Gerak:** umpan balik tekan berupa skala spring di layer transform, perpindahan tab mengendap di tempat, dan setiap durasi tetap mengikuti pengaturan animasi sistem.
+- **Layar alat:** langkah wizard menjadi jejak kertas bersambung, dan aksi utama duduk di bar yang tenang.
+- **Layar Files:** aksi sekunder dipindah ke satu menu overflow, jadi top bar bukan lagi deretan ikon.
+- **Aksesibilitas:** palet baru lolos kontras WCAG AA di terang dan gelap, dan target sentuh tetap 48 dp.
+
+### Instal / Perbarui
+
+Unduh APK dari aset rilis dan pasang di atas versi sebelumnya. File dan pengaturanmu tetap aman.
+
 ## v26.0.0
 
 Pengerasan audit: hasil redaksi dibangun ulang, dan beberapa temuan P1/P2 diperbaiki.

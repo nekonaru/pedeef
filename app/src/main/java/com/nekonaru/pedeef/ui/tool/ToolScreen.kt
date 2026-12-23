@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
@@ -81,6 +82,7 @@ import com.nekonaru.pedeef.ui.kit.Btn
 import com.nekonaru.pedeef.ui.kit.LocalSnackbar
 import com.nekonaru.pedeef.ui.kit.PasswordDialog
 import com.nekonaru.pedeef.ui.kit.Options
+import com.nekonaru.pedeef.ui.kit.PedeefTopBar
 import com.nekonaru.pedeef.ui.kit.Spinner
 import com.nekonaru.pedeef.ui.kit.fmtSize
 import com.nekonaru.pedeef.ui.theme.Dimens
@@ -389,25 +391,29 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
 
   Scaffold(
     topBar = {
-      TopAppBar(
-        title = { Text(tool.title(indonesian), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = s.back) } },
+      PedeefTopBar(
+        title = tool.title(indonesian),
+        subtitle = SECTIONS.getOrNull(tool.section)?.let { if (indonesian) it.second.second else it.second.first },
+        onBack = onBack,
       )
     },
     bottomBar = {
-      // The primary action stays reachable while the options scroll.
-      Surface(tonalElevation = 3.dp) {
-        Btn(
-          text = tool.cta(indonesian),
-          onClick = { run() },
-          enabled = (picked.size >= tool.min || tool.input == Input.None) && issues.isEmpty(),
-          busy = busy,
-          // Edge to edge: keep the bar above the navigation bar and the keyboard.
-          modifier = Modifier.fillMaxWidth()
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        )
+      // The primary action stays reachable while the options scroll, on a quiet paper bar.
+      Surface(color = MaterialTheme.colorScheme.surface) {
+        Column {
+          androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+          Btn(
+            text = tool.cta(indonesian),
+            onClick = { run() },
+            enabled = (picked.size >= tool.min || tool.input == Input.None) && issues.isEmpty(),
+            busy = busy,
+            // Edge to edge: keep the bar above the navigation bar and the keyboard.
+            modifier = Modifier.fillMaxWidth()
+              .navigationBarsPadding()
+              .imePadding()
+              .padding(horizontal = 16.dp, vertical = 10.dp),
+          )
+        }
       }
     },
   ) { padding ->
@@ -421,38 +427,47 @@ fun ToolScreen(toolId: String, onBack: () -> Unit, onOpenViewer: (ByteArray, Str
     ) {
       if (tool.id in setOf("organize", "redact", "fillSign", "crop")) {
         val step = if (picked.isEmpty() && tool.input != Input.None) 0 else if (results == null) 1 else 2
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Sm), modifier = Modifier.fillMaxWidth()) {
+        // A paper trail: numbered stamps joined by a hairline that fills as the wizard advances.
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
           // Every tool with a wizard takes a single PDF.
           listOf(s.pickFiles, s.preview, s.resultReady).forEachIndexed { i, label ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+            val active = i <= step
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = if (i < 2) Modifier.weight(1f) else Modifier) {
               Box(
-                Modifier.size(22.dp).background(
-                  if (i <= step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                Modifier.size(24.dp).background(
+                  if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
                   androidx.compose.foundation.shape.CircleShape,
                 ),
                 contentAlignment = Alignment.Center,
               ) {
-                Text("${i + 1}", style = MaterialTheme.typography.labelSmall, color = if (i <= step) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                  "${i + 1}",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
               }
               Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = if (i <= step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp),
+                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 6.dp, end = 6.dp),
               )
+              if (i < 2) {
+                Box(
+                  Modifier
+                    .weight(1f)
+                    .height(1.5.dp)
+                    .background(
+                      if (i < step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                      androidx.compose.foundation.shape.RoundedCornerShape(1.dp),
+                    ),
+                )
+              }
             }
           }
         }
-      }
-      SECTIONS.getOrNull(tool.section)?.let { sec ->
-        Text(
-          (if (indonesian) sec.second.second else sec.second.first).uppercase(),
-          style = MaterialTheme.typography.labelMedium,
-          fontWeight = FontWeight.SemiBold,
-          color = MaterialTheme.colorScheme.primary,
-        )
       }
       Text(tool.desc(indonesian), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 

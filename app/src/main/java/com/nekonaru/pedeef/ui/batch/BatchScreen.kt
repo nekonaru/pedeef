@@ -47,6 +47,7 @@ import com.nekonaru.pedeef.engine.fail
 import com.nekonaru.pedeef.engine.readCapped
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.ui.kit.LocalSnackbar
+import com.nekonaru.pedeef.ui.kit.PedeefTopBar
 import com.nekonaru.pedeef.tools.toolById
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -92,9 +93,9 @@ fun BatchScreen(onBack: () -> Unit) {
 
   Scaffold(
     topBar = {
-      TopAppBar(
-        title = { Text(s.batchRun) },
-        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = s.back) } },
+      PedeefTopBar(
+        title = s.batchRun,
+        onBack = onBack,
       )
     },
   ) { padding ->

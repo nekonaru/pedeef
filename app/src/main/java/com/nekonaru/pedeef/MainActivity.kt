@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
           android.content.res.Configuration.UI_MODE_NIGHT_YES
       }
       window.setBackgroundDrawable(
-        android.graphics.drawable.ColorDrawable(if (dark) 0xFF14100D.toInt() else 0xFFFAF6F3.toInt()),
+        android.graphics.drawable.ColorDrawable(if (dark) 0xFF141210.toInt() else 0xFFFAF5EE.toInt()),
       )
     }
     enableEdgeToEdge()

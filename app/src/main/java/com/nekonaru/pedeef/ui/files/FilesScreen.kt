@@ -85,6 +85,7 @@ import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.ui.kit.EmptyState
 import com.nekonaru.pedeef.ui.kit.LocalSnackbar
 import com.nekonaru.pedeef.ui.kit.LocalSnackbarAction
+import com.nekonaru.pedeef.ui.kit.PedeefTopBar
 import com.nekonaru.pedeef.tools.ToolContext
 import com.nekonaru.pedeef.engine.readCapped
 import com.nekonaru.pedeef.ui.kit.rememberPageImage
@@ -352,22 +353,13 @@ fun FilesScreen(
   Scaffold(
     topBar = {
       Column {
-        TopAppBar(
-          title = {
-            Column {
-              Text(if (selectionMode) "${selected.size} ${s.selected}" else s.filesTitle)
-              val path = if (currentDir == root) "" else relPath(root, currentDir)
-              if (!selectionMode && path.isNotEmpty()) {
-                Text(path, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-              }
-            }
-          },
-          navigationIcon = {
-            if (selectionMode) {
-              IconButton(onClick = { selectionMode = false; selected = emptySet() }) { Icon(Icons.Default.Close, contentDescription = s.cancel) }
-            } else if (currentDir != root) {
-              IconButton(onClick = { currentDir = currentDir.parentFile ?: root }) { Icon(Icons.Default.ArrowBack, contentDescription = s.back) }
-            }
+        PedeefTopBar(
+          title = if (selectionMode) "${selected.size} ${s.selected}" else s.filesTitle,
+          subtitle = if (!selectionMode && currentDir != root) relPath(root, currentDir) else null,
+          navigationIcon = when {
+            selectionMode -> ({ IconButton(onClick = { selectionMode = false; selected = emptySet() }) { Icon(Icons.Default.Close, contentDescription = s.cancel) } })
+            currentDir != root -> ({ IconButton(onClick = { currentDir = currentDir.parentFile ?: root }) { Icon(Icons.Default.ArrowBack, contentDescription = s.back) } })
+            else -> null
           },
           actions = {
             if (selectionMode) {
@@ -479,16 +471,54 @@ fun FilesScreen(
                 ) { Icon(Icons.Default.Compare, contentDescription = s.compareSideBySide) }
               }
             }
-            IconButton(onClick = { showTags = true }) { Icon(Icons.Default.Label, contentDescription = s.tags) }
-            if (!selectionMode) {
-              IconButton(onClick = { showDeepSearch = true }) { Icon(Icons.Default.Search, contentDescription = s.searchInside) }
-              IconButton(onClick = { showActivity = true }) { Icon(Icons.Default.History, contentDescription = s.fileActivity) }
-              IconButton(onClick = { showSortProfile = true }) { Icon(Icons.Default.Star, contentDescription = s.saveProfile) }
-              IconButton(onClick = { showStorage = true }) { Icon(Icons.Default.Info, contentDescription = s.storageBreakdown) }
-              IconButton(onClick = { showDuplicates = true }) { Icon(Icons.Default.ContentCopy, contentDescription = s.duplicateResolver) }
-              IconButton(onClick = { showBin = true }) { Icon(Icons.Default.Delete, contentDescription = s.recycleBin) }
+            var moreMenu by remember { mutableStateOf(false) }
+            Box {
+              IconButton(onClick = { moreMenu = true }) { Icon(Icons.Default.MoreVert, contentDescription = s.more) }
+              DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                DropdownMenuItem(
+                  text = { Text(s.tags) },
+                  leadingIcon = { Icon(Icons.Default.Label, contentDescription = null) },
+                  onClick = { moreMenu = false; showTags = true },
+                )
+                if (!selectionMode) {
+                  DropdownMenuItem(
+                    text = { Text(s.searchInside) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    onClick = { moreMenu = false; showDeepSearch = true },
+                  )
+                  DropdownMenuItem(
+                    text = { Text(s.fileActivity) },
+                    leadingIcon = { Icon(Icons.Default.History, contentDescription = null) },
+                    onClick = { moreMenu = false; showActivity = true },
+                  )
+                  DropdownMenuItem(
+                    text = { Text(s.saveProfile) },
+                    leadingIcon = { Icon(Icons.Default.Star, contentDescription = null) },
+                    onClick = { moreMenu = false; showSortProfile = true },
+                  )
+                  DropdownMenuItem(
+                    text = { Text(s.storageBreakdown) },
+                    leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
+                    onClick = { moreMenu = false; showStorage = true },
+                  )
+                  DropdownMenuItem(
+                    text = { Text(s.duplicateResolver) },
+                    leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
+                    onClick = { moreMenu = false; showDuplicates = true },
+                  )
+                  DropdownMenuItem(
+                    text = { Text(s.recycleBin) },
+                    leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                    onClick = { moreMenu = false; showBin = true },
+                  )
+                }
+                DropdownMenuItem(
+                  text = { Text(s.newFolder) },
+                  leadingIcon = { Icon(Icons.Default.CreateNewFolder, contentDescription = null) },
+                  onClick = { moreMenu = false; showNewFolder = true },
+                )
+              }
             }
-            IconButton(onClick = { showNewFolder = true }) { Icon(Icons.Default.CreateNewFolder, contentDescription = s.newFolder) }
           },
         )
         OutlinedTextField(
@@ -497,6 +527,13 @@ fun FilesScreen(
           placeholder = { Text(s.searchInFolder) },
           leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
           singleLine = true,
+          shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nekonaru.pedeef.ui.theme.Dimens.ControlRadius),
+          colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+          ),
           modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         )
         TextButton(onClick = { showSaveSearch = true }, modifier = Modifier.padding(horizontal = 12.dp)) { Text(s.saveSearch) }

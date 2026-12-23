@@ -2,6 +2,30 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v26.1.0
+
+A fresh face for Pedeef: a warm paper desk, one terracotta accent, and motion that settles instead of bouncing.
+
+### New features
+
+- **Floating dock:** the three main destinations sit in a rounded paper dock with an animated ink pill behind the active icon. Wide screens keep a rail.
+- **Paper identity:** the folded page corner now appears in the scan card, empty states, onboarding, the lock screen stamp and the home screen widget.
+- **Home masthead:** brand, greeting, search, scan, quick actions, continue reading, recent files and the tool grid share one clearer hierarchy.
+- **New onboarding and lock screen:** parallax pages with animated dots, and a lock screen that shakes on a wrong PIN.
+
+### Improvements
+
+- **Design tokens:** rebuilt Ember, Cherry and Arctic schemes with full surface roles, a shape scale, tuned typography and spring motion tokens.
+- **Shared kit:** cards, list rows, buttons, empty states, dialogs and top bars are rebuilt once in `ui/kit` and reused everywhere.
+- **Motion:** press feedback is a spring scale on the transform layer, tab changes settle in place, and every duration still follows the system animation setting.
+- **Tool screen:** the wizard steps became a connected paper trail, and the primary action sits on a quiet bar.
+- **Files screen:** secondary actions moved into one overflow menu, so the top bar is no longer a wall of icons.
+- **Accessibility:** the new palette passes WCAG AA contrast in light and dark, and touch targets stay at 48 dp.
+
+### Install / Update
+
+Download the APK from the release assets and install it over the previous version. Your files and settings are kept.
+
 ## v26.0.0
 
 Audit hardening: redaction output is rebuilt, and several P1/P2 findings are fixed.

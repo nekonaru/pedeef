@@ -80,6 +80,7 @@ import com.nekonaru.pedeef.ui.kit.ConfirmDialog
 import com.nekonaru.pedeef.ui.kit.Group
 import com.nekonaru.pedeef.ui.kit.GroupLabel
 import com.nekonaru.pedeef.ui.kit.ListRow
+import com.nekonaru.pedeef.ui.kit.PedeefTopBar
 import com.nekonaru.pedeef.ui.kit.fmtSize
 import com.nekonaru.pedeef.ui.theme.CaveatBrand
 import com.nekonaru.pedeef.ui.theme.Dimens
@@ -293,7 +294,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
       .minByOrNull { it.value }?.key ?: return@LaunchedEffect
     scroll.animateScrollTo((sectionPositions[key] ?: 0f).toInt())
   }
-  Scaffold(topBar = { TopAppBar(title = { Text(s.settingsTitle) }) }) { padding ->
+  Scaffold(topBar = { PedeefTopBar(title = s.settingsTitle) }) { padding ->
     Column(Modifier.padding(padding)) {
       // Pinned above the scrolling content, so it stays visible while searching.
       OutlinedTextField(
@@ -302,6 +303,13 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
         placeholder = { Text(s.searchSettings) },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
         singleLine = true,
+        shape = RoundedCornerShape(Dimens.ControlRadius),
+        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+          focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+          unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+          focusedBorderColor = MaterialTheme.colorScheme.primary,
+          unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+        ),
         modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.Lg).padding(bottom = Dimens.Sm),
       )
       Column(
@@ -316,24 +324,35 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
         shape = RoundedCornerShape(Dimens.CardRadius),
         modifier = Modifier.fillMaxWidth().padding(top = Dimens.Sm, bottom = Dimens.Lg),
       ) {
-        Column(
-          horizontalAlignment = Alignment.CenterHorizontally,
-          modifier = Modifier.padding(Dimens.Xl),
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          modifier = Modifier.padding(Dimens.Lg),
         ) {
           Image(
             painter = androidx.compose.ui.res.painterResource(com.nekonaru.pedeef.R.drawable.ic_launcher_foreground),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)),
+            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)),
           )
-          Text("Pedeef", style = CaveatBrand, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = Dimens.Md))
-          Text(
-            s.homeTagline,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Dimens.Xs),
-          )
-          Text("v$PEDEEF_VERSION", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Dimens.Xs))
+          Column(Modifier.padding(start = Dimens.Md).weight(1f)) {
+            Text("Pedeef", style = CaveatBrand, color = MaterialTheme.colorScheme.primary)
+            Text(
+              s.homeTagline,
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+          ) {
+            Text(
+              "v$PEDEEF_VERSION",
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.padding(horizontal = Dimens.Sm, vertical = Dimens.Xs),
+            )
+          }
         }
       }
 
@@ -359,9 +378,9 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
               horizontalArrangement = Arrangement.spacedBy(20.dp),
               modifier = Modifier.fillMaxWidth().padding(top = Dimens.Md),
             ) {
-              SchemeCard(0xFFB8471F.toInt(), s.schemeEmber, settings.scheme == "ember", Modifier.weight(1f)) { update { it.copy(scheme = "ember") } }
-              SchemeCard(0xFF8E2A3E.toInt(), s.schemeCherry, settings.scheme == "cherry", Modifier.weight(1f)) { update { it.copy(scheme = "cherry") } }
-              SchemeCard(0xFF17567E.toInt(), s.schemeArctic, settings.scheme == "arctic", Modifier.weight(1f)) { update { it.copy(scheme = "arctic") } }
+              SchemeCard(0xFFB64716.toInt(), s.schemeEmber, settings.scheme == "ember", Modifier.weight(1f)) { update { it.copy(scheme = "ember") } }
+              SchemeCard(0xFF93283F.toInt(), s.schemeCherry, settings.scheme == "cherry", Modifier.weight(1f)) { update { it.copy(scheme = "cherry") } }
+              SchemeCard(0xFF1B5A80.toInt(), s.schemeArctic, settings.scheme == "arctic", Modifier.weight(1f)) { update { it.copy(scheme = "arctic") } }
             }
           }
           if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {

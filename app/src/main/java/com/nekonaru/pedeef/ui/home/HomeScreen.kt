@@ -1,9 +1,22 @@
 package com.nekonaru.pedeef.ui.home
 
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,49 +24,49 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Reorder
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.DocumentScanner
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Article
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Article
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Reorder
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -61,34 +74,59 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.graphics.BitmapFactory
+import com.nekonaru.pedeef.data.FileEntry
+import com.nekonaru.pedeef.data.FilesStore
+import com.nekonaru.pedeef.data.Operation
+import com.nekonaru.pedeef.data.OperationHistory
 import com.nekonaru.pedeef.data.Pins
+import com.nekonaru.pedeef.data.ReadingItem
+import com.nekonaru.pedeef.data.ReadingList
+import com.nekonaru.pedeef.data.ReadingPositions
+import com.nekonaru.pedeef.data.RecentFiles
+import com.nekonaru.pedeef.data.RecentFolders
+import com.nekonaru.pedeef.data.SearchHistory
+import com.nekonaru.pedeef.engine.readCapped
 import com.nekonaru.pedeef.i18n.Id
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.tools.SECTIONS
 import com.nekonaru.pedeef.tools.TOOLS
 import com.nekonaru.pedeef.tools.Tool
-import com.nekonaru.pedeef.engine.readCapped
+import com.nekonaru.pedeef.ui.kit.EmptyState
+import com.nekonaru.pedeef.ui.kit.LocalSnackbar
+import com.nekonaru.pedeef.ui.kit.PaperCard
+import com.nekonaru.pedeef.ui.kit.fmtSize
+import com.nekonaru.pedeef.ui.kit.pressScale
+import com.nekonaru.pedeef.ui.kit.rememberPressSource
 import com.nekonaru.pedeef.ui.theme.CaveatBrand
 import com.nekonaru.pedeef.ui.theme.Dimens
+import com.nekonaru.pedeef.ui.theme.LocalMotionSpec
+import com.nekonaru.pedeef.ui.theme.Motion
+import com.nekonaru.pedeef.ui.theme.SECTION_ICONS
 import com.nekonaru.pedeef.ui.theme.toolIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 @Composable
 fun HomeScreen(
@@ -108,7 +146,7 @@ fun HomeScreen(
   val indonesian = s === Id
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
-  val showMessage = com.nekonaru.pedeef.ui.kit.LocalSnackbar.current ?: { _: String -> Unit }
+  val showMessage = LocalSnackbar.current ?: { _: String -> Unit }
   // One worker for reading-list writes, so two quick taps cannot persist out of order.
   val readingScope = remember { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO.limitedParallelism(1)) }
   val pinnedIds by Pins.ids.collectAsState()
@@ -117,32 +155,28 @@ fun HomeScreen(
   var showPinOrder by remember { mutableStateOf(false) }
   var history by remember { mutableStateOf(emptyList<String>()) }
   LaunchedEffect(Unit) {
-    history = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SearchHistory.load(context) }
+    history = withContext(Dispatchers.IO) { SearchHistory.load(context) }
   }
   var recentLoading by remember { mutableStateOf(true) }
   // Keyed on the file store version so a saved result refreshes the strip without a manual reload.
-  val recent by androidx.compose.runtime.produceState<List<com.nekonaru.pedeef.data.FileEntry>>(
+  val recent by androidx.compose.runtime.produceState<List<FileEntry>>(
     initialValue = emptyList(),
-    com.nekonaru.pedeef.data.FilesStore.version,
+    FilesStore.version,
   ) {
     try {
-      value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.RecentFiles.list(context) }
+      value = withContext(Dispatchers.IO) { RecentFiles.list(context) }
     } finally {
       recentLoading = false
     }
   }
   // Most used tools first, learned from the local operation history.
-  val usage by androidx.compose.runtime.produceState<Map<String, Int>>(initialValue = emptyMap(), com.nekonaru.pedeef.data.OperationHistory.version) {
-    value = withContext(Dispatchers.IO) {
-      com.nekonaru.pedeef.data.OperationHistory.load(context).groupingBy { it.toolId }.eachCount()
-    }
+  val usage by androidx.compose.runtime.produceState<Map<String, Int>>(initialValue = emptyMap(), OperationHistory.version) {
+    value = withContext(Dispatchers.IO) { OperationHistory.load(context).groupingBy { it.toolId }.eachCount() }
   }
   val quickPins = TOOLS.filter { it.id in pinnedIds }.sortedByDescending { usage[it.id] ?: 0 }.take(4)
   var recentFolders by remember { mutableStateOf(emptyList<String>()) }
-  LaunchedEffect(com.nekonaru.pedeef.data.FilesStore.version) {
-    recentFolders = withContext(Dispatchers.IO) {
-      com.nekonaru.pedeef.data.RecentFolders.load(context).filter { java.io.File(it).isDirectory }
-    }
+  LaunchedEffect(FilesStore.version) {
+    recentFolders = withContext(Dispatchers.IO) { RecentFolders.load(context).filter { File(it).isDirectory } }
   }
   // A greeting that fits the time of day.
   val greeting = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
@@ -153,21 +187,21 @@ fun HomeScreen(
   // The last document read, so Home can offer "continue reading" with one tap.
   val continueReading by androidx.compose.runtime.produceState<Pair<String, Int>?>(
     initialValue = null,
-    com.nekonaru.pedeef.data.FilesStore.version,
-    com.nekonaru.pedeef.data.ReadingPositions.version,
+    FilesStore.version,
+    ReadingPositions.version,
   ) {
-    value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingPositions.latest(context) }
+    value = withContext(Dispatchers.IO) { ReadingPositions.latest(context) }
   }
-  var readingList by remember { mutableStateOf(emptyList<com.nekonaru.pedeef.data.ReadingItem>()) }
+  var readingList by remember { mutableStateOf(emptyList<ReadingItem>()) }
   LaunchedEffect(Unit) {
-    readingList = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.ReadingList.load(context) }
+    readingList = withContext(Dispatchers.IO) { ReadingList.load(context) }
   }
-  val recentOps by androidx.compose.runtime.produceState<List<com.nekonaru.pedeef.data.Operation>>(emptyList(), com.nekonaru.pedeef.data.OperationHistory.version) {
-    value = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.OperationHistory.load(context).take(3) }
+  val recentOps by androidx.compose.runtime.produceState<List<Operation>>(emptyList(), OperationHistory.version) {
+    value = withContext(Dispatchers.IO) { OperationHistory.load(context).take(3) }
   }
   var showReadingList by remember { mutableStateOf(false) }
   var coachDone by remember(coachMarksDone) { mutableStateOf(coachMarksDone) }
-  var showSections by remember { mutableStateOf(false) }
+  val haptic = LocalHapticFeedback.current
 
   val q = query.trim().lowercase()
   fun matches(t: Tool): Boolean {
@@ -182,128 +216,94 @@ fun HomeScreen(
 
   LazyVerticalGrid(
     columns = GridCells.Fixed(if (toolView == "list") 1 else gridColumns.coerceIn(2, 3)),
-    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
+    contentPadding = PaddingValues(horizontal = Dimens.ScreenGutter, vertical = Dimens.Lg),
+    horizontalArrangement = Arrangement.spacedBy(Dimens.Md),
+    verticalArrangement = Arrangement.spacedBy(Dimens.Md),
     modifier = Modifier.fillMaxWidth(),
   ) {
-    // Header: app identity + search
+    // Masthead, search and the desk's shortcuts.
     item(span = { GridItemSpan(maxLineSpan) }) {
-      Column(Modifier.padding(bottom = 2.dp)) {
+      Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-          androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.res.painterResource(com.nekonaru.pedeef.R.drawable.ic_launcher_foreground),
-            contentDescription = null,
-            modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)),
-          )
-          Column(Modifier.padding(start = 12.dp).weight(1f)) {
-            Text("Pedeef", style = CaveatBrand, color = MaterialTheme.colorScheme.primary)
+          Box(
+            Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+          ) {
+            androidx.compose.foundation.Image(
+              painter = androidx.compose.ui.res.painterResource(com.nekonaru.pedeef.R.drawable.ic_launcher_foreground),
+              contentDescription = null,
+              modifier = Modifier.size(38.dp),
+            )
+          }
+          Column(Modifier.padding(start = Dimens.Md).weight(1f)) {
+            Text("Pedeef", style = CaveatBrand, fontSize = 34.sp, color = MaterialTheme.colorScheme.primary)
             Text(greeting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
-          if (toolView != "list") {
-            IconButton(onClick = onToggleColumns, modifier = Modifier.size(Dimens.TouchMin)) {
-              Icon(Icons.Default.GridView, contentDescription = s.gridColumns, modifier = Modifier.size(Dimens.IconSm))
-            }
+          IconButton(onClick = onToggleColumns, modifier = Modifier.size(Dimens.TouchMin)) {
+            Icon(
+              if (toolView == "list") Icons.Default.List else Icons.Default.GridView,
+              contentDescription = s.gridColumns,
+              modifier = Modifier.size(Dimens.IconMd),
+              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
           }
         }
-        Box(Modifier.height(14.dp))
-        OutlinedTextField(
-          value = query,
-          onValueChange = { query = it },
-          placeholder = { Text(s.searchHint) },
-          leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-          trailingIcon = {
-            if (query.isNotEmpty()) IconButton(onClick = { query = "" }, modifier = Modifier.size(Dimens.TouchMin)) {
-              Icon(Icons.Default.Close, contentDescription = s.clearSearch)
+        Box(Modifier.height(Dimens.Lg))
+        SearchField(
+          query = query,
+          onQueryChange = { query = it },
+          onClear = { query = "" },
+          onSearch = {
+            scope.launch {
+              history = withContext(Dispatchers.IO) { SearchHistory.add(context, query) }
             }
           },
-          keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = {
-            scope.launch {
-              history = withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SearchHistory.add(context, query) }
-            }
-          }),
-          singleLine = true,
-          shape = RoundedCornerShape(28.dp),
-          modifier = Modifier.fillMaxWidth(),
+          placeholder = s.searchHint,
+          clearLabel = s.clearSearch,
         )
-        Box(Modifier.height(12.dp))
-        // Scanner hero card
-        Surface(
-          onClick = onScan,
-          shape = RoundedCornerShape(Dimens.CardRadiusLg),
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-              // A solid role color: hand-mixed RGB would break in dynamic color and dark themes.
-              .background(MaterialTheme.colorScheme.primary)
-              .padding(16.dp),
-          ) {
-            Box(
-              Modifier.size(54.dp).background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f), CircleShape),
-              contentAlignment = Alignment.Center,
-            ) {
-              Icon(Icons.Default.DocumentScanner, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp))
-            }
-            Column(Modifier.padding(start = 14.dp).weight(1f)) {
-              Text(s.scan, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimary)
-              Text(
-                if (indonesian) "Pindai, rapikan, dan dapat dicari otomatis." else "Scan, clean up and make searchable.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onPrimary,
-              )
-              Text(
-                s.offlineBadge,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.padding(top = 2.dp),
-              )
-            }
-            Icon(Icons.Default.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
-          }
-        }
-        Box(Modifier.height(12.dp))
-        // Quick actions: batch runner and the four most used pinned tools.
-        Text(s.quickActions.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Dimens.Sm, bottom = Dimens.Xs))
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Dimens.Sm)) {
-          Button(onClick = onBatch, shape = RoundedCornerShape(Dimens.ControlRadius)) {
-            Icon(Icons.Default.AccountTree, contentDescription = null, modifier = Modifier.size(Dimens.IconSm))
-            Text(s.batchRun, modifier = Modifier.padding(start = Dimens.Xs))
-          }
-          quickPins.forEach { tool ->
-            Button(onClick = { onOpenTool(tool.id) }, shape = RoundedCornerShape(Dimens.ControlRadius)) {
-              Icon(toolIcon(tool.id), contentDescription = null, modifier = Modifier.size(Dimens.IconSm))
-              Text(tool.title(indonesian), modifier = Modifier.padding(start = Dimens.Xs))
-            }
-          }
-        }
+        Box(Modifier.height(Dimens.Md))
+        ScanHero(onScan = onScan, title = s.scan, body = if (indonesian) "Pindai, rapikan, dan dapat dicari otomatis." else "Scan, clean up and make searchable.", badge = s.offlineBadge)
+        Box(Modifier.height(Dimens.Lg))
+        QuickActionRow(onBatch = onBatch, batchLabel = s.batchRun, pins = quickPins, indonesian = indonesian, onOpenTool = onOpenTool)
         if (query.isBlank() && history.isNotEmpty()) {
-          Text(s.searchHistory.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
-          Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          SectionLabel(s.searchHistory)
+          Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Dimens.Sm)) {
             history.forEach { h ->
-              androidx.compose.material3.AssistChip(onClick = { query = h }, label = { Text(h) })
+              AssistChip(
+                onClick = { query = h },
+                label = { Text(h, maxLines = 1) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                shape = RoundedCornerShape(Dimens.ControlRadius),
+                colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                border = AssistChipDefaults.assistChipBorder(enabled = true, borderColor = MaterialTheme.colorScheme.outlineVariant),
+              )
             }
-            androidx.compose.material3.AssistChip(onClick = {
-              history = emptyList()
-              scope.launch { withContext(Dispatchers.IO) { com.nekonaru.pedeef.data.SearchHistory.clear(context) } }
-            }, label = { Text(s.clearHistory) })
+            AssistChip(
+              onClick = {
+                history = emptyList()
+                scope.launch { withContext(Dispatchers.IO) { SearchHistory.clear(context) } }
+              },
+              label = { Text(s.clearHistory) },
+              shape = RoundedCornerShape(Dimens.ControlRadius),
+              colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+              border = AssistChipDefaults.assistChipBorder(enabled = true, borderColor = MaterialTheme.colorScheme.outlineVariant),
+            )
           }
         }
-        Box(Modifier.height(12.dp))
-        // Continue reading card: jumps straight back into the last document at its page.
+        // Continue reading: jumps straight back into the last document at its page.
         continueReading?.let { (key, page) ->
           val name = key.substringBeforeLast('#')
-          Surface(
+          ContinueCard(
+            name = name,
+            page = page,
+            title = s.continueReading,
+            pageLabel = "${s.pageName} $page",
             onClick = {
               scope.launch {
                 val size = key.substringAfterLast("#").toLongOrNull()
                 // Resolve the file directly: it may not be among the five recent cards.
                 val target = withContext(Dispatchers.IO) {
-                  val roots = listOfNotNull(
-                    com.nekonaru.pedeef.data.PublicFiles.root(context),
-                    com.nekonaru.pedeef.data.FilesStore.root(context),
-                  )
+                  val roots = listOfNotNull(com.nekonaru.pedeef.data.PublicFiles.root(context), FilesStore.root(context))
                   val all = roots.asSequence().flatMap { r -> r.walkTopDown().take(5_000) }.filter { it.isFile }
                   all.firstOrNull { it.name == name && (size == null || it.length() == size) }
                     ?: roots.asSequence().flatMap { r -> r.walkTopDown().take(5_000) }.firstOrNull { it.isFile && it.name == name }
@@ -313,121 +313,94 @@ fun HomeScreen(
                 onOpenViewer(bytes, target.name)
               }
             },
-            shape = RoundedCornerShape(Dimens.CardRadius),
-            tonalElevation = 2.dp,
-            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.Md),
-          ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(Dimens.Lg)) {
-              Icon(Icons.Default.Article, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-              Column(Modifier.padding(start = Dimens.Md).weight(1f)) {
-                Text(s.continueReading, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-              }
-              Text("${s.pageName} $page", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            }
-          }
+          )
         }
-        // Reading list card.
         if (readingList.isNotEmpty()) {
-          Surface(
-            onClick = { showReadingList = true },
-            shape = RoundedCornerShape(Dimens.CardRadius),
-            tonalElevation = 2.dp,
-            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.Md),
-          ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(Dimens.Lg)) {
-              Icon(Icons.Default.Bookmarks, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-              Column(Modifier.padding(start = Dimens.Md).weight(1f)) {
-                Text("${s.readingList} (${readingList.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(
-                  java.io.File(readingList.first().path).name,
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-              }
-              Icon(Icons.Default.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            }
-          }
+          ReadingListCard(count = readingList.size, first = File(readingList.first().path).name, title = s.readingList, onClick = { showReadingList = true })
         }
-        // Recent outputs from the local operation history.
         if (query.isBlank() && recentOps.isNotEmpty()) {
-          Text(s.recentOutputs.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
-          Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          SectionLabel(s.recentOutputs)
+          Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Dimens.Sm)) {
             recentOps.forEach { op ->
-              androidx.compose.material3.AssistChip(
+              AssistChip(
                 onClick = { onOpenTool(op.toolId) },
                 label = { Text(op.toolName, maxLines = 1) },
-                leadingIcon = { Icon(Icons.Default.Article, contentDescription = null, modifier = Modifier.size(Dimens.IconSm)) },
+                leadingIcon = { Icon(Icons.Default.Article, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                shape = RoundedCornerShape(Dimens.ControlRadius),
+                colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                border = AssistChipDefaults.assistChipBorder(enabled = true, borderColor = MaterialTheme.colorScheme.outlineVariant),
               )
             }
           }
         }
-        // One-time coach tip.
         if (!coachDone) {
-          Surface(
-            shape = RoundedCornerShape(Dimens.CardRadius),
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.Sm),
-          ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Dimens.Lg, vertical = Dimens.Md)) {
-              Text(s.coachTip, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-              IconButton(onClick = {
-                coachDone = true
-                onCoachDone()
-              }) { Icon(Icons.Default.Close, contentDescription = s.coachMarks) }
-            }
-          }
+          CoachNote(
+            text = s.coachTip,
+            closeLabel = s.coachMarks,
+            onClose = {
+              coachDone = true
+              onCoachDone()
+            },
+          )
         }
         // Recent folders: the same list Files shows, one tap to continue there.
         if (query.isBlank() && recentFolders.isNotEmpty()) {
-          Text(s.recentFolders.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Dimens.Sm, bottom = Dimens.Xs))
+          SectionLabel(s.recentFolders)
           Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Dimens.Sm)) {
             recentFolders.forEach { path ->
-              androidx.compose.material3.AssistChip(
+              AssistChip(
                 onClick = { onOpenFolder(path) },
-                label = { Text(java.io.File(path).name.ifEmpty { path }, maxLines = 1) },
-                leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(Dimens.IconSm)) },
+                label = { Text(File(path).name.ifEmpty { path }, maxLines = 1) },
+                leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                shape = RoundedCornerShape(Dimens.ControlRadius),
+                colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                border = AssistChipDefaults.assistChipBorder(enabled = true, borderColor = MaterialTheme.colorScheme.outlineVariant),
               )
             }
-            // The folder list is local history: one tap clears it.
-            androidx.compose.material3.AssistChip(
+            AssistChip(
               onClick = {
                 recentFolders = emptyList()
-                scope.launch(Dispatchers.IO) { com.nekonaru.pedeef.data.RecentFolders.clear(context) }
+                scope.launch(Dispatchers.IO) { RecentFolders.clear(context) }
               },
               label = { Text(s.clearHistory) },
-              leadingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(Dimens.IconSm)) },
+              leadingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp)) },
+              shape = RoundedCornerShape(Dimens.ControlRadius),
+              colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+              border = AssistChipDefaults.assistChipBorder(enabled = true, borderColor = MaterialTheme.colorScheme.outlineVariant),
             )
           }
         }
-        // Recent files strip
+        // Recent files strip.
         if (recentLoading && recent.isEmpty()) {
-          Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Md), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = Dimens.Md)) {
+          Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Md), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = Dimens.Sm)) {
             repeat(2) { RecentSkeleton() }
           }
         }
         if (recent.isNotEmpty()) {
-          Column(modifier = Modifier.padding(bottom = 12.dp)) {
-            Text(s.recentFiles.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-              items(recent) { entry ->
-                RecentCard(entry) {
-                  scope.launch {
-                    val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() }
-                    if (bytes != null) onOpenViewer(bytes, entry.name) else showMessage(s.fileTooLarge)
-                  }
+          SectionLabel(s.recentFiles)
+          LazyRow(horizontalArrangement = Arrangement.spacedBy(Dimens.Md)) {
+            items(recent) { entry ->
+              RecentCard(entry) {
+                scope.launch {
+                  val bytes = withContext(Dispatchers.IO) { runCatching { entry.file.inputStream().use { it.readCapped(200L * 1024 * 1024) } }.getOrNull() }
+                  if (bytes != null) onOpenViewer(bytes, entry.name) else showMessage(s.fileTooLarge)
                 }
               }
             }
           }
         }
+        Box(Modifier.height(Dimens.Md))
         Row(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          horizontalArrangement = Arrangement.spacedBy(Dimens.Sm),
           modifier = Modifier.horizontalScroll(rememberScrollState()),
         ) {
-          FilterChip(selected = section == -1, onClick = { section = -1 }, label = { Text("${s.allTools} ${TOOLS.size}") })
+          FilterChip(
+            selected = section == -1,
+            onClick = { section = -1 },
+            label = { Text("${s.allTools} ${TOOLS.size}") },
+            shape = RoundedCornerShape(Dimens.ControlRadius),
+            border = chipBorder(section == -1),
+          )
           SECTIONS.forEachIndexed { i, sec ->
             if (i in hiddenSections) return@forEachIndexed
             val count = TOOLS.count { it.section == i }
@@ -436,9 +409,11 @@ fun HomeScreen(
               onClick = { section = i },
               label = { Text("${if (indonesian) sec.second.second else sec.second.first} $count") },
               leadingIcon = {
-                val icon = com.nekonaru.pedeef.ui.theme.SECTION_ICONS[sec.first]
-                if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(Dimens.IconSm))
+                val icon = SECTION_ICONS[sec.first]
+                if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
               },
+              shape = RoundedCornerShape(Dimens.ControlRadius),
+              border = chipBorder(section == i),
             )
           }
         }
@@ -448,23 +423,37 @@ fun HomeScreen(
     if (pinned.isNotEmpty()) {
       item(span = { GridItemSpan(maxLineSpan) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-          Text(s.pinned.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f).padding(top = 6.dp, bottom = 2.dp))
+          Text(
+            s.pinned.uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.1.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).padding(start = Dimens.Xs),
+          )
           IconButton(onClick = { showPinOrder = true }, modifier = Modifier.size(Dimens.TouchMin)) {
-            Icon(Icons.Default.Reorder, contentDescription = s.pinnedOrder, modifier = Modifier.size(Dimens.IconSm))
+            Icon(Icons.Default.Reorder, contentDescription = s.pinnedOrder, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
           }
         }
       }
       items(pinned, key = { "pin-${it.id}" }) { tool ->
-        ToolCard(tool, indonesian, pinnedIds, onOpenTool, modifier = Modifier, compact = gridColumns >= 3, listMode = toolView == "list", onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } })
+        ToolCard(tool, indonesian, pinnedIds, onOpenTool, compact = gridColumns >= 3, listMode = toolView == "list", onTogglePin = { scope.launch { Pins.toggle(context, tool.id) } })
       }
       item(span = { GridItemSpan(maxLineSpan) }) {
-        Text(s.allTools.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+        Text(
+          s.allTools.uppercase(),
+          style = MaterialTheme.typography.labelMedium,
+          fontWeight = FontWeight.SemiBold,
+          letterSpacing = 1.1.sp,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(top = Dimens.Sm, start = Dimens.Xs),
+        )
       }
     }
 
     if (rest.isEmpty() && pinned.isEmpty()) {
       item(span = { GridItemSpan(maxLineSpan) }) {
-        com.nekonaru.pedeef.ui.kit.EmptyState(Icons.Default.Search, s.noMatches, null, Modifier.fillMaxWidth())
+        EmptyState(Icons.Default.Search, s.noMatches, null, Modifier.fillMaxWidth())
       }
     } else {
       itemsIndexed(rest, key = { _, tool -> tool.id }) { index, tool ->
@@ -474,14 +463,15 @@ fun HomeScreen(
   }
 
   if (showReadingList) {
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
       onDismissRequest = { showReadingList = false },
-      title = { Text(s.readingList) },
+      shape = MaterialTheme.shapes.extraLarge,
+      title = { Text(s.readingList, style = MaterialTheme.typography.headlineSmall) },
       text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
           if (readingList.isEmpty()) Text(s.filesEmpty)
           readingList.forEach { item ->
-            val file = remember(item.path) { java.io.File(item.path) }
+            val file = remember(item.path) { File(item.path) }
             Row(verticalAlignment = Alignment.CenterVertically) {
               Column(Modifier.weight(1f)) {
                 Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
@@ -492,7 +482,7 @@ fun HomeScreen(
                       "reading" -> "done"
                       else -> "todo"
                     }
-                    val updated = com.nekonaru.pedeef.data.ReadingList.setStatus(context, item.path, next)
+                    val updated = ReadingList.setStatus(context, item.path, next)
                     withContext(Dispatchers.Main) { readingList = updated }
                   }
                 }) { Text(item.status, style = MaterialTheme.typography.labelSmall) }
@@ -507,7 +497,7 @@ fun HomeScreen(
               }) { Text(s.open) }
               IconButton(onClick = {
                 readingScope.launch {
-                  val updated = com.nekonaru.pedeef.data.ReadingList.remove(context, item.path)
+                  val updated = ReadingList.remove(context, item.path)
                   withContext(Dispatchers.Main) { readingList = updated }
                 }
               }) { Icon(Icons.Default.Close, contentDescription = s.delete) }
@@ -515,13 +505,14 @@ fun HomeScreen(
           }
         }
       },
-      confirmButton = { androidx.compose.material3.TextButton(onClick = { showReadingList = false }) { Text(s.ok) } },
+      confirmButton = { TextButton(onClick = { showReadingList = false }) { Text(s.ok) } },
     )
   }
   if (showPinOrder) {
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
       onDismissRequest = { showPinOrder = false },
-      title = { Text(s.pinnedOrder) },
+      shape = MaterialTheme.shapes.extraLarge,
+      title = { Text(s.pinnedOrder, style = MaterialTheme.typography.headlineSmall) },
       text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
           pinnedIds.forEachIndexed { i, id ->
@@ -538,137 +529,380 @@ fun HomeScreen(
           }
         }
       },
-      confirmButton = { androidx.compose.material3.TextButton(onClick = { showPinOrder = false }) { Text(s.ok) } },
+      confirmButton = { TextButton(onClick = { showPinOrder = false }) { Text(s.ok) } },
     )
   }
 }
 
+@Composable
+private fun chipBorder(selected: Boolean): androidx.compose.foundation.BorderStroke =
+  androidx.compose.foundation.BorderStroke(
+    1.dp,
+    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+  )
+
+/** Rounded search field with a hairline that turns into the accent while focused. */
+@Composable
+private fun SearchField(query: String, onQueryChange: (String) -> Unit, onClear: () -> Unit, onSearch: () -> Unit, placeholder: String, clearLabel: String) {
+  OutlinedTextField(
+    value = query,
+    onValueChange = onQueryChange,
+    placeholder = { Text(placeholder, style = MaterialTheme.typography.bodyMedium) },
+    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
+    trailingIcon = {
+      AnimatedVisibility(query.isNotEmpty(), enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
+        IconButton(onClick = onClear, modifier = Modifier.size(Dimens.TouchMin)) {
+          Icon(Icons.Default.Close, contentDescription = clearLabel, modifier = Modifier.size(18.dp))
+        }
+      }
+    },
+    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+    singleLine = true,
+    shape = RoundedCornerShape(Dimens.ControlRadius),
+    colors = OutlinedTextFieldDefaults.colors(
+      focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+      unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+      focusedBorderColor = MaterialTheme.colorScheme.primary,
+      unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+    ),
+    modifier = Modifier.fillMaxWidth(),
+  )
+}
+
+/** The one focal card on Home: scan. Terracotta, with a folded page corner drawn behind. */
+@Composable
+private fun ScanHero(onScan: () -> Unit, title: String, body: String, badge: String) {
+  val source = rememberPressSource()
+  val pressed by source.collectIsPressedAsState()
+  val motion = LocalMotionSpec.current
+  val shift by animateDpAsState(if (pressed) 5.dp else 0.dp, motion.motion(Motion.press()), label = "heroArrow")
+  val fold = MaterialTheme.colorScheme.onPrimary
+  Surface(
+    onClick = onScan,
+    shape = RoundedCornerShape(Dimens.CardRadiusLg),
+    color = MaterialTheme.colorScheme.primary,
+    interactionSource = source,
+    modifier = Modifier.fillMaxWidth().pressScale(source, 0.985f),
+  ) {
+    Box {
+      // The brand's folded corner, oversized and clipped by the card.
+      Canvas(Modifier.matchParentSize()) {
+        val w = size.width
+        val h = size.height
+        val corner = 92f
+        drawPath(
+          Path().apply {
+            moveTo(w, 0f)
+            lineTo(w, corner)
+            lineTo(w - corner, 0f)
+            close()
+          },
+          fold.copy(alpha = 0.14f),
+        )
+        drawCircle(fold.copy(alpha = 0.08f), radius = h * 0.9f, center = Offset(w * 0.92f, h * 0.15f))
+      }
+      Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(Dimens.Lg)) {
+        Box(
+          Modifier.size(56.dp).background(fold.copy(alpha = 0.2f), RoundedCornerShape(18.dp)),
+          contentAlignment = Alignment.Center,
+        ) {
+          Icon(Icons.Default.DocumentScanner, contentDescription = null, tint = fold, modifier = Modifier.size(28.dp))
+        }
+        Column(Modifier.padding(start = Dimens.Lg).weight(1f)) {
+          Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = fold)
+          Text(body, style = MaterialTheme.typography.bodyMedium, color = fold.copy(alpha = 0.92f))
+          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Dimens.Xs)) {
+            Box(Modifier.size(6.dp).background(fold.copy(alpha = 0.85f), CircleShape))
+            Text(badge, style = MaterialTheme.typography.labelSmall, color = fold.copy(alpha = 0.92f), modifier = Modifier.padding(start = 6.dp))
+          }
+        }
+        Icon(Icons.Default.ArrowForward, contentDescription = null, tint = fold, modifier = Modifier.graphicsLayer { translationX = shift.toPx() })
+      }
+    }
+  }
+}
+
+@Composable
+private fun QuickActionRow(onBatch: () -> Unit, batchLabel: String, pins: List<Tool>, indonesian: Boolean, onOpenTool: (String) -> Unit) {
+  Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Dimens.Sm)) {
+    QuickPill(Icons.Default.AccountTree, batchLabel, primary = true, onClick = onBatch)
+    pins.forEach { tool ->
+      QuickPill(toolIcon(tool.id), tool.title(indonesian), primary = false, onClick = { onOpenTool(tool.id) })
+    }
+  }
+}
+
+@Composable
+private fun QuickPill(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, primary: Boolean, onClick: () -> Unit) {
+  val source = rememberPressSource()
+  Surface(
+    onClick = onClick,
+    shape = RoundedCornerShape(Dimens.ControlRadius),
+    color = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
+    border = if (primary) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+    interactionSource = source,
+    modifier = Modifier.pressScale(source, 0.96f),
+  ) {
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      modifier = Modifier.padding(horizontal = Dimens.Md, vertical = 9.dp),
+    ) {
+      Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp), tint = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary)
+      Text(
+        label,
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = 1,
+        color = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(start = 6.dp),
+      )
+    }
+  }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+  Text(
+    text.uppercase(),
+    style = MaterialTheme.typography.labelMedium,
+    fontWeight = FontWeight.SemiBold,
+    letterSpacing = 1.1.sp,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.padding(top = Dimens.Lg, bottom = Dimens.Sm, start = Dimens.Xs),
+  )
+}
+
+@Composable
+private fun ContinueCard(name: String, page: Int, title: String, pageLabel: String, onClick: () -> Unit) {
+  PaperCard(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(top = Dimens.Md)) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(Dimens.Md)) {
+      MiniPage(width = 38.dp, height = 48.dp, accent = MaterialTheme.colorScheme.primary)
+      Column(Modifier.padding(start = Dimens.Md).weight(1f)) {
+        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      }
+      Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+        Text(
+          pageLabel,
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onPrimaryContainer,
+          modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun ReadingListCard(count: Int, first: String, title: String, onClick: () -> Unit) {
+  PaperCard(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(top = Dimens.Md)) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(Dimens.Md)) {
+      Box(
+        Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(12.dp)),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(Icons.Default.Bookmarks, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
+      }
+      Column(Modifier.padding(start = Dimens.Md).weight(1f)) {
+        Text("$title ($count)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(first, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      }
+      Icon(Icons.Default.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+    }
+  }
+}
+
+/** A one-time tip, on a dashed note card: the stationery motif, used once. */
+@Composable
+private fun CoachNote(text: String, closeLabel: String, onClose: () -> Unit) {
+  val color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+  Row(
+    verticalAlignment = Alignment.CenterVertically,
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(top = Dimens.Md)
+      .clip(RoundedCornerShape(Dimens.CardRadius))
+      .background(MaterialTheme.colorScheme.surfaceContainerLow)
+      .dashBorder(color)
+      .padding(start = Dimens.Lg, top = Dimens.Sm, bottom = Dimens.Sm, end = Dimens.Sm),
+  ) {
+    Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    IconButton(onClick = onClose) { Icon(Icons.Default.Close, contentDescription = closeLabel, modifier = Modifier.size(18.dp)) }
+  }
+}
+
+/** Dashed hairline border: paper stationery, used only on the one-time note. */
+private fun Modifier.dashBorder(color: Color): Modifier = drawBehind {
+  val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
+    width = 1.dp.toPx(),
+    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(12f, 8f)),
+  )
+  drawRoundRect(
+    color = color,
+    cornerRadius = CornerRadius(Dimens.CardRadius.toPx()),
+    style = stroke,
+  )
+}
+
 /**
- * Fades and lifts the first few tool cards in, 20 ms apart (micro cascade).
+ * Fades and lifts the first few tool cards in, 22 ms apart (micro cascade).
  * Later items and reduced motion render immediately.
  */
 @Composable
 private fun Modifier.staggerAppear(index: Int): Modifier {
-  val motion = com.nekonaru.pedeef.ui.theme.LocalMotionSpec.current
-  if (index >= 6 || motion.short == 0) return this
+  val motion = LocalMotionSpec.current
+  if (index >= 10 || motion.short == 0) return this
   // Saveable: a lazy item is disposed off-screen, and the cascade must not replay.
   var shown by rememberSaveable { mutableStateOf(false) }
   LaunchedEffect(Unit) {
-    kotlinx.coroutines.delay(index * 20L)
+    kotlinx.coroutines.delay(index * Motion.Stagger.toLong())
     shown = true
   }
-  val alpha by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, tween(motion.short), label = "staggerAlpha")
-  val lift by androidx.compose.animation.core.animateDpAsState(if (shown) 0.dp else 12.dp, tween(motion.short), label = "staggerLift")
-  return this.alpha(alpha).offset(y = lift)
+  val alpha by animateFloatAsState(if (shown) 1f else 0f, motion.motion(Motion.settle()), label = "staggerAlpha")
+  val lift by animateFloatAsState(if (shown) 0f else 24f, motion.motion(Motion.settle()), label = "staggerLift")
+  return this.alpha(alpha).graphicsLayer { translationY = lift }
 }
 
 @Composable
 private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, onOpen: (String) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false, listMode: Boolean = false, onTogglePin: () -> Unit) {
   val pinned = tool.id in pinnedIds
   val icon = toolIcon(tool.id)
-  val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-  val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-  val pressed by interaction.collectIsPressedAsState()
-  val pressScale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.97f else 1f, label = "pressScale")
+  val haptic = LocalHapticFeedback.current
+  val source = rememberPressSource()
   val pinTint by animateColorAsState(
-    if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+    if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
     label = "pinTint",
   )
+  val pinScale by animateFloatAsState(if (pinned) 1.1f else 1f, label = "pinScale")
+  val (tile, onTile) = sectionTint(tool.section)
+  val pinLabel = if (pinned) {
+    if (indonesian) "Lepas sematan" else "Unpin"
+  } else {
+    if (indonesian) "Sematkan" else "Pin"
+  }
+  val pinButton: @Composable () -> Unit = {
+    IconButton(
+      onClick = {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        onTogglePin()
+      },
+      modifier = Modifier.size(Dimens.TouchMin),
+    ) {
+      Icon(
+        if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+        contentDescription = pinLabel,
+        tint = pinTint,
+        modifier = Modifier.size(18.dp).graphicsLayer { scaleX = pinScale; scaleY = pinScale },
+      )
+    }
+  }
   if (listMode) {
     // One wide row per tool when the list layout is chosen.
-    Surface(
-      onClick = { onOpen(tool.id) },
-      shape = RoundedCornerShape(Dimens.CardRadius),
-      tonalElevation = 2.dp,
-      interactionSource = interaction,
-      modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = pressScale; scaleY = pressScale },
-    ) {
-      Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(36.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-          Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
+    PaperCard(onClick = { onOpen(tool.id) }, modifier = modifier.fillMaxWidth()) {
+      Row(Modifier.padding(start = Dimens.Md, top = Dimens.Sm, bottom = Dimens.Sm, end = Dimens.Xs), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).background(tile, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+          Icon(icon, contentDescription = null, tint = onTile, modifier = Modifier.size(21.dp))
         }
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+        Column(Modifier.weight(1f).padding(horizontal = Dimens.Md)) {
           Text(tool.title(indonesian), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
           Text(tool.desc(indonesian), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        IconButton(onClick = {
-          haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-          onTogglePin()
-        }) {
-          Icon(
-            if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-            contentDescription = if (pinned) (if (indonesian) "Lepas sematan" else "Unpin") else (if (indonesian) "Sematkan" else "Pin"),
-            tint = pinTint,
-          )
-        }
+        pinButton()
       }
     }
     return
   }
-  Surface(
-    onClick = { onOpen(tool.id) },
-    shape = RoundedCornerShape(Dimens.CardRadius),
-    tonalElevation = 2.dp,
-    interactionSource = interaction,
-    modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = pressScale; scaleY = pressScale },
-  ) {
-    Column(Modifier.padding(if (compact) 8.dp else 12.dp)) {
-      // The pin overlays the header: a full 48 dp target without squeezing the icon box
+  PaperCard(onClick = { onOpen(tool.id) }, modifier = modifier.fillMaxWidth()) {
+    Column(Modifier.padding(if (compact) Dimens.Sm else Dimens.Md)) {
+      // The pin overlays the header: a full 48 dp target without squeezing the icon tile
       // in a narrow three-column cell.
       Box(Modifier.fillMaxWidth()) {
         Box(
-          Modifier.align(Alignment.CenterStart).size(if (compact) 32.dp else 40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+          Modifier.align(Alignment.CenterStart).size(if (compact) 36.dp else 42.dp).background(tile, RoundedCornerShape(if (compact) 11.dp else 13.dp)),
           contentAlignment = Alignment.Center,
         ) {
-          Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(if (compact) 18.dp else 22.dp))
+          Icon(icon, contentDescription = null, tint = onTile, modifier = Modifier.size(if (compact) 19.dp else 22.dp))
         }
-        IconButton(onClick = {
-          haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-          onTogglePin()
-        }, modifier = Modifier.align(Alignment.TopEnd).size(Dimens.TouchMin)) {
-          Icon(
-            if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-            contentDescription = if (pinned) (if (indonesian) "Lepas sematan" else "Unpin") else (if (indonesian) "Sematkan" else "Pin"),
-            tint = pinTint,
-          )
-        }
+        Box(Modifier.align(Alignment.TopEnd)) { pinButton() }
       }
-      Text(tool.title(indonesian), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
-      Text(tool.desc(indonesian), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+      Text(
+        tool.title(indonesian),
+        style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = if (compact) Dimens.Xs else 6.dp),
+      )
+      Text(
+        tool.desc(indonesian),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 2.dp),
+      )
     }
   }
 }
 
+/** One container pair per section, cycling the theme's three container roles. */
 @Composable
-private fun RecentCard(entry: com.nekonaru.pedeef.data.FileEntry, onClick: () -> Unit) {
+private fun sectionTint(section: Int): Pair<Color, Color> = when (((section % 3) + 3) % 3) {
+  0 -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+  1 -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+  else -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+}
+
+/** A small drawn page with a folded corner. The identity motif, at thumbnail size. */
+@Composable
+private fun MiniPage(width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, accent: Color) {
+  val sheet = MaterialTheme.colorScheme.surface
+  val fold = MaterialTheme.colorScheme.surfaceContainerHighest
+  val rule = accent.copy(alpha = 0.35f)
+  Canvas(Modifier.size(width, height)) {
+    val w = size.width
+    val h = size.height
+    val foldSize = w * 0.3f
+    drawRoundRect(color = sheet, cornerRadius = CornerRadius(8f, 8f))
+    drawPath(
+      Path().apply {
+        moveTo(w - foldSize, 0f)
+        lineTo(w - foldSize, foldSize)
+        lineTo(w, foldSize)
+        close()
+      },
+      fold,
+    )
+    drawRoundRect(color = rule, topLeft = Offset(w * 0.2f, h * 0.42f), size = Size(w * 0.6f, 4f), cornerRadius = CornerRadius(2f, 2f))
+    drawRoundRect(color = rule, topLeft = Offset(w * 0.2f, h * 0.55f), size = Size(w * 0.45f, 4f), cornerRadius = CornerRadius(2f, 2f))
+    drawRoundRect(color = accent, topLeft = Offset(w * 0.2f, h * 0.7f), size = Size(w * 0.5f, 5f), cornerRadius = CornerRadius(2.5f, 2.5f))
+  }
+}
+
+@Composable
+private fun RecentCard(entry: FileEntry, onClick: () -> Unit) {
   val date = remember(entry.modified) { java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault()).format(java.util.Date(entry.modified)) }
-  Surface(
+  PaperCard(
     onClick = onClick,
     shape = RoundedCornerShape(Dimens.CardRadiusSm),
-    tonalElevation = 2.dp,
-    modifier = Modifier.width(150.dp),
+    modifier = Modifier.width(190.dp),
   ) {
-    Column(Modifier.padding(12.dp)) {
-      Box(
-        Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-        contentAlignment = Alignment.Center,
-      ) {
-        Icon(Icons.Default.Article, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
+    Row(Modifier.padding(Dimens.Md), verticalAlignment = Alignment.CenterVertically) {
+      MiniPage(width = 34.dp, height = 44.dp, accent = MaterialTheme.colorScheme.primary)
+      Column(Modifier.padding(start = Dimens.Md)) {
+        Text(
+          entry.name,
+          style = MaterialTheme.typography.bodyMedium,
+          fontWeight = FontWeight.Medium,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+          "$date  -  ${fmtSize(entry.size)}",
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(top = 2.dp),
+        )
       }
-      Text(
-        entry.name,
-        style = MaterialTheme.typography.bodyMedium,
-        fontWeight = FontWeight.Medium,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 8.dp),
-      )
-      Text(
-        "${date}  -  ${com.nekonaru.pedeef.ui.kit.fmtSize(entry.size)}",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 2.dp),
-      )
     }
   }
 }
@@ -676,15 +910,22 @@ private fun RecentCard(entry: com.nekonaru.pedeef.data.FileEntry, onClick: () ->
 /** Placeholder shown while the recent files scan is still running. */
 @Composable
 private fun RecentSkeleton() {
-  Surface(
-    shape = RoundedCornerShape(Dimens.CardRadiusSm),
-    tonalElevation = 2.dp,
-    modifier = Modifier.width(150.dp),
-  ) {
-    Column(Modifier.padding(Dimens.Md)) {
-      Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
-      Box(Modifier.fillMaxWidth().padding(top = Dimens.Md).height(12.dp).clip(RoundedCornerShape(Dimens.Xs)).background(MaterialTheme.colorScheme.surfaceVariant))
-      Box(Modifier.fillMaxWidth(0.6f).padding(top = Dimens.Sm).height(10.dp).clip(RoundedCornerShape(Dimens.Xs)).background(MaterialTheme.colorScheme.surfaceVariant))
+  val motion = LocalMotionSpec.current
+  val infinite = rememberInfiniteTransition(label = "skeleton")
+  val animated by infinite.animateFloat(
+    initialValue = 0.35f,
+    targetValue = 0.7f,
+    animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+    label = "skeletonAlpha",
+  )
+  val pulse = if (motion.reduced) 0.6f else animated
+  PaperCard(shape = RoundedCornerShape(Dimens.CardRadiusSm), modifier = Modifier.width(190.dp)) {
+    Row(Modifier.padding(Dimens.Md), verticalAlignment = Alignment.CenterVertically) {
+      Box(Modifier.size(width = 34.dp, height = 44.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = pulse)))
+      Column(Modifier.padding(start = Dimens.Md).weight(1f)) {
+        Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(Dimens.Xs)).background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = pulse)))
+        Box(Modifier.fillMaxWidth(0.6f).padding(top = Dimens.Sm).height(10.dp).clip(RoundedCornerShape(Dimens.Xs)).background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = pulse)))
+      }
     }
   }
 }
