@@ -684,10 +684,18 @@ fun FilesScreen(
           ) {
             if (!hidePreview) {
               Box(
-                Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, androidx.compose.foundation.shape.CircleShape),
+                Modifier.size(40.dp).background(
+                  if (entry.isDir) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer,
+                  RoundedCornerShape(12.dp),
+                ),
                 contentAlignment = Alignment.Center,
               ) {
-                Icon(iconFor(entry), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+                Icon(
+                  iconFor(entry),
+                  contentDescription = null,
+                  tint = if (entry.isDir) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+                  modifier = Modifier.size(22.dp),
+                )
               }
             }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -716,7 +724,6 @@ fun FilesScreen(
               }) {
                 Icon(if (entry.file.absolutePath in starred) Icons.Default.Star else Icons.Default.StarBorder, contentDescription = if (entry.file.absolutePath in starred) s.unstar else s.star)
               }
-              IconButton(onClick = { shareFile(entry) }) { Icon(Icons.Default.Share, contentDescription = s.share) }
             } else {
               Box(Modifier.size(48.dp))
             }
@@ -727,6 +734,7 @@ fun FilesScreen(
                 DropdownMenuItem(text = { Text(s.rename) }, leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }, onClick = { menu = false; renameError = null; renameTarget = entry; renameText = entry.name })
                 DropdownMenuItem(text = { Text(s.moveTo) }, leadingIcon = { Icon(Icons.Default.DriveFileMove, contentDescription = null) }, onClick = { menu = false; moveError = null; moveTarget = entry })
                 if (!entry.isDir) {
+                  DropdownMenuItem(text = { Text(s.share) }, leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) }, onClick = { menu = false; shareFile(entry) })
                   // "Hide previews" must hide the real preview, not only the icon.
                   if (entry.name.endsWith(".pdf", true) && !hidePreview) {
                     DropdownMenuItem(text = { Text(s.preview) }, leadingIcon = { Icon(Icons.Default.Article, contentDescription = null) }, onClick = {

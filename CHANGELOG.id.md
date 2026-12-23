@@ -12,6 +12,7 @@ Wajah baru Pedeef: meja kertas yang hangat, satu aksen terakota, dan gerak yang 
 - **Identitas kertas:** sudut halaman terlipat kini muncul di kartu pindai, empty state, onboarding, cap layar kunci, dan widget layar utama.
 - **Masthead Home:** merek, sapaan, pencarian, pindai, aksi cepat, lanjut membaca, file terbaru, dan grid alat berbagi satu hierarki yang lebih jelas.
 - **Onboarding dan layar kunci baru:** halaman paralaks dengan titik beranimasi, dan layar kunci yang bergetar saat PIN salah.
+- **Transisi hero:** ikon alat berpindah dari kartunya di Home ke header layar alat.
 
 ### Peningkatan
 
@@ -20,6 +21,7 @@ Wajah baru Pedeef: meja kertas yang hangat, satu aksen terakota, dan gerak yang 
 - **Gerak:** umpan balik tekan berupa skala spring di layer transform, perpindahan tab mengendap di tempat, dan setiap durasi tetap mengikuti pengaturan animasi sistem.
 - **Layar alat:** langkah wizard menjadi jejak kertas bersambung, dan aksi utama duduk di bar yang tenang.
 - **Layar Files:** aksi sekunder dipindah ke satu menu overflow, jadi top bar bukan lagi deretan ikon.
+- **Viewer:** penghitung halaman melayang dengan garis progres membuka thumbnail, dan kolom pencariannya seragam dengan layar lain.
 - **Aksesibilitas:** palet baru lolos kontras WCAG AA di terang dan gelap, dan target sentuh tetap 48 dp.
 
 ### Instal / Perbarui

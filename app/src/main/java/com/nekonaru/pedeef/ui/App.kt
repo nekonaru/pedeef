@@ -50,6 +50,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -404,6 +405,9 @@ Every tool runs without a network."""
       }
       // One motion language for every route change: decelerate in, accelerate out,
       // scaled by the system animation setting through MotionSpec.
+      // One shared transition scope for the whole nav graph: a tool icon can travel
+      // from its card on Home into the tool screen's header.
+      SharedTransitionLayout {
       NavHost(
         navController = nav,
         startDestination = "shell",
@@ -431,6 +435,8 @@ Every tool runs without a network."""
         },
       ) {
         composable("shell") {
+          // The nav destination's visibility scope, captured before the tab AnimatedContent shadows it.
+          val animationScope = this
           AnimatedContent(
             targetState = tab,
             transitionSpec = {
@@ -458,6 +464,8 @@ Every tool runs without a network."""
                 onToggleColumns = { update { it.copy(gridColumns = if (it.gridColumns == 2) 3 else 2) } },
                 onOpenFolder = { path -> filesInitialDir = path; tab = Tab.Files },
                 toolView = settings.toolView,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = animationScope,
               )
               Tab.Files -> FilesScreen(
                 onOpenViewer = { bytes, name -> openViewer(bytes, name) },
@@ -481,6 +489,8 @@ Every tool runs without a network."""
             onBack = { nav.popBackStack() },
             // A tool result is not saved yet: the viewer must offer Save to files.
             onOpenViewer = { bytes, name -> openViewer(bytes, name, persisted = false) },
+            sharedTransitionScope = this@SharedTransitionLayout,
+            animatedVisibilityScope = this,
           )
         }
         composable("compare") { com.nekonaru.pedeef.ui.compare.CompareScreen(onBack = { nav.popBackStack() }, nightMode = settings.nightMode) }
@@ -499,6 +509,7 @@ Every tool runs without a network."""
             onEditPages = { nav.navigate("tool/organize") },
           )
         }
+      }
       }
     }
   }
