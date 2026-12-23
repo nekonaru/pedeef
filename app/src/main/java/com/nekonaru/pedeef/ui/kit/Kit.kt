@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -337,6 +338,56 @@ fun Btn(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enable
 
 @Composable
 fun Spinner() { CircularProgressIndicator(strokeWidth = 2.dp) }
+
+/**
+ * Page selector for the page editors: one compact chip per page, a dot when the page
+ * already carries marks. The touch target stays 48 dp while the chip itself stays small.
+ */
+@Composable
+fun PageStrip(
+  count: Int,
+  current: Int,
+  marked: (Int) -> Boolean,
+  onSelect: (Int) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  androidx.compose.foundation.lazy.LazyRow(
+    modifier = modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(Dimens.Sm),
+  ) {
+    items(count) { i ->
+      val selected = i == current
+      val dot = MaterialTheme.colorScheme.primary
+      Surface(
+        onClick = { onSelect(i) },
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        border = BorderStroke(
+          1.dp,
+          if (selected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+        ),
+        modifier = Modifier.minimumInteractiveComponentSize(),
+      ) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.Center,
+          modifier = Modifier.padding(horizontal = Dimens.Md, vertical = Dimens.Sm),
+        ) {
+          Text("${i + 1}", style = MaterialTheme.typography.labelLarge)
+          if (marked(i)) {
+            Box(
+              Modifier
+                .padding(start = 5.dp)
+                .size(5.dp)
+                .background(if (selected) MaterialTheme.colorScheme.onPrimary else dot, CircleShape),
+            )
+          }
+        }
+      }
+    }
+  }
+}
 
 /** The generic form renderer for a tool's options. */
 @Composable

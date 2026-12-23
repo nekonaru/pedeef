@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -25,6 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -60,7 +63,10 @@ import com.nekonaru.pedeef.engine.SignItem
 import com.nekonaru.pedeef.tools.Opts
 import com.nekonaru.pedeef.tools.put
 
+import com.nekonaru.pedeef.ui.kit.PageStrip
 import com.nekonaru.pedeef.ui.kit.rememberPdfSession
+import com.nekonaru.pedeef.ui.kit.PaperCard
+import com.nekonaru.pedeef.ui.theme.Dimens
 import com.nekonaru.pedeef.engine.readCapped
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
@@ -154,21 +160,17 @@ fun FillSignEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
   }
 
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-      items(count) { i ->
-        val n = items.count { it.page == i }
-        Surface(
-          onClick = { page = i; pendingKind = null },
-          shape = RoundedCornerShape(10.dp),
-          tonalElevation = if (i == page) 4.dp else 1.dp,
-          color = if (i == page) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        ) {
-          Text("${i + 1}${if (n > 0) " *" else ""}", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
-        }
-      }
-    }
+    PageStrip(
+      count = count,
+      current = page,
+      marked = { i -> items.any { it.page == i } },
+      onSelect = { page = it; pendingKind = null },
+    )
 
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(
+      horizontalArrangement = Arrangement.spacedBy(Dimens.Sm),
+      verticalArrangement = Arrangement.spacedBy(Dimens.Sm),
+    ) {
       FilledTonalButton(onClick = { showTextDialog = true }) { Icon(Icons.Default.TextFields, contentDescription = null, modifier = Modifier.size(16.dp)); Text(if (indonesian) " Teks" else " Text") }
       FilledTonalButton(onClick = { showSignaturePad = true }) { Icon(Icons.Default.Draw, contentDescription = null, modifier = Modifier.size(16.dp)); Text(if (indonesian) " TTD" else " Sign") }
       FilledTonalButton(onClick = { showSignatures = true }) {
@@ -219,44 +221,75 @@ fun FillSignEditor(bytes: ByteArray?, opts: Opts, cacheDir: File, onChange: (Opt
 
     for ((index, item) in items.withIndex()) {
       if (item.page != page) continue
-      Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-        Text(
-          "${if (item.kind == "text") "T" else "IMG"}: ${item.text.ifEmpty { "image" }}  p.${item.page + 1}",
-          style = MaterialTheme.typography.bodyMedium,
-          maxLines = 1,
-          modifier = Modifier.weight(1f),
-        )
-        TextButton(onClick = {
-          apply(items.mapIndexed { i, it ->
-            if (i != index) it
-            else if (it.kind == "text") it.copy(size = (it.size / 1.25f).coerceAtLeast(0.008f)) else it.copy(w = (it.w / 1.2f).coerceAtLeast(0.05f), h = (it.h / 1.2f).coerceAtLeast(0.02f))
-          })
-        }) { Text("A-") }
-        TextButton(onClick = {
-          apply(items.mapIndexed { i, it ->
-            if (i != index) it
-            else if (it.kind == "text") it.copy(size = (it.size * 1.25f).coerceAtMost(0.1f)) else it.copy(w = (it.w * 1.2f).coerceAtMost(0.9f), h = (it.h * 1.2f).coerceAtMost(0.9f))
-          })
-        }) { Text("A+") }
-        TextButton(onClick = { apply(items.mapIndexed { i, it -> if (i == index) it.copy(angle = (it.angle + 15f) % 360f) else it }) }) { Text("15°") }
-        TextButton(onClick = {
-          apply(items.mapIndexed { i, it ->
-            if (i == index && it.kind == "text") {
-              val next = TEXT_COLORS[(TEXT_COLORS.indexOf(it.color).let { c -> if (c < 0) 0 else (c + 1) % TEXT_COLORS.size })]
-              it.copy(color = next)
-            } else it
-          })
-        }) { Text(s.color, color = if (item.color != null) parseHex(item.color) else MaterialTheme.colorScheme.onSurface) }
-        androidx.compose.material3.IconButton(onClick = {
-          val removed = items.getOrNull(index)
-          val remaining = items.filterIndexed { i, _ -> i != index }
-          apply(remaining)
-          // A placed picture keeps a PNG in sign-images: delete it with its item.
-          if (removed != null && removed.kind != "text" && remaining.none { it.uri == removed.uri }) {
-            deletePlacedImage(removed.uri)
+      PaperCard(modifier = Modifier.fillMaxWidth().padding(top = Dimens.Xs)) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          modifier = Modifier.padding(start = Dimens.Md, top = Dimens.Sm, end = Dimens.Xs),
+        ) {
+          Box(
+            Modifier.size(32.dp).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+          ) {
+            Icon(
+              if (item.kind == "text") Icons.Default.TextFields else Icons.Default.Image,
+              contentDescription = null,
+              modifier = Modifier.size(16.dp),
+              tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
           }
-        }) {
-          Icon(Icons.Default.Delete, contentDescription = s.delete)
+          Column(Modifier.weight(1f).padding(horizontal = Dimens.Sm)) {
+            Text(
+              item.text.ifEmpty { if (item.kind == "text") "Text" else "Image" },
+              style = MaterialTheme.typography.titleSmall,
+              maxLines = 1,
+              overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Text(
+              "${s.pageName} ${item.page + 1}",
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          IconButton(onClick = {
+            val removed = items.getOrNull(index)
+            val remaining = items.filterIndexed { i, _ -> i != index }
+            apply(remaining)
+            // A placed picture keeps a PNG in sign-images: delete it with its item.
+            if (removed != null && removed.kind != "text" && remaining.none { it.uri == removed.uri }) {
+              deletePlacedImage(removed.uri)
+            }
+          }) {
+            Icon(Icons.Default.Delete, contentDescription = s.delete)
+          }
+        }
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(Dimens.Xs),
+          verticalAlignment = Alignment.CenterVertically,
+          modifier = Modifier.padding(start = Dimens.Sm, end = Dimens.Sm, bottom = Dimens.Xs),
+        ) {
+          TextButton(onClick = {
+            apply(items.mapIndexed { i, it ->
+              if (i != index) it
+              else if (it.kind == "text") it.copy(size = (it.size / 1.25f).coerceAtLeast(0.008f)) else it.copy(w = (it.w / 1.2f).coerceAtLeast(0.05f), h = (it.h / 1.2f).coerceAtLeast(0.02f))
+            })
+          }) { Text("A-") }
+          TextButton(onClick = {
+            apply(items.mapIndexed { i, it ->
+              if (i != index) it
+              else if (it.kind == "text") it.copy(size = (it.size * 1.25f).coerceAtMost(0.1f)) else it.copy(w = (it.w * 1.2f).coerceAtMost(0.9f), h = (it.h * 1.2f).coerceAtMost(0.9f))
+            })
+          }) { Text("A+") }
+          TextButton(onClick = { apply(items.mapIndexed { i, it -> if (i == index) it.copy(angle = (it.angle + 15f) % 360f) else it }) }) { Text("15°") }
+          if (item.kind == "text") {
+            TextButton(onClick = {
+              apply(items.mapIndexed { i, it ->
+                if (i == index) {
+                  val next = TEXT_COLORS[(TEXT_COLORS.indexOf(it.color).let { c -> if (c < 0) 0 else (c + 1) % TEXT_COLORS.size })]
+                  it.copy(color = next)
+                } else it
+              })
+            }) { Text(s.color, color = parseHex(item.color)) }
+          }
         }
       }
     }

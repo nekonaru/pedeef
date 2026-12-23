@@ -25,6 +25,9 @@ A fresh face for Pedeef: a warm paper desk, one terracotta accent, and motion th
 - **Organize Pages:** tap a page to select it, then move, rotate, remove or restore it from one action bar. Tiles animate when they reorder, and the four squeezed buttons per tile are gone.
 - **Batch:** live progress in a paper card with a stop action, and the finished report in its own card.
 - **Compare:** each column is labelled with its file name.
+- **Fill & Sign:** the action buttons wrap instead of overflowing on narrow screens, each placed item is a card with its own controls, and the color control only appears for text.
+- **Workflow:** each step is a collapsible card with a summary of its condition and repeat count.
+- **Page strip:** one shared page selector in Crop, Redact and Fill & Sign, with a dot for pages that already carry marks.
 - **Accessibility:** the new palette passes WCAG AA contrast in light and dark, and touch targets stay at 48 dp.
 
 ### Install / Update
