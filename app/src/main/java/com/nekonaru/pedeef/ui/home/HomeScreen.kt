@@ -49,7 +49,6 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Reorder
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.DocumentScanner
@@ -239,13 +238,15 @@ fun HomeScreen(
             Text("Pedeef", style = CaveatBrand, fontSize = 34.sp, color = MaterialTheme.colorScheme.primary)
             Text(greeting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
-          IconButton(onClick = onToggleColumns, modifier = Modifier.size(Dimens.TouchMin)) {
-            Icon(
-              if (toolView == "list") Icons.Default.List else Icons.Default.GridView,
-              contentDescription = s.gridColumns,
-              modifier = Modifier.size(Dimens.IconMd),
-              tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+          if (toolView != "list") {
+            IconButton(onClick = onToggleColumns, modifier = Modifier.size(Dimens.TouchMin)) {
+              Icon(
+                Icons.Default.GridView,
+                contentDescription = s.gridColumns,
+                modifier = Modifier.size(Dimens.IconMd),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
           }
         }
         Box(Modifier.height(Dimens.Lg))
