@@ -887,42 +887,6 @@ fun ViewerScreen(
           }
         }
       }
-      // A quiet page counter that opens the thumbnails: visible progress without a toolbar.
-      AnimatedVisibility(
-        visible = controlsVisible,
-        enter = androidx.compose.animation.fadeIn(tween(motion.medium)) + slideInVertically(initialOffsetY = { it / 2 }, animationSpec = tween(motion.medium)),
-        exit = androidx.compose.animation.fadeOut(tween(motion.short)),
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Dimens.Lg),
-      ) {
-        Surface(
-          onClick = { poke(); showThumbs = true; gridThumbs = true },
-          shape = RoundedCornerShape(20.dp),
-          color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
-          shadowElevation = 3.dp,
-        ) {
-          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text(
-              "$currentPage / $n",
-              style = MaterialTheme.typography.labelMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Box(
-              Modifier
-                .padding(start = 10.dp)
-                .width(56.dp)
-                .height(4.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(2.dp)),
-            ) {
-              Box(
-                Modifier
-                  .fillMaxWidth(if (n <= 0) 0f else (currentPage.toFloat() / n).coerceIn(0f, 1f))
-                  .height(4.dp)
-                  .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)),
-              )
-            }
-          }
-        }
-      }
       // Bookmarks are presented as a draggable bottom sheet.
       if (showBookmarks) {
         ModalBottomSheet(onDismissRequest = { showBookmarks = false }) {
@@ -1194,14 +1158,32 @@ fun ViewerScreen(
           color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
           shape = RoundedCornerShape(18.dp),
         ) {
-          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
-            IconButton(onClick = { scrollToPage(if (spread) (currentPage - 3).coerceAtLeast(0) else (currentPage - 2).coerceAtLeast(0)) }, enabled = currentPage > 1) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = s.prevMatch) }
-            AnimatedContent(
-              targetState = if (spread && n > 1) String.format(java.util.Locale.ROOT, s.pagePair, currentPage, (currentPage + 1).coerceAtMost(n)) else String.format(java.util.Locale.ROOT, s.progressPage, currentPage, n),
-              transitionSpec = { androidx.compose.animation.fadeIn(tween(motion.short)) togetherWith androidx.compose.animation.fadeOut(tween(motion.short)) },
-              label = "pageIndicator",
-            ) { label -> Text(label, style = MaterialTheme.typography.labelLarge) }
-            IconButton(onClick = { scrollToPage(if (spread) (currentPage + 1).coerceAtMost(n - 1) else currentPage.coerceAtMost(n - 1)) }, enabled = if (spread) currentPage + 1 < n else currentPage < n) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = s.nextMatch) }
+          Column {
+            // Reading progress as a hairline on the bar itself.
+            Box(Modifier.fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+              Box(
+                Modifier
+                  .fillMaxWidth(if (n <= 0) 0f else (currentPage.toFloat() / n).coerceIn(0f, 1f))
+                  .height(2.dp)
+                  .background(MaterialTheme.colorScheme.primary),
+              )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+              IconButton(onClick = { scrollToPage(if (spread) (currentPage - 3).coerceAtLeast(0) else (currentPage - 2).coerceAtLeast(0)) }, enabled = currentPage > 1) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = s.prevMatch) }
+              Box(
+                Modifier
+                  .clickable { poke(); showThumbs = true; gridThumbs = true }
+                  .padding(horizontal = Dimens.Xs, vertical = Dimens.Sm),
+                contentAlignment = Alignment.Center,
+              ) {
+                AnimatedContent(
+                  targetState = if (spread && n > 1) String.format(java.util.Locale.ROOT, s.pagePair, currentPage, (currentPage + 1).coerceAtMost(n)) else String.format(java.util.Locale.ROOT, s.progressPage, currentPage, n),
+                  transitionSpec = { androidx.compose.animation.fadeIn(tween(motion.short)) togetherWith androidx.compose.animation.fadeOut(tween(motion.short)) },
+                  label = "pageIndicator",
+                ) { label -> Text(label, style = MaterialTheme.typography.labelLarge) }
+              }
+              IconButton(onClick = { scrollToPage(if (spread) (currentPage + 1).coerceAtMost(n - 1) else currentPage.coerceAtMost(n - 1)) }, enabled = if (spread) currentPage + 1 < n else currentPage < n) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = s.nextMatch) }
+            }
           }
         }
       }

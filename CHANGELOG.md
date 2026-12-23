@@ -21,7 +21,7 @@ A fresh face for Pedeef: a warm paper desk, one terracotta accent, and motion th
 - **Motion:** press feedback is a spring scale on the transform layer, tab changes settle in place, and every duration still follows the system animation setting.
 - **Tool screen:** the wizard steps became a connected paper trail, and the primary action sits on a quiet bar.
 - **Files screen:** secondary actions moved into one overflow menu, so the top bar is no longer a wall of icons.
-- **Viewer:** a floating page counter with a progress line opens the thumbnails, and the search field matches the rest of the app.
+- **Viewer:** the bottom page bar shows reading progress and opens the thumbnails on tap, and the search field matches the rest of the app.
 - **Organize Pages:** tap a page to select it, then move, rotate, remove or restore it from one action bar. Tiles animate when they reorder, and the four squeezed buttons per tile are gone.
 - **Batch:** live progress in a paper card with a stop action, and the finished report in its own card.
 - **Compare:** each column is labelled with its file name.
@@ -30,6 +30,8 @@ A fresh face for Pedeef: a warm paper desk, one terracotta accent, and motion th
 - **Page strip:** one shared page selector in Crop, Redact and Fill & Sign, with a dot for pages that already carry marks.
 - **Scan:** the capture form is a hero card plus a grouped option list instead of loose buttons.
 - **Files preview:** the preview sheet scrolls, shows the page in a paper card, and the open action is the shared button.
+- **Wide screens:** the navigation rail carries the brand mark and the same tonal indicator as the dock.
+- **System bars:** status and navigation icons follow the app's resolved theme, not the OS theme.
 - **Accessibility:** the new palette passes WCAG AA contrast in light and dark, and touch targets stay at 48 dp.
 
 ### Install / Update
