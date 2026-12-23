@@ -30,7 +30,7 @@ Wajah baru Pedeef: meja kertas yang hangat, satu aksen terakota, dan gerak yang 
 - **Strip halaman:** satu pemilih halaman bersama di Crop, Redaksi, dan Isi & TTD, dengan titik untuk halaman yang sudah punya tanda.
 - **Scan:** form pemindaian jadi kartu hero plus daftar opsi berkotak, bukan tombol berserakan.
 - **Preview Files:** sheet preview bisa di-scroll, halaman tampil di kartu kertas, dan aksi buka memakai tombol bersama.
-- **Layar lebar:** navigation rail membawa tanda merek dan indikator tonal yang sama dengan dock.
+- **Layar lebar:** navigation rail membawa tanda merek dan indikator tonal yang sama dengan dock, dan grid alat memuat lebih banyak kolom di tablet alih-alih meregangkan tata letak ponsel.
 - **System bar:** ikon status dan navigasi mengikuti tema aplikasi yang dipakai, bukan tema OS.
 - **Aksesibilitas:** palet baru lolos kontras WCAG AA di terang dan gelap, dan target sentuh tetap 48 dp.
 
