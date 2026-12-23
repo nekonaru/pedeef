@@ -37,11 +37,7 @@ private class RegexCollector(val regex: Regex) : PDFTextStripper() {
       offset = end
     }
     if (matches.isEmpty()) return
-    val x1 = matches.minOf { it.xDirAdj }
-    val x2 = matches.maxOf { it.xDirAdj + it.widthDirAdj }
-    val y1 = matches.minOf { it.yDirAdj }
-    val y2 = matches.maxOf { it.yDirAdj + it.heightDir }
-    if (x2 > x1 && y2 > y1) boxes.add(RectF(x1, y1, x2, y2))
+    textBox(matches)?.let { boxes.add(it) }
   }
 }
 

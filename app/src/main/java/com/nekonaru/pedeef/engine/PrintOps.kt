@@ -59,10 +59,10 @@ private class PdfPrintAdapter(private val file: File, private val displayName: S
           out.write(rewritePages(pages, total))
         }
       }
-      file.delete()
+      // The file is kept: the user can change the range or paper size and print again,
+      // which calls onWrite a second time. onFinish deletes it.
       callback.onWriteFinished(pages)
     } catch (e: Exception) {
-      file.delete()
       callback.onWriteFailed(e.message ?: "Print failed")
     }
   }

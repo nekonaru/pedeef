@@ -18,11 +18,7 @@ private class LineHighlight(val needle: String) : PDFTextStripper() {
   override fun writeString(text: String?, textPositions: MutableList<TextPosition>?) {
     if (text == null || textPositions.isNullOrEmpty()) return
     if (!norm(text).contains(norm(needle))) return
-    val x1 = textPositions.minOf { it.xDirAdj }
-    val x2 = textPositions.maxOf { it.xDirAdj + it.widthDirAdj }
-    val y1 = textPositions.minOf { it.yDirAdj }
-    val y2 = textPositions.maxOf { it.yDirAdj + it.heightDir }
-    if (x2 > x1 && y2 > y1) boxes.add(RectF(x1, y1, x2, y2))
+    textBox(textPositions)?.let { boxes.add(it) }
   }
 }
 

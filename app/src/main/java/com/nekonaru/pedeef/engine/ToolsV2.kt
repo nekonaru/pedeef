@@ -57,11 +57,7 @@ private class PhraseBoxes(val needle: String) : PDFTextStripper() {
   override fun writeString(text: String?, positions: MutableList<TextPosition>?) {
     if (text.isNullOrEmpty() || positions.isNullOrEmpty()) return
     if (!text.lowercase().replace(Regex("\\s+"), "").contains(needle)) return
-    val l = positions.minOf { it.xDirAdj }
-    val r = positions.maxOf { it.xDirAdj + it.widthDirAdj }
-    val t = positions.minOf { it.yDirAdj }
-    val b = positions.maxOf { it.yDirAdj + it.heightDir }
-    if (r > l && b > t) boxes.add(android.graphics.RectF(l, t, r, b))
+    textBox(positions)?.let { boxes.add(it) }
   }
 }
 
