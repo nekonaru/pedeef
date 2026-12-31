@@ -119,7 +119,7 @@ import com.nekonaru.pedeef.ui.kit.PaperCard
 import com.nekonaru.pedeef.ui.kit.fmtSize
 import com.nekonaru.pedeef.ui.kit.pressScale
 import com.nekonaru.pedeef.ui.kit.rememberPressSource
-import com.nekonaru.pedeef.ui.theme.CaveatBrand
+import com.nekonaru.pedeef.ui.theme.BrandStyle
 import com.nekonaru.pedeef.ui.theme.Dimens
 import com.nekonaru.pedeef.ui.theme.LocalMotionSpec
 import com.nekonaru.pedeef.ui.theme.Motion
@@ -237,18 +237,18 @@ fun HomeScreen(
       Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
           Box(
-            Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
           ) {
             androidx.compose.foundation.Image(
               painter = androidx.compose.ui.res.painterResource(com.nekonaru.pedeef.R.drawable.ic_launcher_foreground),
               contentDescription = null,
-              modifier = Modifier.size(38.dp),
+              modifier = Modifier.size(40.dp),
             )
           }
           Column(Modifier.padding(start = Dimens.Md).weight(1f)) {
-            Text("Pedeef", style = CaveatBrand, fontSize = 34.sp, color = MaterialTheme.colorScheme.primary)
-            Text(greeting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Pedeef", style = BrandStyle, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(greeting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
           if (toolView != "list") {
             IconButton(onClick = onToggleColumns, modifier = Modifier.size(Dimens.TouchMin)) {
@@ -411,7 +411,12 @@ fun HomeScreen(
             selected = section == -1,
             onClick = { section = -1 },
             label = { Text("${s.allTools} ${TOOLS.size}") },
-            shape = RoundedCornerShape(Dimens.ControlRadius),
+            shape = RoundedCornerShape(percent = 50),
+            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+              selectedContainerColor = MaterialTheme.colorScheme.primary,
+              selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+              containerColor = MaterialTheme.colorScheme.surface,
+            ),
             border = chipBorder(section == -1),
           )
           SECTIONS.forEachIndexed { i, sec ->
@@ -425,7 +430,12 @@ fun HomeScreen(
                 val icon = SECTION_ICONS[sec.first]
                 if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
               },
-              shape = RoundedCornerShape(Dimens.ControlRadius),
+              shape = RoundedCornerShape(percent = 50),
+              colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                containerColor = MaterialTheme.colorScheme.surface,
+              ),
               border = chipBorder(section == i),
             )
           }
@@ -572,10 +582,10 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, onClear:
     },
     keyboardActions = KeyboardActions(onSearch = { onSearch() }),
     singleLine = true,
-    shape = RoundedCornerShape(Dimens.ControlRadius),
+    shape = RoundedCornerShape(percent = 50),
     colors = OutlinedTextFieldDefaults.colors(
-      focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-      unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+      focusedContainerColor = MaterialTheme.colorScheme.surface,
+      unfocusedContainerColor = MaterialTheme.colorScheme.surface,
       focusedBorderColor = MaterialTheme.colorScheme.primary,
       unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
     ),
@@ -583,7 +593,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, onClear:
   )
 }
 
-/** The one focal card on Home: scan. Terracotta, with a folded page corner drawn behind. */
+/** The one focal card on Home: scan. Signal indigo, deliberately asymmetric corners. */
 @Composable
 private fun ScanHero(onScan: () -> Unit, title: String, body: String, badge: String) {
   val source = rememberPressSource()
@@ -593,16 +603,15 @@ private fun ScanHero(onScan: () -> Unit, title: String, body: String, badge: Str
   val fold = MaterialTheme.colorScheme.onPrimary
   Surface(
     onClick = onScan,
-    shape = RoundedCornerShape(Dimens.CardRadiusLg),
+    shape = RoundedCornerShape(topStart = 12.dp, topEnd = Dimens.CardRadiusLg, bottomStart = Dimens.CardRadiusLg, bottomEnd = 12.dp),
     color = MaterialTheme.colorScheme.primary,
     interactionSource = source,
     modifier = Modifier.fillMaxWidth().pressScale(source, 0.985f),
   ) {
     Box {
-      // The brand's folded corner, oversized and clipped by the card.
+      // The folded page corner, clipped by the card: the document motif, kept subtle.
       Canvas(Modifier.matchParentSize()) {
         val w = size.width
-        val h = size.height
         val corner = 92f
         drawPath(
           Path().apply {
@@ -613,7 +622,6 @@ private fun ScanHero(onScan: () -> Unit, title: String, body: String, badge: Str
           },
           fold.copy(alpha = 0.14f),
         )
-        drawCircle(fold.copy(alpha = 0.08f), radius = h * 0.9f, center = Offset(w * 0.92f, h * 0.15f))
       }
       Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(Dimens.Lg)) {
         Box(
@@ -623,14 +631,19 @@ private fun ScanHero(onScan: () -> Unit, title: String, body: String, badge: Str
           Icon(Icons.Default.DocumentScanner, contentDescription = null, tint = fold, modifier = Modifier.size(28.dp))
         }
         Column(Modifier.padding(start = Dimens.Lg).weight(1f)) {
-          Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = fold)
+          Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = fold)
           Text(body, style = MaterialTheme.typography.bodyMedium, color = fold.copy(alpha = 0.92f))
           Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Dimens.Xs)) {
             Box(Modifier.size(6.dp).background(fold.copy(alpha = 0.85f), CircleShape))
             Text(badge, style = MaterialTheme.typography.labelSmall, color = fold.copy(alpha = 0.92f), modifier = Modifier.padding(start = 6.dp))
           }
         }
-        Icon(Icons.Default.ArrowForward, contentDescription = null, tint = fold, modifier = Modifier.graphicsLayer { translationX = shift.toPx() })
+        Box(
+          Modifier.size(44.dp).background(fold.copy(alpha = 0.18f), CircleShape),
+          contentAlignment = Alignment.Center,
+        ) {
+          Icon(Icons.Default.ArrowForward, contentDescription = null, tint = fold, modifier = Modifier.graphicsLayer { translationX = shift.toPx() })
+        }
       }
     }
   }
@@ -651,8 +664,8 @@ private fun QuickPill(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
   val source = rememberPressSource()
   Surface(
     onClick = onClick,
-    shape = RoundedCornerShape(Dimens.ControlRadius),
-    color = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
+    shape = RoundedCornerShape(percent = 50),
+    color = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
     border = if (primary) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
     interactionSource = source,
     modifier = Modifier.pressScale(source, 0.96f),
@@ -694,7 +707,7 @@ private fun ContinueCard(name: String, page: Int, title: String, pageLabel: Stri
         Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         Text(name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
       }
-      Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+      Surface(shape = RoundedCornerShape(percent = 50), color = MaterialTheme.colorScheme.primaryContainer) {
         Text(
           pageLabel,
           style = MaterialTheme.typography.labelSmall,
@@ -783,11 +796,17 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
   val sharedIcon = sharedToolElement(tool.id, sharedTransitionScope, animatedVisibilityScope)
   val haptic = LocalHapticFeedback.current
   val source = rememberPressSource()
+  val pinMotion = LocalMotionSpec.current
   val pinTint by animateColorAsState(
     if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+    animationSpec = pinMotion.motion(Motion.select()),
     label = "pinTint",
   )
-  val pinScale by animateFloatAsState(if (pinned) 1.1f else 1f, label = "pinScale")
+  val pinScale by animateFloatAsState(
+    if (pinned) 1.15f else 1f,
+    animationSpec = pinMotion.motion(Motion.select()),
+    label = "pinScale",
+  )
   val (tile, onTile) = sectionTint(tool.section)
   val pinLabel = if (pinned) {
     if (indonesian) "Lepas sematan" else "Unpin"
@@ -814,8 +833,8 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
     // One wide row per tool when the list layout is chosen.
     PaperCard(onClick = { onOpen(tool.id) }, modifier = modifier.fillMaxWidth()) {
       Row(Modifier.padding(start = Dimens.Md, top = Dimens.Sm, bottom = Dimens.Sm, end = Dimens.Xs), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.then(sharedIcon).size(40.dp).background(tile, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-          Icon(icon, contentDescription = null, tint = onTile, modifier = Modifier.size(21.dp))
+        Box(Modifier.then(sharedIcon).size(42.dp).background(tile, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+          Icon(icon, contentDescription = null, tint = onTile, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f).padding(horizontal = Dimens.Md)) {
           Text(tool.title(indonesian), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -835,8 +854,8 @@ private fun ToolCard(tool: Tool, indonesian: Boolean, pinnedIds: List<String>, o
           Modifier
             .then(sharedIcon)
             .align(Alignment.CenterStart)
-            .size(if (compact) 36.dp else 42.dp)
-            .background(tile, RoundedCornerShape(if (compact) 11.dp else 13.dp)),
+            .size(if (compact) 36.dp else 44.dp)
+            .background(tile, RoundedCornerShape(if (compact) 12.dp else 16.dp)),
           contentAlignment = Alignment.Center,
         ) {
           Icon(icon, contentDescription = null, tint = onTile, modifier = Modifier.size(if (compact) 19.dp else 22.dp))

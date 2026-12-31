@@ -5,7 +5,6 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -36,15 +35,22 @@ val Poppins = FontFamily(
   Font(R.font.poppins_medium, FontWeight.Medium),
   Font(R.font.poppins_semibold, FontWeight.SemiBold),
 )
-val Caveat = FontFamily(Font(R.font.caveat, FontWeight.Medium))
-
-/** Handwritten wordmark style. Used only for the app name, never for body text. */
-val CaveatBrand = TextStyle(fontFamily = Caveat, fontWeight = FontWeight.Medium, fontSize = 30.sp)
+/**
+ * Wordmark style: tight geometric Poppins, set where the app name stands alone
+ * (masthead, lock screen, storage gate). Never used for body text.
+ */
+val BrandStyle = TextStyle(
+  fontFamily = Poppins,
+  fontWeight = FontWeight.SemiBold,
+  fontSize = 30.sp,
+  letterSpacing = (-1).sp,
+  lineHeight = 36.sp,
+)
 
 /**
  * Shared design tokens: one spacing scale, radii, and elevation rules for the whole app.
- * The scale is a 4 dp grid; the paper identity lives in the radii (soft, never pill),
- * and in the border width used by cards that sit on the same tonal surface.
+ * The scale is a 4 dp grid. Signal Studio expression lives in the radii: generous
+ * squircle cards, fully round controls, and one asymmetric hero shape on Home.
  */
 object Dimens {
   val Xxs = 2.dp
@@ -55,11 +61,11 @@ object Dimens {
   val Xl = 24.dp
   val Xxl = 32.dp
   val Xxxl = 48.dp
-  val CardRadius = 20.dp
-  val CardRadiusSm = 14.dp
-  val CardRadiusLg = 26.dp
-  val ControlRadius = 16.dp
-  val SheetRadius = 30.dp
+  val CardRadius = 28.dp
+  val CardRadiusSm = 18.dp
+  val CardRadiusLg = 32.dp
+  val ControlRadius = 20.dp
+  val SheetRadius = 36.dp
   val ChipHeight = 36.dp
   val IconSm = 18.dp
   val IconMd = 22.dp
@@ -68,7 +74,7 @@ object Dimens {
   val LabelTop = 24.dp // gap above each section label
   val LabelBottom = 8.dp
   val Hairline = 1.dp
-  val ScreenGutter = 16.dp
+  val ScreenGutter = 20.dp
   val DockHeight = 68.dp
 }
 
@@ -82,14 +88,14 @@ object Motion {
   val Accelerate = Easing { t -> t * t }
   val Linear = LinearEasing
 
-  /** Paper settling: fast, no overshoot. The default for anything that moves into place. */
-  fun <T> settle(): AnimationSpec<T> = spring(stiffness = 500f, dampingRatio = Spring.DampingRatioNoBouncy)
+  /** Studio settling: fast with a barely-there overshoot, so things land alive, not limp. */
+  fun <T> settle(): AnimationSpec<T> = spring(stiffness = 500f, dampingRatio = 0.9f)
 
-  /** A tap answered: slightly softer, with a hint of life on release. */
-  fun <T> press(): AnimationSpec<T> = spring(stiffness = 900f, dampingRatio = 0.8f)
+  /** A tap answered: a clear squash on press and a spring back on release. */
+  fun <T> press(): AnimationSpec<T> = spring(stiffness = 800f, dampingRatio = 0.7f)
 
-  /** Selection changes, chips and indicators: quick with a small overshoot. */
-  fun <T> select(): AnimationSpec<T> = spring(stiffness = 700f, dampingRatio = 0.85f)
+  /** Selection changes, chips and indicators: quick with a visible overshoot. */
+  fun <T> select(): AnimationSpec<T> = spring(stiffness = 600f, dampingRatio = 0.75f)
 
   const val Stagger = 22
 }
@@ -110,11 +116,11 @@ data class MotionSpec(val scale: Float = 1f) {
 val LocalMotionSpec = staticCompositionLocalOf { MotionSpec() }
 
 private fun typography() = Typography(
-  displayLarge = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, letterSpacing = (-0.8).sp, lineHeight = 40.sp),
-  displayMedium = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.SemiBold, fontSize = 29.sp, letterSpacing = (-0.5).sp, lineHeight = 35.sp),
-  displaySmall = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.SemiBold, fontSize = 25.sp, letterSpacing = (-0.3).sp, lineHeight = 31.sp),
-  headlineLarge = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.SemiBold, fontSize = 25.sp, letterSpacing = (-0.4).sp, lineHeight = 31.sp),
-  headlineMedium = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, letterSpacing = (-0.2).sp, lineHeight = 27.sp),
+  displayLarge = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.SemiBold, fontSize = 38.sp, letterSpacing = (-1.2).sp, lineHeight = 44.sp),
+  displayMedium = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.SemiBold, fontSize = 31.sp, letterSpacing = (-0.8).sp, lineHeight = 37.sp),
+  displaySmall = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, letterSpacing = (-0.5).sp, lineHeight = 32.sp),
+  headlineLarge = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.SemiBold, fontSize = 25.sp, letterSpacing = (-0.6).sp, lineHeight = 31.sp),
+  headlineMedium = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, letterSpacing = (-0.3).sp, lineHeight = 27.sp),
   headlineSmall = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp),
   titleLarge = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, letterSpacing = (-0.1).sp, lineHeight = 26.sp),
   titleMedium = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp),
@@ -140,135 +146,136 @@ private fun scaledTypography(scale: Float): Typography {
   )
 }
 
-/** Paper-soft corners: controls are rounded, cards softer, sheets softest. Nothing is a pill by default. */
+/** Expressive corners: squircle cards, round controls, generous sheets. Pills are for actions and chips only. */
 private val shapes = Shapes(
-  extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
-  small = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+  extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+  small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
   medium = androidx.compose.foundation.shape.RoundedCornerShape(Dimens.ControlRadius),
   large = androidx.compose.foundation.shape.RoundedCornerShape(Dimens.CardRadius),
   extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(Dimens.SheetRadius),
 )
 
-// Brand schemes: Ember (terracotta), Cherry (deep red), Arctic (cool blue).
-// The paper ground stays warm in all three: it is the product's material, not a theme.
+// Brand schemes: Signal (indigo), Berry (deep pink), Lagoon (sky blue).
+// Storage keys stay ember/cherry/arctic so saved settings keep working; only the
+// display names in Strings changed. The cool studio ground is shared by all three.
 
-// Light roles shared by every scheme: warm paper, ink, hairline outlines.
-private val paperSurface = Color(0xFFFFFCF7)
-private val paperBackground = Color(0xFFFAF5EE)
-private val paperVariant = Color(0xFFF1E9DF)
-private val inkOutline = Color(0xFF8A7A6E)
-private val inkOutlineVariant = Color(0xFFDCCFC2)
+// Light roles shared by every scheme: porcelain ground, ink text, hairline outlines.
+private val studioSurface = Color(0xFFFFFFFF)
+private val studioBackground = Color(0xFFEEF0F6)
+private val studioVariant = Color(0xFFE6E9F2)
+private val inkOutline = Color(0xFF7C8698)
+private val inkOutlineVariant = Color(0xFFBCC4D8)
 
 private val emberLight = lightColorScheme(
-  primary = Color(0xFFB64716),
+  primary = Color(0xFF4338CA),
   onPrimary = Color(0xFFFFFFFF),
-  primaryContainer = Color(0xFFFFDBCB),
-  onPrimaryContainer = Color(0xFF3B1000),
-  secondary = Color(0xFF6F5A4E),
+  primaryContainer = Color(0xFFE0E7FF),
+  onPrimaryContainer = Color(0xFF1E1B4B),
+  secondary = Color(0xFF475569),
   onSecondary = Color(0xFFFFFFFF),
-  secondaryContainer = Color(0xFFF6DECF),
-  onSecondaryContainer = Color(0xFF2A170C),
-  tertiary = Color(0xFF315F58),
+  secondaryContainer = Color(0xFFE2E8F0),
+  onSecondaryContainer = Color(0xFF0F172A),
+  tertiary = Color(0xFF92400E),
   onTertiary = Color(0xFFFFFFFF),
-  tertiaryContainer = Color(0xFFB8E6DA),
-  onTertiaryContainer = Color(0xFF00201B),
-  background = paperBackground,
-  onBackground = Color(0xFF201A16),
-  surface = paperSurface,
-  onSurface = Color(0xFF201A16),
-  surfaceVariant = paperVariant,
-  onSurfaceVariant = Color(0xFF51443B),
-  surfaceTint = Color(0xFFB64716),
+  tertiaryContainer = Color(0xFFFEF3C7),
+  onTertiaryContainer = Color(0xFF451A03),
+  background = studioBackground,
+  onBackground = Color(0xFF141826),
+  surface = studioSurface,
+  onSurface = Color(0xFF141826),
+  surfaceVariant = studioVariant,
+  onSurfaceVariant = Color(0xFF4A5468),
+  surfaceTint = Color(0xFF4338CA),
   surfaceContainerLowest = Color(0xFFFFFFFF),
-  surfaceContainerLow = Color(0xFFFCF7F0),
-  surfaceContainer = Color(0xFFF7F0E7),
-  surfaceContainerHigh = Color(0xFFF2EAE0),
-  surfaceContainerHighest = Color(0xFFECE3D8),
-  inverseSurface = Color(0xFF362F2A),
-  inverseOnSurface = Color(0xFFF8EEE5),
-  inversePrimary = Color(0xFFFFB59B),
+  surfaceContainerLow = Color(0xFFF7F8FC),
+  surfaceContainer = Color(0xFFEFF1F7),
+  surfaceContainerHigh = Color(0xFFE7EAF3),
+  surfaceContainerHighest = Color(0xFFDDE2EE),
+  inverseSurface = Color(0xFF141826),
+  inverseOnSurface = Color(0xFFEEF0F6),
+  inversePrimary = Color(0xFFA5B4FC),
   outline = inkOutline,
   outlineVariant = inkOutlineVariant,
 )
 
 private val emberDark = darkColorScheme(
-  primary = Color(0xFFFFB59B),
-  onPrimary = Color(0xFF5A1E04),
-  primaryContainer = Color(0xFF7E2F0F),
-  onPrimaryContainer = Color(0xFFFFDBCB),
-  secondary = Color(0xFFE4C0AE),
-  onSecondary = Color(0xFF422B1F),
-  secondaryContainer = Color(0xFF5A4134),
-  onSecondaryContainer = Color(0xFFF6DECF),
-  tertiary = Color(0xFF9FCFC2),
-  onTertiary = Color(0xFF003731),
-  tertiaryContainer = Color(0xFF1F4A44),
-  onTertiaryContainer = Color(0xFFB8E6DA),
-  background = Color(0xFF141210),
-  onBackground = Color(0xFFEDE2D8),
-  surface = Color(0xFF1B1815),
-  onSurface = Color(0xFFEDE2D8),
-  surfaceVariant = Color(0xFF2A2520),
-  onSurfaceVariant = Color(0xFFD3C4B8),
-  surfaceTint = Color(0xFFFFB59B),
-  surfaceContainerLowest = Color(0xFF0E0C0A),
-  surfaceContainerLow = Color(0xFF191613),
-  surfaceContainer = Color(0xFF1F1B17),
-  surfaceContainerHigh = Color(0xFF292420),
-  surfaceContainerHighest = Color(0xFF332D27),
-  inverseSurface = Color(0xFFEDE2D8),
-  inverseOnSurface = Color(0xFF362F2A),
-  inversePrimary = Color(0xFFB64716),
-  outline = Color(0xFFA29185),
-  outlineVariant = Color(0xFF52453B),
+  primary = Color(0xFFA5B4FC),
+  onPrimary = Color(0xFF1E1B4B),
+  primaryContainer = Color(0xFF3730A3),
+  onPrimaryContainer = Color(0xFFE0E7FF),
+  secondary = Color(0xFFCBD5E1),
+  onSecondary = Color(0xFF1E293B),
+  secondaryContainer = Color(0xFF334155),
+  onSecondaryContainer = Color(0xFFE2E8F0),
+  tertiary = Color(0xFFFCD34D),
+  onTertiary = Color(0xFF451A03),
+  tertiaryContainer = Color(0xFF92400E),
+  onTertiaryContainer = Color(0xFFFEF3C7),
+  background = Color(0xFF0D1017),
+  onBackground = Color(0xFFE8EAF2),
+  surface = Color(0xFF141926),
+  onSurface = Color(0xFFE8EAF2),
+  surfaceVariant = Color(0xFF1F2433),
+  onSurfaceVariant = Color(0xFFB9C0D4),
+  surfaceTint = Color(0xFFA5B4FC),
+  surfaceContainerLowest = Color(0xFF090B10),
+  surfaceContainerLow = Color(0xFF12151F),
+  surfaceContainer = Color(0xFF171B28),
+  surfaceContainerHigh = Color(0xFF1E2333),
+  surfaceContainerHighest = Color(0xFF272E42),
+  inverseSurface = Color(0xFFE8EAF2),
+  inverseOnSurface = Color(0xFF141926),
+  inversePrimary = Color(0xFF4338CA),
+  outline = Color(0xFF8B94A9),
+  outlineVariant = Color(0xFF39415A),
 )
 
 private val cherryLight = emberLight.copy(
-  primary = Color(0xFF93283F),
+  primary = Color(0xFF9D174D),
   onPrimary = Color(0xFFFFFFFF),
-  primaryContainer = Color(0xFFFFD9E0),
-  onPrimaryContainer = Color(0xFF3C0416),
-  secondary = Color(0xFF75565D),
-  secondaryContainer = Color(0xFFF7DADF),
-  onSecondaryContainer = Color(0xFF2B151A),
-  surfaceTint = Color(0xFF93283F),
-  inversePrimary = Color(0xFFFFB1C1),
+  primaryContainer = Color(0xFFFCE7F3),
+  onPrimaryContainer = Color(0xFF500724),
+  secondary = Color(0xFF6B5560),
+  secondaryContainer = Color(0xFFF3E2E9),
+  onSecondaryContainer = Color(0xFF2B151C),
+  surfaceTint = Color(0xFF9D174D),
+  inversePrimary = Color(0xFFF9A8D4),
 )
 
 private val cherryDark = emberDark.copy(
-  primary = Color(0xFFFFB1C1),
-  onPrimary = Color(0xFF57162B),
-  primaryContainer = Color(0xFF742940),
-  onPrimaryContainer = Color(0xFFFFD9E0),
-  secondary = Color(0xFFE3BDC5),
-  secondaryContainer = Color(0xFF5B3E45),
-  onSecondaryContainer = Color(0xFFF7DADF),
-  surfaceTint = Color(0xFFFFB1C1),
-  inversePrimary = Color(0xFF93283F),
+  primary = Color(0xFFF9A8D4),
+  onPrimary = Color(0xFF500724),
+  primaryContainer = Color(0xFF831843),
+  onPrimaryContainer = Color(0xFFFCE7F3),
+  secondary = Color(0xFFE9CBD8),
+  secondaryContainer = Color(0xFF4A3040),
+  onSecondaryContainer = Color(0xFFF3E2E9),
+  surfaceTint = Color(0xFFF9A8D4),
+  inversePrimary = Color(0xFF9D174D),
 )
 
 private val arcticLight = emberLight.copy(
-  primary = Color(0xFF1B5A80),
+  primary = Color(0xFF0369A1),
   onPrimary = Color(0xFFFFFFFF),
-  primaryContainer = Color(0xFFCEE5FF),
-  onPrimaryContainer = Color(0xFF001E31),
-  secondary = Color(0xFF50606F),
-  secondaryContainer = Color(0xFFD4E4F5),
-  onSecondaryContainer = Color(0xFF141E29),
-  surfaceTint = Color(0xFF1B5A80),
-  inversePrimary = Color(0xFF9BCBFF),
+  primaryContainer = Color(0xFFE0F2FE),
+  onPrimaryContainer = Color(0xFF082F49),
+  secondary = Color(0xFF3F5A6E),
+  secondaryContainer = Color(0xFFD8E8F5),
+  onSecondaryContainer = Color(0xFF10202E),
+  surfaceTint = Color(0xFF0369A1),
+  inversePrimary = Color(0xFF7DD3FC),
 )
 
 private val arcticDark = emberDark.copy(
-  primary = Color(0xFF9BCBFF),
-  onPrimary = Color(0xFF00345A),
-  primaryContainer = Color(0xFF004A75),
-  onPrimaryContainer = Color(0xFFCEE5FF),
-  secondary = Color(0xFFB8C9D9),
-  secondaryContainer = Color(0xFF394857),
-  onSecondaryContainer = Color(0xFFD4E4F5),
-  surfaceTint = Color(0xFF9BCBFF),
-  inversePrimary = Color(0xFF1B5A80),
+  primary = Color(0xFF7DD3FC),
+  onPrimary = Color(0xFF082F49),
+  primaryContainer = Color(0xFF075985),
+  onPrimaryContainer = Color(0xFFE0F2FE),
+  secondary = Color(0xFFB9D2E4),
+  secondaryContainer = Color(0xFF2C4256),
+  onSecondaryContainer = Color(0xFFD8E8F5),
+  surfaceTint = Color(0xFF7DD3FC),
+  inversePrimary = Color(0xFF0369A1),
 )
 
 private fun schemeFor(name: String, dark: Boolean) = when (name) {

@@ -36,7 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nekonaru.pedeef.data.PublicFiles
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
-import com.nekonaru.pedeef.ui.theme.CaveatBrand
+import com.nekonaru.pedeef.ui.theme.BrandStyle
 
 /**
  * Blocking storage gate drawn over the app. Pedeef needs file access to save and open
@@ -103,7 +103,7 @@ fun StorageGate(onGranted: () -> Unit) {
         tint = MaterialTheme.colorScheme.primary,
       )
     }
-    Text("Pedeef", style = CaveatBrand, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 16.dp))
+    Text("Pedeef", style = BrandStyle, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 16.dp))
     Text(
       s.storageAccessTitle,
       style = MaterialTheme.typography.headlineSmall,

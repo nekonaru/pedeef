@@ -4,33 +4,37 @@ Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a
 
 ## v26.1.0
 
-Wajah baru Pedeef: meja kertas yang hangat, satu aksen terakota, dan gerak yang mengendap alih-alih memantul.
+Generasi baru Pedeef: Signal Studio. Meja porselen dingin, teks tinta pekat, satu aksen indigo sinyal dengan penyeimbang amber, bentuk membulat yang ekspresif, dan gerak spring yang terasa.
 
 ### Fitur baru
 
-- **Dock melayang:** tiga tujuan utama duduk di dock kertas membulat dengan pil tinta beranimasi di belakang ikon aktif. Layar lebar tetap memakai rail.
-- **Identitas kertas:** sudut halaman terlipat kini muncul di kartu pindai, empty state, onboarding, cap layar kunci, dan widget layar utama.
-- **Masthead Home:** merek, sapaan, pencarian, pindai, aksi cepat, lanjut membaca, file terbaru, dan grid alat berbagi satu hierarki yang lebih jelas.
+- **Palet Signal Studio:** ground kertas hangat sudah pergi. Mode terang memakai porselen `#EEF0F6` dengan lembar putih dan teks tinta `#141826`; mode gelap memakai studio tinta pekat `#0D1017`. Skema bawaan kini Signal (indigo), ditemani Berry dan Lagoon. Pilihan skema tersimpan tetap berfungsi.
+- **Dock tinta melayang:** tiga tujuan utama duduk di satu permukaan pil gelap dengan pil primary solid di belakang ikon aktif, gerakan seleksi yang springy, dan tick haptik singkat saat berpindah. Layar lebar tetap memakai rail dengan tanda merek di squircle tonal.
+- **Bentuk ekspresif:** kartu membesar ke sudut squircle yang lega, tombol utama dan kolom pencarian jadi pil penuh, chip sepenuhnya bulat, dan hero pindai membawa asimetri yang disengaja (sudut depan rapat, pasangan belakang lembut). Layar yang didorong mendapat chip kembali melingkar di top bar.
+- **Wordmark geometris:** wajah tulisan tangan pensiun. Nama aplikasi kini diatur rapat dalam Poppins SemiBold di semua tempat ia berdiri sendiri (masthead Home, onboarding, layar kunci, gerbang penyimpanan, Pengaturan).
+- **Pemilih skema beranimasi:** memilih skema di Pengaturan mengangkat kartunya, menebalkan garisnya, dan memunculkan centang dengan satu spring.
+- **Masthead Home:** tanda merek di tile squircle tonal, sapaan seukuran teks baca, pencarian pil, hero pindai, aksi cepat, lanjut membaca, file terbaru, dan grid alat berbagi satu hierarki yang lebih jelas.
 - **Onboarding dan layar kunci baru:** halaman paralaks dengan titik beranimasi, dan layar kunci yang bergetar saat PIN salah.
 - **Transisi hero:** ikon alat berpindah dari kartunya di Home ke header layar alat.
 
 ### Peningkatan
 
-- **Token desain:** skema Ember, Cherry, dan Arctic dibangun ulang dengan peran surface lengkap, skala bentuk, tipografi yang ditata, dan token gerak berbasis spring.
-- **Kit bersama:** kartu, baris daftar, tombol, empty state, dialog, dan top bar dibangun ulang sekali di `ui/kit` lalu dipakai di mana-mana.
-- **Gerak:** umpan balik tekan berupa skala spring di layer transform, perpindahan tab mengendap di tempat, dan setiap durasi tetap mengikuti pengaturan animasi sistem.
-- **Layar alat:** langkah wizard menjadi jejak kertas bersambung, dan aksi utama duduk di bar yang tenang.
+- **Token desain:** skema Signal, Berry, dan Lagoon dibangun ulang dengan peran surface lengkap, skala bentuk, tipografi yang ditata, dan token gerak berbasis spring. Semua pasangan teks lolos WCAG AA di terang dan gelap.
+- **Kit bersama:** kartu, baris daftar dengan tile ikon squircle berwarna, tombol pil, strip halaman, chip opsi, empty state, dialog, dan top bar dibangun ulang sekali di `ui/kit` lalu dipakai di mana-mana.
+- **Gerak:** tekanan kini menyusut dengan spring dan memantul kembali, chip dan indikator sedikit overshoot saat dipilih, perpindahan tab mengendap di tempat, dan setiap durasi tetap mengikuti pengaturan animasi sistem serta pilihan reduced motion di aplikasi.
+- **Layar alat:** langkah wizard menjadi jejak langkah bersambung, dan aksi utama duduk di bar yang tenang.
 - **Layar Files:** aksi sekunder dipindah ke satu menu overflow, jadi top bar bukan lagi deretan ikon.
 - **Viewer:** bar halaman di bawah menampilkan progres baca dan membuka thumbnail saat diketuk, dan kolom pencariannya seragam dengan layar lain.
 - **Atur Halaman:** ketuk halaman untuk memilihnya, lalu geser, putar, hapus, atau pulihkan dari satu action bar. Tile beranimasi saat urutannya berubah, dan empat tombol yang berdesakan per tile sudah hilang.
-- **Batch:** progres langsung di kartu kertas dengan aksi berhenti, dan laporan hasil di kartunya sendiri.
+- **Batch:** progres langsung di kartu dengan aksi berhenti, dan laporan hasil di kartunya sendiri.
 - **Bandingkan:** tiap kolom diberi label nama filenya.
 - **Isi & TTD:** tombol aksi membungkus alih-alih meluber di layar sempit, tiap item yang ditaruh jadi kartu dengan kontrolnya sendiri, dan kontrol warna hanya muncul untuk teks.
 - **Workflow:** tiap langkah jadi kartu yang bisa dibuka tutup dengan ringkasan kondisi dan jumlah ulangannya.
 - **Strip halaman:** satu pemilih halaman bersama di Crop, Redaksi, dan Isi & TTD, dengan titik untuk halaman yang sudah punya tanda.
 - **Scan:** form pemindaian jadi kartu hero plus daftar opsi berkotak, bukan tombol berserakan.
-- **Preview Files:** sheet preview bisa di-scroll, halaman tampil di kartu kertas, dan aksi buka memakai tombol bersama.
+- **Preview Files:** sheet preview bisa di-scroll, halaman tampil di kartu, dan aksi buka memakai tombol bersama.
 - **Layar lebar:** navigation rail membawa tanda merek dan indikator tonal yang sama dengan dock, dan grid alat memuat lebih banyak kolom di tablet alih-alih meregangkan tata letak ponsel.
+- **Widget dan peluncuran:** widget layar utama dan background jendela mengikuti ground studio di kedua mode.
 - **System bar:** ikon status dan navigasi mengikuti tema aplikasi yang dipakai, bukan tema OS.
 - **Aksesibilitas:** palet baru lolos kontras WCAG AA di terang dan gelap, dan target sentuh tetap 48 dp.
 
