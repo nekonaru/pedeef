@@ -4,33 +4,37 @@ All notable changes to Pedeef are recorded here. The format follows [Keep a Chan
 
 ## v26.1.0
 
-A fresh face for Pedeef: a warm paper desk, one terracotta accent, and motion that settles instead of bouncing.
+A new generation for Pedeef: Signal Studio. A cool porcelain desk, deep ink text, one signal indigo accent with an amber counterpoint, expressive rounded shapes, and spring motion you can feel.
 
 ### New features
 
-- **Floating dock:** the three main destinations sit in a rounded paper dock with an animated ink pill behind the active icon. Wide screens keep a rail.
-- **Paper identity:** the folded page corner now appears in the scan card, empty states, onboarding, the lock screen stamp and the home screen widget.
-- **Home masthead:** brand, greeting, search, scan, quick actions, continue reading, recent files and the tool grid share one clearer hierarchy.
+- **Signal Studio palette:** the warm paper ground is gone. Light mode is porcelain `#EEF0F6` with white sheets and ink `#141826` text; dark mode is a deep ink studio `#0D1017`. The default scheme is now Signal (indigo), joined by Berry and Lagoon. Saved scheme choices keep working.
+- **Floating ink dock:** the three main destinations sit on one dark pill surface with a solid primary pill behind the active icon, a springy selection motion, and a short haptic tick on switch. Wide screens keep a rail with the brand mark in a tonal squircle.
+- **Expressive shapes:** cards grew to generous squircle corners, primary buttons and the search field are full pills, chips are fully round, and the scan hero carries the one deliberate asymmetry (tight leading corners, soft trailing pair). Pushed screens get a circular back chip in the top bar.
+- **Geometric wordmark:** the handwritten face is retired. The app name is now set tight in Poppins SemiBold everywhere it stands alone (Home masthead, onboarding, lock screen, storage gate, Settings).
+- **Animated scheme picker:** picking a scheme in Settings lifts the card, darkens its outline and pops the check in with one spring.
+- **Home masthead:** brand mark in a tonal squircle tile, greeting at reading size, pill search, scan hero, quick actions, continue reading, recent files and the tool grid share one clearer hierarchy.
 - **New onboarding and lock screen:** parallax pages with animated dots, and a lock screen that shakes on a wrong PIN.
 - **Hero transition:** a tool icon travels from its Home card into the tool screen header.
 
 ### Improvements
 
-- **Design tokens:** rebuilt Ember, Cherry and Arctic schemes with full surface roles, a shape scale, tuned typography and spring motion tokens.
-- **Shared kit:** cards, list rows, buttons, empty states, dialogs and top bars are rebuilt once in `ui/kit` and reused everywhere.
-- **Motion:** press feedback is a spring scale on the transform layer, tab changes settle in place, and every duration still follows the system animation setting.
-- **Tool screen:** the wizard steps became a connected paper trail, and the primary action sits on a quiet bar.
+- **Design tokens:** rebuilt Signal, Berry and Lagoon schemes with full surface roles, a shape scale, tuned typography and spring motion tokens. Every text pair passes WCAG AA in light and dark.
+- **Shared kit:** cards, list rows with tinted squircle icon tiles, pill buttons, page strip, option chips, empty states, dialogs and top bars are rebuilt once in `ui/kit` and reused everywhere.
+- **Motion:** a press now squashes with a spring and bounces back, chips and indicators overshoot slightly on select, tab changes settle in place, and every duration still follows the system animation setting and the in-app reduced motion choice.
+- **Tool screen:** the wizard steps became a connected step trail, and the primary action sits on a quiet bar.
 - **Files screen:** secondary actions moved into one overflow menu, so the top bar is no longer a wall of icons.
 - **Viewer:** the bottom page bar shows reading progress and opens the thumbnails on tap, and the search field matches the rest of the app.
 - **Organize Pages:** tap a page to select it, then move, rotate, remove or restore it from one action bar. Tiles animate when they reorder, and the four squeezed buttons per tile are gone.
-- **Batch:** live progress in a paper card with a stop action, and the finished report in its own card.
+- **Batch:** live progress in a card with a stop action, and the finished report in its own card.
 - **Compare:** each column is labelled with its file name.
 - **Fill & Sign:** the action buttons wrap instead of overflowing on narrow screens, each placed item is a card with its own controls, and the color control only appears for text.
 - **Workflow:** each step is a collapsible card with a summary of its condition and repeat count.
 - **Page strip:** one shared page selector in Crop, Redact and Fill & Sign, with a dot for pages that already carry marks.
 - **Scan:** the capture form is a hero card plus a grouped option list instead of loose buttons.
-- **Files preview:** the preview sheet scrolls, shows the page in a paper card, and the open action is the shared button.
+- **Files preview:** the preview sheet scrolls, shows the page in a card, and the open action is the shared button.
 - **Wide screens:** the navigation rail carries the brand mark and the same tonal indicator as the dock, and the tool grid fits more columns on a tablet instead of stretching the phone layout.
+- **Widget and launch:** the home screen widget and the window background follow the studio ground in both modes.
 - **System bars:** status and navigation icons follow the app's resolved theme, not the OS theme.
 - **Accessibility:** the new palette passes WCAG AA contrast in light and dark, and touch targets stay at 48 dp.
 

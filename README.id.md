@@ -325,7 +325,7 @@ Kamu butuh JDK 17 dan Android SDK (platform 36). Android Studio membawa keduanya
 ### Tampilan
 
 1. Buka **Pengaturan**.
-2. Pilih **Sistem**, **Terang** atau **Gelap**, lalu salah satu dari tiga skema warna: **Ember**, **Black Cherry** atau **Arctic Blue**.
+2. Pilih **Sistem**, **Terang** atau **Gelap**, lalu salah satu dari tiga skema warna: **Signal**, **Berry** atau **Lagoon**.
 3. Di Android 12+, aktifkan **Warna dinamis** untuk mengikuti wallpaper.
 
 ### Penyimpanan

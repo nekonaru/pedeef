@@ -25,7 +25,6 @@ Pedeef is MIT licensed. It stands on these open source projects, libraries and a
 | Asset | Licence | Notes |
 |-------|---------|-------|
 | [Poppins](https://github.com/google/fonts/tree/main/ofl/poppins) (Indian Type Foundry) | SIL Open Font License 1.1 | UI typeface; regular, medium, semibold |
-| [Caveat](https://github.com/googlefonts/caveat) (Impallari Type) | SIL Open Font License 1.1 | Display face on the welcome screen |
 | App icon (Pedeef mark) | Same as the app (MIT) | Original artwork, see `assets/` |
 
 Full text of the SIL Open Font License 1.1: https://openfontlicense.org

@@ -88,7 +88,7 @@ import com.nekonaru.pedeef.ui.kit.PedeefTopBar
 import com.nekonaru.pedeef.ui.kit.pressScale
 import com.nekonaru.pedeef.ui.kit.rememberPressSource
 import com.nekonaru.pedeef.ui.kit.fmtSize
-import com.nekonaru.pedeef.ui.theme.CaveatBrand
+import com.nekonaru.pedeef.ui.theme.BrandStyle
 import com.nekonaru.pedeef.ui.theme.Dimens
 import com.nekonaru.pedeef.ui.theme.Motion
 import kotlinx.coroutines.launch
@@ -133,7 +133,6 @@ private const val LICENSES_EN = """Pedeef is MIT licensed. It stands on these op
 - ML Kit Text Recognition - Google ML Kit terms
 - ML Kit Document Scanner (Google Play services) - Google Play services terms
 - Poppins font (Indian Type Foundry) - SIL Open Font License 1.1
-- Caveat font (Impallari Type) - SIL Open Font License 1.1
 
 See THIRD_PARTY_NOTICES.md in the repository for full notices."""
 
@@ -145,7 +144,6 @@ private const val LICENSES_ID = """Pedeef berlisensi MIT. Pedeef berdiri di atas
 - ML Kit Text Recognition - Google ML Kit terms
 - ML Kit Document Scanner (Google Play services) - Google Play services terms
 - Font Poppins (Indian Type Foundry) - SIL Open Font License 1.1
-- Font Caveat (Impallari Type) - SIL Open Font License 1.1
 
 Lihat THIRD_PARTY_NOTICES.md di repositori untuk pemberitahuan lengkap."""
 
@@ -342,7 +340,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
             modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)),
           )
           Column(Modifier.padding(start = Dimens.Md).weight(1f)) {
-            Text("Pedeef", style = CaveatBrand, color = MaterialTheme.colorScheme.primary)
+            Text("Pedeef", style = BrandStyle, color = MaterialTheme.colorScheme.primary)
             Text(
               s.homeTagline,
               style = MaterialTheme.typography.bodySmall,
@@ -385,9 +383,9 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
               horizontalArrangement = Arrangement.spacedBy(20.dp),
               modifier = Modifier.fillMaxWidth().padding(top = Dimens.Md),
             ) {
-              SchemeCard(0xFFB64716.toInt(), s.schemeEmber, settings.scheme == "ember", Modifier.weight(1f)) { update { it.copy(scheme = "ember") } }
-              SchemeCard(0xFF93283F.toInt(), s.schemeCherry, settings.scheme == "cherry", Modifier.weight(1f)) { update { it.copy(scheme = "cherry") } }
-              SchemeCard(0xFF1B5A80.toInt(), s.schemeArctic, settings.scheme == "arctic", Modifier.weight(1f)) { update { it.copy(scheme = "arctic") } }
+              SchemeCard(0xFF4338CA.toInt(), s.schemeEmber, settings.scheme == "ember", Modifier.weight(1f)) { update { it.copy(scheme = "ember") } }
+              SchemeCard(0xFF9D174D.toInt(), s.schemeCherry, settings.scheme == "cherry", Modifier.weight(1f)) { update { it.copy(scheme = "cherry") } }
+              SchemeCard(0xFF0369A1.toInt(), s.schemeArctic, settings.scheme == "arctic", Modifier.weight(1f)) { update { it.copy(scheme = "arctic") } }
             }
           }
           if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
@@ -833,14 +831,14 @@ private fun SchemeCard(color: Int, name: String, selected: Boolean, modifier: Mo
   Column(horizontalAlignment = Alignment.CenterHorizontally) {
     Surface(
       onClick = onClick,
-      shape = RoundedCornerShape(14.dp),
+      shape = RoundedCornerShape(18.dp),
       tonalElevation = 1.dp,
       border = BorderStroke(if (selected) 2.dp else 1.dp, border),
       interactionSource = source,
       modifier = modifier.height(60.dp).pressScale(source, 0.97f).graphicsLayer { scaleX = lift; scaleY = lift },
     ) {
       Box {
-        Column(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))) {
+        Column(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))) {
           Box(Modifier.fillMaxWidth().height(14.dp).background(accent))
           Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Box(Modifier.fillMaxWidth(0.8f).height(5.dp).background(container, RoundedCornerShape(3.dp)))

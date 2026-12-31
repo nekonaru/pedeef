@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
-    <item name="android:windowBackground">#FAF5EE</item>
+    <item name="android:windowBackground">#EEF0F6</item>
   </style>
 </resources>

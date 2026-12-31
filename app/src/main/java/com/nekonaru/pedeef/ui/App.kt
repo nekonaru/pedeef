@@ -77,6 +77,7 @@ import com.nekonaru.pedeef.ui.settings.SettingsScreen
 import com.nekonaru.pedeef.ui.tool.ToolScreen
 import com.nekonaru.pedeef.ui.theme.Dimens
 import com.nekonaru.pedeef.ui.theme.LocalMotionSpec
+import com.nekonaru.pedeef.ui.theme.Motion
 import com.nekonaru.pedeef.ui.theme.PedeefTheme
 import com.nekonaru.pedeef.ui.viewer.ViewerScreen
 import kotlinx.coroutines.launch
@@ -352,11 +353,14 @@ private fun AppShell(nav: NavHostController, strings: Strings, settings: Setting
         if (wide && showBar && settings.onboardingDone) androidx.compose.material3.NavigationRail(
           containerColor = MaterialTheme.colorScheme.surface,
           header = {
-            Box(Modifier.padding(top = Dimens.Sm, bottom = Dimens.Lg)) {
+            Box(
+              Modifier.padding(top = Dimens.Sm, bottom = Dimens.Lg).size(48.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+              contentAlignment = Alignment.Center,
+            ) {
               androidx.compose.foundation.Image(
                 painter = androidx.compose.ui.res.painterResource(com.nekonaru.pedeef.R.drawable.ic_launcher_foreground),
                 contentDescription = null,
-                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)),
+                modifier = Modifier.size(40.dp),
               )
             }
           },
@@ -539,7 +543,8 @@ Every tool runs without a network."""
 }
 
 /**
- * Floating paper dock: three destinations, one animated ink pill behind the active icon.
+ * Floating ink dock: three destinations on one dark pill surface. The active
+ * destination sits on a solid primary pill; inactive ones stay quiet in inverse ink.
  * Kept as one Surface so the bar reads as a single object, not three buttons.
  */
 @Composable
@@ -548,15 +553,16 @@ private fun PedeefDock(
   current: Tab,
   onSelect: (Tab) -> Unit,
 ) {
+  val motion = LocalMotionSpec.current
+  val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
   Box(
     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
     contentAlignment = Alignment.BottomCenter,
   ) {
     Surface(
-      shape = RoundedCornerShape(24.dp),
-      color = MaterialTheme.colorScheme.surfaceContainerHigh,
-      shadowElevation = 6.dp,
-      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+      shape = RoundedCornerShape(percent = 50),
+      color = MaterialTheme.colorScheme.inverseSurface,
+      shadowElevation = 8.dp,
     ) {
       Row(
         modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -565,21 +571,30 @@ private fun PedeefDock(
         destinations.forEach { (target, icon, label) ->
           val selected = current == target
           val tint by animateColorAsState(
-            if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.75f),
+            animationSpec = motion.motion(Motion.select()),
             label = "dockTint",
           )
           val pill by animateColorAsState(
-            if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+            if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+            animationSpec = motion.motion(Motion.select()),
             label = "dockPill",
           )
-          val scale by animateFloatAsState(if (selected) 1f else 0.92f, label = "dockScale")
+          val scale by animateFloatAsState(
+            if (selected) 1f else 0.92f,
+            animationSpec = motion.motion(Motion.select()),
+            label = "dockScale",
+          )
           Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
               .selectable(
                 selected = selected,
                 role = Role.Tab,
-                onClick = { onSelect(target) },
+                onClick = {
+                  if (!selected) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                  onSelect(target)
+                },
               )
               .width(84.dp)
               .padding(vertical = 4.dp),

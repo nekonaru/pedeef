@@ -31,6 +31,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -82,7 +83,7 @@ fun fmtSize(bytes: Long): String = when {
  * costs no layout pass, and snaps when the system asks for reduced motion.
  */
 @Composable
-fun Modifier.pressScale(source: MutableInteractionSource, scaleDown: Float = 0.97f): Modifier {
+fun Modifier.pressScale(source: MutableInteractionSource, scaleDown: Float = 0.96f): Modifier {
   val pressed by source.collectIsPressedAsState()
   val motion = LocalMotionSpec.current
   val scale by animateFloatAsState(
@@ -271,16 +272,16 @@ fun ListRow(
   ) {
     if (icon != null) {
       Box(
-        Modifier.size(40.dp).background(
-          if (danger) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-          RoundedCornerShape(12.dp),
+        Modifier.size(42.dp).background(
+          if (danger) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
+          RoundedCornerShape(14.dp),
         ),
         contentAlignment = Alignment.Center,
       ) {
         Icon(
           icon,
           contentDescription = null,
-          tint = if (danger) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+          tint = if (danger) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
           modifier = Modifier.size(20.dp),
         )
       }
@@ -321,10 +322,10 @@ fun Btn(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enable
   val on = if (danger) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
   Surface(
     onClick = { if (enabled && !busy) onClick() },
-    shape = RoundedCornerShape(Dimens.ControlRadius),
+    shape = RoundedCornerShape(percent = 50),
     color = container.copy(alpha = if (enabled) 1f else 0.5f),
     interactionSource = source,
-    modifier = modifier.height(52.dp).pressScale(source, 0.98f),
+    modifier = modifier.height(56.dp).pressScale(source, 0.96f),
   ) {
     Box(Modifier.padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
       if (busy) {
@@ -360,7 +361,7 @@ fun PageStrip(
       val dot = MaterialTheme.colorScheme.primary
       Surface(
         onClick = { onSelect(i) },
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(percent = 50),
         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
         border = BorderStroke(
@@ -414,7 +415,12 @@ fun Options(defs: List<OptDef>, value: Opts, indonesian: Boolean, onChange: (Opt
                 selected = selected,
                 onClick = { onChange(value.with(def.key, v)) },
                 label = { Text(if (indonesian) id else en) },
-                shape = RoundedCornerShape(Dimens.ControlRadius),
+                shape = RoundedCornerShape(percent = 50),
+                colors = FilterChipDefaults.filterChipColors(
+                  selectedContainerColor = MaterialTheme.colorScheme.primary,
+                  selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                  containerColor = MaterialTheme.colorScheme.surface,
+                ),
                 border = BorderStroke(
                   1.dp,
                   if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
@@ -553,7 +559,12 @@ fun PedeefTopBar(
       when {
         navigationIcon != null -> navigationIcon()
         onBack != null -> IconButton(onClick = onBack, modifier = Modifier.size(Dimens.TouchMin)) {
-          Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = s.back)
+          Box(
+            Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
+            contentAlignment = Alignment.Center,
+          ) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = s.back, tint = MaterialTheme.colorScheme.onSurface)
+          }
         }
       }
     },

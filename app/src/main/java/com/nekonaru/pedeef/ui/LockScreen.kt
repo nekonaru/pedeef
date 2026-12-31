@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.nekonaru.pedeef.data.AppLock
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.ui.kit.Btn
-import com.nekonaru.pedeef.ui.theme.CaveatBrand
+import com.nekonaru.pedeef.ui.theme.BrandStyle
 import com.nekonaru.pedeef.ui.theme.Dimens
 import com.nekonaru.pedeef.ui.theme.LocalMotionSpec
 import kotlinx.coroutines.launch
@@ -98,7 +98,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
       }
       Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
     }
-    Text("Pedeef", style = CaveatBrand, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = Dimens.Lg))
+    Text("Pedeef", style = BrandStyle, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = Dimens.Lg))
     Text(
       s.appLock,
       style = MaterialTheme.typography.headlineMedium,

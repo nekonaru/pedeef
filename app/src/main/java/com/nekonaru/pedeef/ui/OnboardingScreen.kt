@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.nekonaru.pedeef.i18n.Id
 import com.nekonaru.pedeef.i18n.LocalPedeefStrings
 import com.nekonaru.pedeef.ui.kit.Btn
-import com.nekonaru.pedeef.ui.theme.Caveat
+import com.nekonaru.pedeef.ui.theme.BrandStyle
 import com.nekonaru.pedeef.ui.theme.Dimens
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
@@ -87,7 +87,7 @@ fun OnboardingScreen(onDone: () -> Unit, onLanguage: (String) -> Unit, language:
         modifier = Modifier.padding(top = Dimens.Xl),
       ) {
         Box(
-          Modifier.size(44.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(14.dp)),
+          Modifier.size(44.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(16.dp)),
           contentAlignment = Alignment.Center,
         ) {
           androidx.compose.foundation.Image(
@@ -98,7 +98,7 @@ fun OnboardingScreen(onDone: () -> Unit, onLanguage: (String) -> Unit, language:
         }
         Text(
           "Pedeef",
-          fontFamily = Caveat,
+          style = BrandStyle,
           fontSize = 34.sp,
           color = MaterialTheme.colorScheme.primary,
           modifier = Modifier.padding(start = Dimens.Md),
@@ -123,7 +123,7 @@ fun OnboardingScreen(onDone: () -> Unit, onLanguage: (String) -> Unit, language:
             0 -> {
               Text(
                 "Pedeef",
-                fontFamily = Caveat,
+                style = BrandStyle,
                 fontSize = 84.sp,
                 color = MaterialTheme.colorScheme.primary,
               )

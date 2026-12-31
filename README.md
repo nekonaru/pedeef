@@ -325,7 +325,7 @@ You need JDK 17 and the Android SDK (platform 36). Android Studio bundles both.
 ### Appearance
 
 1. Open **Settings**.
-2. Choose **System**, **Light** or **Dark**, then one of the three color schemes: **Ember**, **Black Cherry** or **Arctic Blue**.
+2. Choose **System**, **Light** or **Dark**, then one of the three color schemes: **Signal**, **Berry** or **Lagoon**.
 3. On Android 12+, turn on **Dynamic color** to follow your wallpaper.
 
 ### Storage
