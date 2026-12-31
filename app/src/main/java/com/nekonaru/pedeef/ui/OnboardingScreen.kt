@@ -123,7 +123,7 @@ fun OnboardingScreen(onDone: () -> Unit, onLanguage: (String) -> Unit, language:
             0 -> {
               Text(
                 "Pedeef",
-                style = BrandStyle,
+                style = BrandStyle.copy(lineHeight = 92.sp),
                 fontSize = 84.sp,
                 color = MaterialTheme.colorScheme.primary,
               )

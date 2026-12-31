@@ -90,6 +90,7 @@ import com.nekonaru.pedeef.ui.kit.rememberPressSource
 import com.nekonaru.pedeef.ui.kit.fmtSize
 import com.nekonaru.pedeef.ui.theme.BrandStyle
 import com.nekonaru.pedeef.ui.theme.Dimens
+import com.nekonaru.pedeef.ui.theme.LocalMotionSpec
 import com.nekonaru.pedeef.ui.theme.Motion
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -825,9 +826,14 @@ private fun SchemeCard(color: Int, name: String, selected: Boolean, modifier: Mo
   val container = accent.copy(alpha = 0.18f)
   val source = rememberPressSource()
   // Selection is answered by ink: the outline darkens, the card lifts and the check pops in.
-  val border by animateColorAsState(if (selected) accent else MaterialTheme.colorScheme.outlineVariant, label = "schemeBorder")
-  val mark by animateFloatAsState(if (selected) 1f else 0f, Motion.select(), label = "schemeMark")
-  val lift by animateFloatAsState(if (selected) 1.03f else 1f, Motion.select(), label = "schemeLift")
+  val motion = LocalMotionSpec.current
+  val border by animateColorAsState(
+    if (selected) accent else MaterialTheme.colorScheme.outlineVariant,
+    animationSpec = motion.motion(Motion.select()),
+    label = "schemeBorder",
+  )
+  val mark by animateFloatAsState(if (selected) 1f else 0f, motion.motion(Motion.select()), label = "schemeMark")
+  val lift by animateFloatAsState(if (selected) 1.03f else 1f, motion.motion(Motion.select()), label = "schemeLift")
   Column(horizontalAlignment = Alignment.CenterHorizontally) {
     Surface(
       onClick = onClick,
