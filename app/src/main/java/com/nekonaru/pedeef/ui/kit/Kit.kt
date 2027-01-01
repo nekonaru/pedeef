@@ -390,6 +390,47 @@ fun PageStrip(
   }
 }
 
+/**
+ * The one filter chip style for the whole app: fully round, white when idle,
+ * solid primary with on-primary content when selected. Keeps Home, Files and
+ * tool option rows identical instead of each screen restyling FilterChip.
+ */
+@Composable
+fun PedeefChip(
+  selected: Boolean,
+  onClick: () -> Unit,
+  label: String,
+  modifier: Modifier = Modifier,
+  leadingIcon: ImageVector? = null,
+  trailingIcon: ImageVector? = null,
+  trailingIconDescription: String? = null,
+) {
+  FilterChip(
+    selected = selected,
+    onClick = onClick,
+    modifier = modifier,
+    label = { Text(label, maxLines = 1) },
+    leadingIcon = if (leadingIcon != null) {
+      { Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(17.dp)) }
+    } else null,
+    trailingIcon = if (trailingIcon != null) {
+      { Icon(trailingIcon, contentDescription = trailingIconDescription, modifier = Modifier.size(16.dp)) }
+    } else null,
+    shape = RoundedCornerShape(percent = 50),
+    colors = FilterChipDefaults.filterChipColors(
+      selectedContainerColor = MaterialTheme.colorScheme.primary,
+      selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+      selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+      selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimary,
+      containerColor = MaterialTheme.colorScheme.surface,
+    ),
+    border = BorderStroke(
+      1.dp,
+      if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+    ),
+  )
+}
+
 /** The generic form renderer for a tool's options. */
 @Composable
 fun Options(defs: List<OptDef>, value: Opts, indonesian: Boolean, onChange: (Opts) -> Unit, positionHint: String? = null) {

@@ -98,7 +98,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
       }
       Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
     }
-    Text("Pedeef", style = BrandStyle, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = Dimens.Lg))
+    Text("Pedeef", style = BrandStyle, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Dimens.Lg))
     Text(
       s.appLock,
       style = MaterialTheme.typography.headlineMedium,

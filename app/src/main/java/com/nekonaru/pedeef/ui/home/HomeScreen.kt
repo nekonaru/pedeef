@@ -60,7 +60,6 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -116,6 +115,7 @@ import com.nekonaru.pedeef.tools.Tool
 import com.nekonaru.pedeef.ui.kit.EmptyState
 import com.nekonaru.pedeef.ui.kit.LocalSnackbar
 import com.nekonaru.pedeef.ui.kit.PaperCard
+import com.nekonaru.pedeef.ui.kit.PedeefChip
 import com.nekonaru.pedeef.ui.kit.fmtSize
 import com.nekonaru.pedeef.ui.kit.pressScale
 import com.nekonaru.pedeef.ui.kit.rememberPressSource
@@ -407,36 +407,19 @@ fun HomeScreen(
           horizontalArrangement = Arrangement.spacedBy(Dimens.Sm),
           modifier = Modifier.horizontalScroll(rememberScrollState()),
         ) {
-          FilterChip(
+          PedeefChip(
             selected = section == -1,
             onClick = { section = -1 },
-            label = { Text("${s.allTools} ${TOOLS.size}") },
-            shape = RoundedCornerShape(percent = 50),
-            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-              selectedContainerColor = MaterialTheme.colorScheme.primary,
-              selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-              containerColor = MaterialTheme.colorScheme.surface,
-            ),
-            border = chipBorder(section == -1),
+            label = "${s.allTools} ${TOOLS.size}",
           )
           SECTIONS.forEachIndexed { i, sec ->
             if (i in hiddenSections) return@forEachIndexed
             val count = TOOLS.count { it.section == i }
-            FilterChip(
+            PedeefChip(
               selected = section == i,
               onClick = { section = i },
-              label = { Text("${if (indonesian) sec.second.second else sec.second.first} $count") },
-              leadingIcon = {
-                val icon = SECTION_ICONS[sec.first]
-                if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-              },
-              shape = RoundedCornerShape(percent = 50),
-              colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                containerColor = MaterialTheme.colorScheme.surface,
-              ),
-              border = chipBorder(section == i),
+              label = "${if (indonesian) sec.second.second else sec.second.first} $count",
+              leadingIcon = SECTION_ICONS[sec.first],
             )
           }
         }
@@ -557,13 +540,6 @@ fun HomeScreen(
     )
   }
 }
-
-@Composable
-private fun chipBorder(selected: Boolean): androidx.compose.foundation.BorderStroke =
-  androidx.compose.foundation.BorderStroke(
-    1.dp,
-    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-  )
 
 /** Rounded search field with a hairline that turns into the accent while focused. */
 @Composable

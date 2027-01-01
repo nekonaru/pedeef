@@ -103,7 +103,7 @@ fun StorageGate(onGranted: () -> Unit) {
         tint = MaterialTheme.colorScheme.primary,
       )
     }
-    Text("Pedeef", style = BrandStyle, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 16.dp))
+    Text("Pedeef", style = BrandStyle, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 16.dp))
     Text(
       s.storageAccessTitle,
       style = MaterialTheme.typography.headlineSmall,

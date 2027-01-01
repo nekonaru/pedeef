@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -100,7 +101,7 @@ fun OnboardingScreen(onDone: () -> Unit, onLanguage: (String) -> Unit, language:
           "Pedeef",
           style = BrandStyle,
           fontSize = 34.sp,
-          color = MaterialTheme.colorScheme.primary,
+          color = MaterialTheme.colorScheme.onSurface,
           modifier = Modifier.padding(start = Dimens.Md),
         )
       }
@@ -121,12 +122,7 @@ fun OnboardingScreen(onDone: () -> Unit, onLanguage: (String) -> Unit, language:
         ) {
           when (page) {
             0 -> {
-              Text(
-                "Pedeef",
-                style = BrandStyle.copy(lineHeight = 92.sp),
-                fontSize = 84.sp,
-                color = MaterialTheme.colorScheme.primary,
-              )
+              WelcomeMark()
               Text(
                 s.onboardingTitle,
                 style = MaterialTheme.typography.headlineLarge,
@@ -153,7 +149,7 @@ fun OnboardingScreen(onDone: () -> Unit, onLanguage: (String) -> Unit, language:
               }
               OutlinedButton(
                 onClick = onTrySample,
-                shape = RoundedCornerShape(Dimens.ControlRadius),
+                shape = RoundedCornerShape(percent = 50),
                 modifier = Modifier.padding(top = Dimens.Xl),
               ) {
                 Text(s.onboardingTrySample)
@@ -188,8 +184,8 @@ fun OnboardingScreen(onDone: () -> Unit, onLanguage: (String) -> Unit, language:
             onClick = {
               if (!pager.isScrollInProgress) pagerScope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
             },
-            shape = RoundedCornerShape(Dimens.ControlRadius),
-            modifier = Modifier.weight(1f).height(52.dp),
+            shape = RoundedCornerShape(percent = 50),
+            modifier = Modifier.weight(1f).height(56.dp),
           ) { Text(s.back) }
         }
         Btn(
@@ -206,11 +202,58 @@ fun OnboardingScreen(onDone: () -> Unit, onLanguage: (String) -> Unit, language:
   }
 }
 
+/** Hero emblem for the welcome page: the document mark layered with privacy and tools. */
+@Composable
+private fun WelcomeMark() {
+  Box(Modifier.size(200.dp), contentAlignment = Alignment.Center) {
+    Box(
+      Modifier
+        .size(172.dp)
+        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f), CircleShape),
+    )
+    Box(
+      Modifier
+        .size(132.dp)
+        .border(
+          width = 1.dp,
+          color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+          shape = RoundedCornerShape(38.dp),
+        )
+        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(38.dp)),
+      contentAlignment = Alignment.Center,
+    ) {
+      androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(com.nekonaru.pedeef.R.drawable.ic_launcher_foreground),
+        contentDescription = null,
+        modifier = Modifier.size(98.dp),
+      )
+    }
+    Box(
+      Modifier
+        .align(Alignment.BottomEnd)
+        .size(54.dp)
+        .background(MaterialTheme.colorScheme.tertiaryContainer, CircleShape),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(26.dp))
+    }
+    Box(
+      Modifier
+        .align(Alignment.TopStart)
+        .size(48.dp)
+        .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(Icons.Default.Description, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(24.dp))
+    }
+  }
+}
+
 @Composable
 private fun StepTitle(step: String, text: String) {
   Row(verticalAlignment = Alignment.CenterVertically) {
     Box(
-      Modifier.size(40.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)),
+      Modifier.size(44.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(15.dp)),
       contentAlignment = Alignment.Center,
     ) {
       Text(step, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -223,10 +266,10 @@ private fun StepTitle(step: String, text: String) {
 private fun BulletRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
   Row(verticalAlignment = Alignment.CenterVertically) {
     Box(
-      Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp)),
+      Modifier.size(42.dp).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(14.dp)),
       contentAlignment = Alignment.Center,
     ) {
-      Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp), tint = MaterialTheme.colorScheme.primary)
+      Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
     }
     Text(text, modifier = Modifier.padding(start = Dimens.Md).weight(1f), style = MaterialTheme.typography.bodyMedium)
   }
@@ -236,7 +279,7 @@ private fun BulletRow(icon: androidx.compose.ui.graphics.vector.ImageVector, tex
 private fun LanguageChip(label: String, selected: Boolean, onClick: () -> Unit) {
   Surface(
     onClick = onClick,
-    shape = RoundedCornerShape(Dimens.ControlRadius),
+    shape = RoundedCornerShape(percent = 50),
     color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
     border = androidx.compose.foundation.BorderStroke(
       1.dp,

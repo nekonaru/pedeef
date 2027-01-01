@@ -2,6 +2,28 @@
 
 Semua perubahan penting pada Pedeef dicatat di sini. Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com).
 
+## v26.1.1
+
+Pass penyempurnaan pada desain Signal Studio, diverifikasi di emulator ponsel dalam mode terang dan gelap.
+
+### Perbaikan
+
+- **Tata letak pemilih skema:** tiga pratinjau skema dan labelnya kini tampil dalam kolom yang sama lebar. Label terpilih memakai warna aksen, dan nama panjang tidak lagi menyusut menjadi satu huruf per baris.
+- **Pengaturan animasi:** opsi Ikuti sistem, Reduksi, dan Penuh kini berupa pill yang membungkus, sehingga Ikuti sistem tidak lagi terpotong menjadi dua baris di dalam segmented row.
+- **Baris aksi alat:** Simpan sebagai default, Simpan workflow, dan Riwayat membungkus ke beberapa baris dengan label utuh, bukan terpotong menjadi Save wor... di layar sempit.
+
+### Peningkatan
+
+- **Satu gaya chip:** filter bagian di Home, filter pintar di Files, serta chip animasi dan bagian di Pengaturan memakai `PedeefChip` baru: bulat penuh, putih saat diam, indigo solid saat dipilih.
+- **Layar selamat datang:** wordmark raksasa yang duplikat diganti dengan emblem dokumen tersusun dengan lencana privasi dan alat, dan kontrol bahasa serta navigasi menjadi pill penuh.
+- **Warna wordmark:** nama aplikasi memakai tinta di masthead, kartu Pengaturan, layar kunci, dan gerbang penyimpanan, sehingga aksen tetap milik aksi dan hero selamat datang.
+- **Kolom pencarian:** pencarian Files dan Pengaturan kini seragam dengan pencarian pill di Home dan isian permukaan putih.
+- **Scroll Pengaturan:** grup pengaturan terakhir mendapat jarak bawah agar tidak tertutup dock.
+
+### Instal / Perbarui
+
+Unduh APK dari aset rilis dan pasang di atas v26.1.0. File dan pengaturanmu tetap tersimpan.
+
 ## v26.1.0
 
 Generasi baru Pedeef: Signal Studio. Meja porselen dingin, teks tinta pekat, satu aksen indigo sinyal dengan penyeimbang amber, bentuk membulat yang ekspresif, dan gerak spring yang terasa.
