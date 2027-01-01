@@ -51,7 +51,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -88,6 +87,7 @@ import com.nekonaru.pedeef.ui.kit.Btn
 import com.nekonaru.pedeef.ui.kit.LocalSnackbar
 import com.nekonaru.pedeef.ui.kit.LocalSnackbarAction
 import com.nekonaru.pedeef.ui.kit.PaperCard
+import com.nekonaru.pedeef.ui.kit.PedeefChip
 import com.nekonaru.pedeef.ui.kit.PedeefTopBar
 import com.nekonaru.pedeef.ui.theme.Dimens
 import com.nekonaru.pedeef.tools.ToolContext
@@ -531,17 +531,20 @@ fun FilesScreen(
           placeholder = { Text(s.searchInFolder) },
           leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
           singleLine = true,
-          shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nekonaru.pedeef.ui.theme.Dimens.ControlRadius),
+          shape = androidx.compose.foundation.shape.RoundedCornerShape(percent = 50),
           colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
             focusedBorderColor = MaterialTheme.colorScheme.primary,
             unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
           ),
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         )
         TextButton(onClick = { showSaveSearch = true }, modifier = Modifier.padding(horizontal = 12.dp)) { Text(s.saveSearch) }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+          Modifier.fillMaxWidth().padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
           listOf(
             "all" to s.filesTitle,
             "recent" to s.smartRecent,
@@ -550,29 +553,36 @@ fun FilesScreen(
             "pdf" to s.smartPdf,
             "images" to s.smartImages,
           ).forEach { (key, label) ->
-            FilterChip(selected = smart == key, onClick = { smart = key }, label = { Text(label) })
+            PedeefChip(selected = smart == key, onClick = { smart = key }, label = label)
           }
           // A tag filter is only set from the Tags dialog, so it needs a visible way out.
           if (tagFilter.isNotEmpty()) {
-            FilterChip(
+            PedeefChip(
               selected = true,
               onClick = { tagFilter = "" },
-              label = { Text(tagFilter) },
-              trailingIcon = { Icon(Icons.Default.Close, contentDescription = s.cancel) },
+              label = tagFilter,
+              trailingIcon = Icons.Default.Close,
+              trailingIconDescription = s.cancel,
             )
           }
         }
         if (savedSearches.isNotEmpty()) {
-          Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
             savedSearches.forEach { saved ->
-              FilterChip(selected = query == saved.query && smart == saved.filter, onClick = { query = saved.query; queryInput = saved.query; smart = saved.filter }, label = { Text(saved.name) })
+              PedeefChip(selected = query == saved.query && smart == saved.filter, onClick = { query = saved.query; queryInput = saved.query; smart = saved.filter }, label = saved.name)
             }
           }
         }
         if (sortProfiles.isNotEmpty()) {
-          Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
             sortProfiles.forEach { profile ->
-              FilterChip(selected = sort == profile.sort && smart == profile.filter, onClick = { sort = profile.sort; smart = profile.filter }, label = { Text(profile.name) })
+              PedeefChip(selected = sort == profile.sort && smart == profile.filter, onClick = { sort = profile.sort; smart = profile.filter }, label = profile.name)
             }
           }
         }

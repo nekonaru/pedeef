@@ -416,8 +416,8 @@ fun ToolScreen(
             Box(
               Modifier
                 .then(sharedIconModifier)
-                .size(34.dp)
-                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)),
+                .size(38.dp)
+                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(13.dp)),
               contentAlignment = Alignment.Center,
             ) {
               Icon(toolIcon(tool.id), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(18.dp))
@@ -515,7 +515,7 @@ fun ToolScreen(
       // Step 1: pick files (not shown for tools that take no file)
       if (tool.input != Input.None) {
         when {
-        picked.isEmpty() -> OutlinedButton(onClick = { pick() }, modifier = Modifier.fillMaxWidth()) {
+        picked.isEmpty() -> OutlinedButton(onClick = { pick() }, shape = RoundedCornerShape(percent = 50), modifier = Modifier.fillMaxWidth().height(52.dp)) {
           Icon(if (tool.input == Input.Images) Icons.Default.Image else Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
           Text(
             when (tool.input) {
@@ -604,8 +604,11 @@ fun ToolScreen(
         }
       }
 
-      // v3 defaults, workflow and history
-      Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Sm)) {
+      // v3 defaults, workflow and history. FlowRow keeps long labels whole on narrow screens.
+      androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Dimens.Sm),
+        verticalArrangement = Arrangement.spacedBy(Dimens.Sm),
+      ) {
         OutlinedButton(onClick = {
           scope.launch {
             withContext(Dispatchers.IO) {
@@ -613,7 +616,7 @@ fun ToolScreen(
             }
             showMessage(s.savedTo)
           }
-        }, modifier = Modifier.weight(1f)) { Text(s.saveAsDefault, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }) { Text(s.saveAsDefault, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         OutlinedButton(onClick = {
           scope.launch {
             withContext(Dispatchers.IO) {
@@ -628,8 +631,8 @@ fun ToolScreen(
             }
             showMessage(s.savedTo)
           }
-        }, modifier = Modifier.weight(1f)) { Text(s.saveWorkflow, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        OutlinedButton(onClick = { showHistory = true }, modifier = Modifier.weight(1f)) { Text(s.history, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }) { Text(s.saveWorkflow, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        OutlinedButton(onClick = { showHistory = true }) { Text(s.history, maxLines = 1, overflow = TextOverflow.Ellipsis) }
       }
 
       Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Sm)) {
@@ -778,7 +781,7 @@ fun ToolScreen(
 
 @Composable
 private fun TextButtonLike(onClick: () -> Unit, label: String) {
-  OutlinedButton(onClick = onClick, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), shape = RoundedCornerShape(10.dp)) { Text(label) }
+  OutlinedButton(onClick = onClick, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), shape = RoundedCornerShape(percent = 50)) { Text(label) }
 }
 
 

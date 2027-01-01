@@ -84,6 +84,7 @@ import com.nekonaru.pedeef.ui.kit.ConfirmDialog
 import com.nekonaru.pedeef.ui.kit.Group
 import com.nekonaru.pedeef.ui.kit.GroupLabel
 import com.nekonaru.pedeef.ui.kit.ListRow
+import com.nekonaru.pedeef.ui.kit.PedeefChip
 import com.nekonaru.pedeef.ui.kit.PedeefTopBar
 import com.nekonaru.pedeef.ui.kit.pressScale
 import com.nekonaru.pedeef.ui.kit.rememberPressSource
@@ -309,10 +310,10 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
         placeholder = { Text(s.searchSettings) },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
         singleLine = true,
-        shape = RoundedCornerShape(Dimens.ControlRadius),
+        shape = RoundedCornerShape(percent = 50),
         colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-          focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-          unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+          focusedContainerColor = MaterialTheme.colorScheme.surface,
+          unfocusedContainerColor = MaterialTheme.colorScheme.surface,
           focusedBorderColor = MaterialTheme.colorScheme.primary,
           unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
         ),
@@ -322,7 +323,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
         Modifier
           .weight(1f)
           .verticalScroll(scroll)
-          .padding(horizontal = Dimens.Lg),
+          .padding(start = Dimens.Lg, end = Dimens.Lg, bottom = Dimens.Xl),
         verticalArrangement = Arrangement.spacedBy(Dimens.Xs),
       ) {
       // Header card: app identity
@@ -341,7 +342,7 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
             modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)),
           )
           Column(Modifier.padding(start = Dimens.Md).weight(1f)) {
-            Text("Pedeef", style = BrandStyle, color = MaterialTheme.colorScheme.primary)
+            Text("Pedeef", style = BrandStyle, color = MaterialTheme.colorScheme.onSurface)
             Text(
               s.homeTagline,
               style = MaterialTheme.typography.bodySmall,
@@ -407,14 +408,18 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
           }
           Column {
             Text(s.motionSetting, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = Dimens.Sm)) {
-              listOf("system" to s.motionSystem, "reduced" to s.motionReduced, "full" to s.motionFull).forEachIndexed { i, (key, label) ->
-                SegmentedButton(
+            // Chips instead of a segmented row: "Follow system" is too long for one third of a phone.
+            androidx.compose.foundation.layout.FlowRow(
+              modifier = Modifier.fillMaxWidth().padding(top = Dimens.Sm),
+              horizontalArrangement = Arrangement.spacedBy(Dimens.Sm),
+              verticalArrangement = Arrangement.spacedBy(Dimens.Sm),
+            ) {
+              listOf("system" to s.motionSystem, "reduced" to s.motionReduced, "full" to s.motionFull).forEach { (key, label) ->
+                PedeefChip(
                   selected = settings.motion == key,
                   onClick = { update { it.copy(motion = key) } },
-                  shape = SegmentedButtonDefaults.itemShape(i, 3),
-                  modifier = Modifier.weight(1f),
-                ) { Text(label) }
+                  label = label,
+                )
               }
             }
           }
@@ -468,13 +473,13 @@ fun SettingsScreen(settings: SettingsState, update: ((SettingsState) -> Settings
             val hidden = settings.hiddenSections.split(',').mapNotNull { it.trim().toIntOrNull() }.toSet()
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = Dimens.Sm), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               com.nekonaru.pedeef.tools.SECTIONS.forEachIndexed { i, sec ->
-                androidx.compose.material3.FilterChip(
+                PedeefChip(
                   selected = i !in hidden,
                   onClick = {
                     val next = if (i in hidden) hidden - i else hidden + i
                     update { it.copy(hiddenSections = next.sorted().joinToString(",")) }
                   },
-                  label = { Text(if (indonesian) sec.second.second else sec.second.first) },
+                  label = if (indonesian) sec.second.second else sec.second.first,
                 )
               }
             }
@@ -834,14 +839,14 @@ private fun SchemeCard(color: Int, name: String, selected: Boolean, modifier: Mo
   )
   val mark by animateFloatAsState(if (selected) 1f else 0f, motion.motion(Motion.select()), label = "schemeMark")
   val lift by animateFloatAsState(if (selected) 1.03f else 1f, motion.motion(Motion.select()), label = "schemeLift")
-  Column(horizontalAlignment = Alignment.CenterHorizontally) {
+  Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
     Surface(
       onClick = onClick,
       shape = RoundedCornerShape(18.dp),
       tonalElevation = 1.dp,
       border = BorderStroke(if (selected) 2.dp else 1.dp, border),
       interactionSource = source,
-      modifier = modifier.height(60.dp).pressScale(source, 0.97f).graphicsLayer { scaleX = lift; scaleY = lift },
+      modifier = Modifier.fillMaxWidth().height(64.dp).pressScale(source, 0.97f).graphicsLayer { scaleX = lift; scaleY = lift },
     ) {
       Box {
         Column(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))) {
@@ -867,6 +872,6 @@ private fun SchemeCard(color: Int, name: String, selected: Boolean, modifier: Mo
         }
       }
     }
-    Text(name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Dimens.Xs))
+    Text(name, style = MaterialTheme.typography.labelMedium, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(top = Dimens.Xs))
   }
 }
