@@ -2,6 +2,28 @@
 
 All notable changes to Pedeef are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## v26.1.1
+
+A polish pass on the Signal Studio design, verified on a phone emulator in light and dark mode.
+
+### Fixed
+
+- **Scheme picker layout:** the three scheme previews and their labels now render in equal columns. The selected label uses the accent, and long names can no longer collapse into one letter per line.
+- **Animation setting:** the Follow system, Reduced and Full options are wrapping pills, so Follow system never breaks onto two lines inside a segmented row.
+- **Tool action row:** Save as default, Save workflow and History wrap onto multiple lines with their full labels instead of truncating to Save wor... on narrow screens.
+
+### Improvements
+
+- **One chip style:** Home section filters, Files smart filters, settings motion and section chips share the new `PedeefChip`: fully round, white when idle, solid indigo when selected.
+- **Welcome screen:** the duplicated giant wordmark is replaced by a composed document emblem with privacy and tools badges, and the language and navigation controls are full pills.
+- **Wordmark color:** the app name uses ink in the masthead, settings card, lock screen and storage gate, so the accent stays on actions and the welcome hero.
+- **Search fields:** Files and Settings search now match the Home pill search with a white surface fill.
+- **Settings scroll:** the last settings group clears the dock with bottom spacing.
+
+### Install / Update
+
+Download the APK from the release assets and install it over v26.1.0. Your files and settings are kept.
+
 ## v26.1.0
 
 A new generation for Pedeef: Signal Studio. A cool porcelain desk, deep ink text, one signal indigo accent with an amber counterpoint, expressive rounded shapes, and spring motion you can feel.

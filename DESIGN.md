@@ -6,7 +6,7 @@ The visual language of Pedeef: Signal Studio, a cool porcelain desk with ink tex
 
 - **Idea:** a PDF toolbox is a studio desk for documents: bright porcelain worktop, deep ink text, one vivid signal color for the action that matters. Precise and calm, with expressive corners instead of decoration.
 - **Motifs:** the folded page corner (scan hero, empty states, recent files, widget), squircle icon tiles, fully round controls, and the geometric wordmark set tight in Poppins.
-- **Wordmark:** "Pedeef" is set in Poppins SemiBold with tight tracking (`BrandStyle`). It is the only place the brand face stands alone at display size.
+- **Wordmark:** "Pedeef" is set in Poppins SemiBold with tight tracking (`BrandStyle`), in `onSurface` ink across the masthead, settings card, lock and storage gate. The welcome page leads with a composed document emblem (`WelcomeMark`), not a giant wordmark; the accent there is reserved for the emblem badges and the actions.
 - **Voice of the UI:** plain, short, bilingual. English is the source, Indonesian is the translation.
 
 ## Color
@@ -86,9 +86,12 @@ Rules:
 - `Group` and `GroupLabel`: settings sections.
 - `ListRow`: tinted squircle icon tile, title, subtitle, trailing slot.
 - `Btn`: the 56 dp pill primary action.
+- `PedeefChip`: the one filter chip style for the whole app, fully round, white when idle and solid primary with on-primary content when selected. Home section chips, Files smart filters, settings motion and section chips all use it.
 - `EmptyState`: the drawn page stack with an icon stamp.
 - `PedeefTopBar`: transparent top bar with title, optional subtitle, and a circular back chip.
 - Dialogs: `ConfirmDialog`, `PromptDialog`, `PasswordDialog`, `InfoDialog`.
+
+Rows of secondary actions that do not fit three equal columns use `FlowRow` with wrapping pills, never weighted buttons with ellipsized labels.
 
 New screens should compose these instead of restyling Material defaults by hand.
 
@@ -103,7 +106,7 @@ New screens should compose these instead of restyling Material defaults by hand.
 
 ## Shell
 
-- Phone: a floating ink dock with three destinations, a solid primary pill behind the active icon, and a 48 dp selectable target per item (`Role.Tab`). Switching tabs answers with a short haptic tick.
+- Phone: a floating inverse-surface dock with three destinations, a solid primary pill behind the active icon, and a 48 dp selectable target per item (`Role.Tab`). It is dark ink on the light theme and light porcelain on the dark theme, so it always separates from the page. Switching tabs answers with a short haptic tick.
 - Wide screens (600 dp and up): the same destinations in a `NavigationRail` with the brand mark in a tonal squircle as its header and the same indicator colors as the dock.
 - Pushed screens own their top bar through `PedeefTopBar`; the dock hides while one is open.
 - The viewer keeps one bottom control bar: previous and next arrows, the page indicator, a reading-progress hairline, and tap on the indicator opens the thumbnails.
